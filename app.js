@@ -2327,6 +2327,10 @@ function App() {
                 portCount={portSeatCount}
                 starboardCount={starboardSeatCount}
                 onCountChange={handleSeatCountChange}
+                portSeats={portSeats}
+                starboardSeats={starboardSeats}
+                setPortSeats={setPortSeats}
+                setStarboardSeats={setStarboardSeats}
                 point={point}
                 setPoint={setPoint}
                 waterTemp={waterTemp}
