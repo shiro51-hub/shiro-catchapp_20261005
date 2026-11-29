@@ -80,23 +80,25 @@
       background: #162138; border-color: #3b4f75;
     }
 
-    /* 釣り物（魚種）切り替えバー */
+    /* 釣り物（魚種）切り替えバー：ダークスレート＋細ラインで落ち着いたトーンに統一 */
     .fish-bar {
       display: flex; align-items: center; gap: 6px; overflow-x: auto;
-      background: #09101f; border-bottom: 1px solid #1e3a8a;
+      background: #070b14; border-bottom: 1px solid #334155;
       padding: 6px 8px;
     }
     .fish-tab {
       flex: 1; min-width: 96px; padding: 7px 8px; border-radius: 7px;
-      background: var(--inp); border: 1px solid var(--bd);
-      color: var(--sub); font-size: 15px; font-weight: 900;
+      background: #090e1a; border: 1px solid #1e293b;
+      color: #64748b; font-size: 15px; font-weight: 900;
       flex-direction: column; line-height: 1.2;
     }
     .fish-tab.active {
-      background: #1e3a8a; border-color: #60a5fa; color: #ffffff;
+      background: #1e293b; border-color: #64748b;
+      border-bottom: 2px solid #94a3b8;
+      color: #f8fafc;
     }
     .fish-tab-sub {
-      font-size: 11px; font-weight: 700; opacity: 0.9; margin-top: 2px;
+      font-size: 11px; font-weight: 700; opacity: 0.85; margin-top: 2px;
     }
 
     button {
@@ -254,7 +256,7 @@
       border: 1px solid #60a5fa; color: #ffffff; border-radius: 8px;
     }
 
-    /* 統一感のある船選択タブ（全体・32号船・31号船・27号船など） */
+    /* 統一感のある船選択タブ（全体 → 31号船 → 32号船 → 27号船 → 25号船 → 智丸） */
     .tabs {
       display: flex; overflow-x: auto; background: #070c17;
       border-bottom: 1px solid #334155; padding: 4px 8px 0; gap: 4px;
@@ -342,9 +344,9 @@
     }
     .mini-hull { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .mini-seat {
-      width: 100%; min-height: 48px; height: auto; border-radius: 7px; background: var(--inp); border: 1px solid #2c3e5e;
+      width: 100%; min-height: 48px; height: auto; border-radius: 7px; background: var(--inp); border: 1px solid #64748b;
       display: flex; align-items: center; justify-content: space-between; padding: 6px 8px;
-      font-size: 14px; font-weight: 800; color: var(--sub); margin-bottom: 6px;
+      font-size: 14px; font-weight: 800; color: #cbd5e1; margin-bottom: 6px;
     }
     .mini-seat.bag { background: var(--bag-bg); border-color: var(--bag-bd); color: var(--bag-tx); }
     .mini-seat.shop { background: var(--shop-bg); border-color: var(--shop-bd); color: var(--shop-tx); }
@@ -377,7 +379,7 @@
     }
     .hull { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .seat {
-      width: 100%; min-height: 68px; height: auto; border-radius: 9px; background: rgba(15, 23, 42, 0.94); border: 1px solid #334155;
+      width: 100%; min-height: 68px; height: auto; border-radius: 9px; background: rgba(15, 23, 42, 0.94); border: 1px solid #94a3b8;
       padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
       margin-bottom: 8px; text-align: left;
     }
@@ -386,9 +388,10 @@
     .seat.assigned { background: var(--blue-bg); border-color: #3b82f6; }
     .seat.fit-ok { background: var(--green-bg); border-color: var(--green); }
     .seat.fit-warn { background: #3b2f06; border-color: #eab308; }
-    .s-pos { font-size: 13px; color: var(--sub); font-weight: 700; width: 100%; }
+    .s-pos { font-size: 13px; color: #cbd5e1; font-weight: 700; width: 100%; }
     .seat.shop .s-pos { text-align: center; }
     .s-name { font-size: 17px; font-weight: 800; color: #fff; margin-top: 2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .s-empty { color: #cbd5e1; font-size: 16px; font-weight: 800; }
     .s-holder { font-size: 15px; font-weight: 900; margin-top: 2px; width: 100%; text-align: center; line-height: 1.3; word-break: break-word; }
     .s-shop-center {
       width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -588,7 +591,7 @@
       </button>
     </div>
 
-    <!-- 統一デザインの船選択タブ -->
+    <!-- 統一デザインの船選択タブ（全体 → 31号船 → 32号船 → 27号船 → 25号船 → 智丸） -->
     <div class="tabs" id="boatTabs"></div>
 
     <!-- スタッフ操作バー（戻す / 進む 左右2分割） -->
@@ -764,7 +767,8 @@
   </div>
 
   <script>
-    const BOAT_LIST = ["32号船", "31号船", "27号船", "25号船", "智丸"];
+    // 基本の並び順：31号船 → 32号船 → 27号船 → 25号船 → 智丸
+    const BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"];
     const PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"];
     const STORE_KEY = "yamashitamaru_seat_flow_v17";
     const SHARED_32 = "yamashitamaru_seat_32_export";
@@ -776,6 +780,15 @@
     let redoStack = [];
     let shopLongPressTimer = null;
     let shopLongPressFired = false;
+
+    function getBoatSortIndex(name) {
+      const idx = BOAT_LIST.indexOf(name);
+      return idx >= 0 ? idx : 999;
+    }
+
+    function sortBoatsByStandardOrder(arr) {
+      return [...(arr || [])].sort((a, b) => getBoatSortIndex(a.name) - getBoatSortIndex(b.name));
+    }
 
     function getTodayStr() {
       const d = new Date();
@@ -981,8 +994,8 @@
       const slot = createEmptyFishSlot(fishName);
       slot.step = parsed.step || "verify";
       slot.ocrWrittenTotal = parsed.ocrWrittenTotal || null;
-      slot.view = parsed.view || "overview";
-      slot.boats = parsed.boats || [];
+      slot.view = "overview";
+      slot.boats = sortBoatsByStandardOrder(parsed.boats || []);
       slot.guests = normalizeGuests(parsed.guests || []);
       return {
         savedDate: getTodayStr(),
@@ -1030,6 +1043,9 @@
             state.fishList.forEach(f => {
               if (state.fishData[f]) {
                 state.fishData[f].guests = normalizeGuests(state.fishData[f].guests);
+                state.fishData[f].boats = sortBoatsByStandardOrder(state.fishData[f].boats || []);
+                // 再起動後は必ず「全体」タブから開く
+                state.fishData[f].view = "overview";
               }
             });
             if (state.ocrImage) lastOcrImageDataUrl = state.ocrImage;
@@ -1120,7 +1136,7 @@
         newSlot.step = srcSlot.step;
         newSlot.ocrWrittenTotal = srcSlot.ocrWrittenTotal;
         newSlot.view = srcSlot.view;
-        newSlot.boats = JSON.parse(JSON.stringify(srcSlot.boats || []));
+        newSlot.boats = sortBoatsByStandardOrder(JSON.parse(JSON.stringify(srcSlot.boats || [])));
         newSlot.guests = assignDefault45Rows(srcSlot.guests || []);
         state.fishData[toFish] = newSlot;
         const idx = state.fishList.indexOf(fromFish);
@@ -1167,7 +1183,7 @@
       state.customSplitMode = false;
       state.seatEditMode = false;
       const cur = getCur();
-      draftBoats = (cur.boats || []).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
+      draftBoats = sortBoatsByStandardOrder(cur.boats || []).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
       save(); render();
       toast(`「${fishName}」に切り替えました`);
     }
@@ -1192,7 +1208,7 @@
       const cur = getCur();
       if (stepName === "boats") {
         if (cur.boats.length > 0) {
-          draftBoats = cur.boats.map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
+          draftBoats = sortBoatsByStandardOrder(cur.boats).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
         } else {
           draftBoats = [];
         }
@@ -1299,7 +1315,7 @@
         return;
       }
       if (cur.boats.length > 0) {
-        draftBoats = cur.boats.map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
+        draftBoats = sortBoatsByStandardOrder(cur.boats).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
       } else {
         draftBoats = [];
       }
@@ -1310,8 +1326,12 @@
 
     function toggleDraftBoat(name) {
       const idx = draftBoats.findIndex(b => b.name === name);
-      if (idx >= 0) draftBoats.splice(idx, 1);
-      else draftBoats.push({ name, leftCap: 0, rightCap: 0 });
+      if (idx >= 0) {
+        draftBoats.splice(idx, 1);
+      } else {
+        draftBoats.push({ name, leftCap: 0, rightCap: 0 });
+        draftBoats = sortBoatsByStandardOrder(draftBoats);
+      }
       render();
     }
 
@@ -1341,8 +1361,9 @@
         return;
       }
 
+      const orderedDraft = sortBoatsByStandardOrder(draftBoats);
       const oldMap = new Map(cur.boats.map(b => [b.name, b]));
-      cur.boats = draftBoats.map(b => {
+      cur.boats = orderedDraft.map(b => {
         const lc = Number(b.leftCap), rc = Number(b.rightCap);
         const old = oldMap.get(b.name);
         if (old) {
@@ -1888,7 +1909,7 @@
       const cur = getCur();
       const targetId = String(guestId);
       const names = [];
-      cur.boats.forEach(b => {
+      sortBoatsByStandardOrder(cur.boats).forEach(b => {
         const found = b.leftSeats.some(c => c && c.type === "ASSIGNED" && String(c.guestId) === targetId)
           || b.rightSeats.some(c => c && c.type === "ASSIGNED" && String(c.guestId) === targetId);
         if (found) names.push(b.name.replace("船", ""));
@@ -1978,7 +1999,6 @@
       if (cur.guests.length === 0) {
         listHtml = `<div style="grid-column:1 / -1; font-size:15px;color:var(--sub);padding:20px 10px;text-align:center;">「読込」または「＋ 追加」から予約を入れてください</div>`;
       } else {
-        // 前日場所取も区別せず、純粋に人数順（多い順 / 少ない順）で並べる
         const sortFn = (a, b) => {
           return isAsc ? (Number(a.count) - Number(b.count)) : (Number(b.count) - Number(a.count));
         };
@@ -2101,8 +2121,9 @@
       bar.innerHTML = validFish.map(f => {
         const fd = state.fishData[f];
         const tot = (fd.guests || []).reduce((a, g) => a + Number(g.count), 0);
-        const boatsTxt = (fd.boats && fd.boats.length > 0)
-          ? fd.boats.map(b => b.name.replace("船", "")).join("・")
+        const orderedBoats = sortBoatsByStandardOrder(fd.boats || []);
+        const boatsTxt = orderedBoats.length > 0
+          ? orderedBoats.map(b => b.name.replace("船", "")).join("・")
           : (fd.step === "verify" ? "確認中" : "船未定");
         const isAct = state.activeFish === f;
         return `
@@ -2291,6 +2312,9 @@
         `;
         return;
       }
+
+      // 座席画面の表示前に船順を「31号船 → 32号船 → 27号船 → 25号船 → 智丸」へ整列
+      cur.boats = sortBoatsByStandardOrder(cur.boats);
 
       topBars.style.display = "block";
 
@@ -2596,7 +2620,7 @@
     }
 
     function seatBtnHtml(bi, sk, c, i, tot, h) {
-      let cls = "seat", body = `<div class="s-name" style="color:#475569;font-size:15px;">空席</div>`;
+      let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
       const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
       if (c) {
         if (c.type === "BAG") {
