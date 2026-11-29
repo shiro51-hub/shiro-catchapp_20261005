@@ -19,6 +19,7 @@ const getMoonPhaseIcon = (ageStr) => {
 function SettingsPanel({
     isSettingsOpen, setIsSettingsOpen,
     portCount, starboardCount, onCountChange,
+    portSeats, starboardSeats, setPortSeats, setStarboardSeats, onImportBoat32Seats,
     point, setPoint, waterTemp, setWaterTemp,
     waterDepth, setWaterDepth, tide, setTide,
     tideState, setTideState,
@@ -504,6 +505,77 @@ function SettingsPanel({
         }
     };
 
+    const handleImportBoat32Seats = () => {
+        const raw = localStorage.getItem('yamashitamaru_seat_32_export');
+        if (!raw) {
+            setToastMessage('共有領域に32号船の座席データがありません。先に座席管理アプリで「共有領域に保存」を押してください。');
+            return;
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            setToastMessage('32号船の座席データの読み込みに失敗しました。');
+            return;
+        }
+
+        const leftList = Array.isArray(parsed.left) ? parsed.left : [];
+        const rightList = Array.isArray(parsed.right) ? parsed.right : [];
+        if (leftList.length === 0 && rightList.length === 0) {
+            setToastMessage('32号船の左右座席データが見つかりません。');
+            return;
+        }
+
+        const nextPortCount = Math.min(15, Math.max(0, leftList.length));
+        const nextStarboardCount = Math.min(15, Math.max(0, rightList.length));
+
+        const buildSeats = (srcList, prevList, count, side) => {
+            const prevArr = Array.isArray(prevList) ? prevList : [];
+            return Array.from({ length: count }, (_, idx) => {
+                const item = srcList[idx] || {};
+                const prev = prevArr[idx] || {};
+                return {
+                    id: prev.id || (idx + 1),
+                    name: String(item.name || '').trim(),
+                    count: prev.count !== undefined ? prev.count : 0,
+                    memo: String(item.note || '').trim() || (prev.memo || ''),
+                    isVisible: prev.isVisible !== undefined ? prev.isVisible : true,
+                    side
+                };
+            });
+        };
+
+        const nextPortSeats = buildSeats(leftList, portSeats, nextPortCount, 'port');
+        const nextStarboardSeats = buildSeats(rightList, starboardSeats, nextStarboardCount, 'starboard');
+
+        if (typeof onCountChange === 'function') {
+            onCountChange('port', nextPortCount);
+            onCountChange('starboard', nextStarboardCount);
+        }
+        if (typeof setPortSeats === 'function') setPortSeats(nextPortSeats);
+        if (typeof setStarboardSeats === 'function') setStarboardSeats(nextStarboardSeats);
+        if (typeof onImportBoat32Seats === 'function') {
+            onImportBoat32Seats({
+                date: parsed.date || '',
+                boat: parsed.boat || '32号船',
+                fish: parsed.fish || '',
+                portCount: nextPortCount,
+                starboardCount: nextStarboardCount,
+                portSeats: nextPortSeats,
+                starboardSeats: nextStarboardSeats
+            });
+        }
+        if (parsed.fish && typeof setTargetFish === 'function') {
+            setTargetFish(parsed.fish);
+        }
+
+        setToastMessage(`32号船の座席を読み込みました（左舷${nextPortCount}席 / 右舷${nextStarboardCount}席）`);
+        setIsSettingsOpen(false);
+    };
+
+    const modelListToRender = availableModels.length > 0 ? availableModels : (window.AI_MODEL_LIST || []);
+
     const modelListToRender = availableModels.length > 0 ? availableModels : (window.AI_MODEL_LIST || []);
 
     return (
@@ -576,6 +648,15 @@ function SettingsPanel({
                                             placeholder="0"
                                         />
                                     </div>
+                                </div>
+                                <div className="pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleImportBoat32Seats}
+                                        className="w-full bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white font-black py-2.5 rounded-xl text-sm shadow-sm transition-all active:scale-95"
+                                    >
+                                        32号船の座席データを読込（人数・名前自動反映）
+                                    </button>
                                 </div>
                             </div>
 
