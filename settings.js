@@ -574,8 +574,7 @@ function SettingsPanel({
         setIsSettingsOpen(false);
     };
 
-    const modelListToRender = availableModels.length > 0 ? availableModels : (window.AI_MODEL_LIST || []);
-
+    
     const modelListToRender = availableModels.length > 0 ? availableModels : (window.AI_MODEL_LIST || []);
 
     return (
