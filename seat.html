@@ -138,7 +138,11 @@
     .accordion-trigger-btn { width:100%; min-height:58px; padding:16px 16px; border-radius:0; border:none; background:#13203b; color:#f8fafc; display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:18px; font-weight:900; text-align:left; }
     .accordion-trigger-badge { font-size:15px; font-weight:800; color:#7dd3fc; background:#0b1324; border:1px solid #38bdf8; padding:5px 11px; border-radius:7px; white-space:nowrap; flex-shrink:0; }
     .accordion-body { padding:12px 12px 14px; border-top:1px solid var(--bd); }
-    .layout-scroll-wrap { width:100%; max-height:360px; overflow-x:auto; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--bd); border-radius:9px; background:var(--inp); padding:7px; display:flex; flex-direction:column; gap:6px; }
+    .layout-scroll-wrap { width:100%; max-height:360px; overflow-x:auto; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--bd); border-radius:9px; background:var(--inp); padding:7px; display:flex; flex-direction:column; gap:6px; scrollbar-width:auto; scrollbar-color:#64748b #1e293b; }
+    .layout-scroll-wrap::-webkit-scrollbar { width:10px; height:10px; }
+    .layout-scroll-wrap::-webkit-scrollbar-track { background:#1e293b; border-radius:5px; }
+    .layout-scroll-wrap::-webkit-scrollbar-thumb { background:#64748b; border-radius:5px; border:2px solid #1e293b; }
+    .layout-scroll-wrap::-webkit-scrollbar-thumb:hover { background:#94a3b8; }
     .layout-flex-row { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:stretch; gap:6px; width:max-content; }
     .row-badge-label { display:inline-flex; align-items:center; justify-content:center; padding:0 6px; border-radius:5px; background:#1e293b; color:#94a3b8; font-size:10px; font-weight:800; flex-shrink:0; }
     .layout-cell { position:relative; overflow:hidden; border:1px solid #2b3f63; border-radius:6px; padding:7px 9px; min-width:96px; max-width:156px; background:#131c31; flex-shrink:0; cursor:pointer; }
