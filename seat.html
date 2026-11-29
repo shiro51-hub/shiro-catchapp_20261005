@@ -8,6 +8,7 @@
   <style>
     :root { --bg:#0b1120; --card:#131c31; --panel:#1a253c; --inp:#0f172a; --bd:#2c3e5e; --tx:#f1f5f9; --sub:#94a3b8; --blue:#2563eb; --blue-bg:#172e66; --green:#10b981; --green-bg:#064e3b; --bag-bd:#06b6d4; --bag-bg:#083344; --bag-tx:#67e8f9; --shop-bd:#f59e0b; --shop-bg:#451a03; --shop-tx:#fcd34d; --red:#ef4444; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+    input, textarea, select { user-select:text; -webkit-user-select:text; }
     html, body { margin:0; padding:0; width:100%; overflow-x:hidden; background:var(--bg); color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif; font-size:18px; line-height:1.45; transition:background-color 0.2s ease; }
     body { padding-bottom:48px; }
     body.theme-32 { background:#082b49; } body.theme-31 { background:#2d0c1e; } body.theme-27, body.theme-25 { background:#0a2414; }
@@ -63,6 +64,7 @@
     .w-caps { display:flex; gap:8px; } .w-cap-box { flex:1; background:var(--card); padding:8px; border-radius:7px; text-align:center; }
     .w-cap-ctrl { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:4px; } .w-cap-ctrl button { padding:7px 13px; font-size:20px; }
     .cap-num-inp { width:54px!important; text-align:center; font-size:20px!important; font-weight:900; padding:6px 2px!important; background:#070b14!important; border:1px solid #3b82f6!important; color:#fff!important; }
+    .cap-num-inp:focus { outline:none; border:2px solid #38bdf8!important; background:#0c2340!important; }
     .selected-banner { position:sticky; top:88px; z-index:40; background:#172e66; border:1px solid #60a5fa; border-radius:10px; padding:10px 12px; margin-bottom:12px; color:#fff; display:flex; flex-direction:column; gap:8px; box-shadow:0 4px 14px rgba(0,0,0,0.65); }
     .selected-banner-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .selected-banner-info { font-size:17px; font-weight:800; line-height:1.35; } .selected-banner-sub { font-size:13px; color:#dbeafe; font-weight:600; }
@@ -950,29 +952,63 @@
       render();
     }
 
-    function setDraftCapInput(idx, side, val, skipRender = false) {
+    // 再描画（render）を起こさずに、数値と合計欄・開始ボタン状態だけを即座に更新
+    function updateDraftSummaryDomOnly(idx) {
+      const cur = getCur();
+      if (idx >= 0 && draftBoats[idx]) {
+        const boatTotEl = document.getElementById(`boat-tot-${idx}`);
+        if (boatTotEl) {
+          const sumBoat = (Number(draftBoats[idx].leftCap) || 0) + (Number(draftBoats[idx].rightCap) || 0);
+          boatTotEl.textContent = `計 ${sumBoat}名枠`;
+        }
+      }
+      const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
+      const totalGuests = getActiveGuests(cur).reduce((a, g) => a + Number(g.count), 0);
+      const diff = totalCap - totalGuests;
+      const matchEl = document.getElementById("draftMatchBox");
+      if (matchEl) {
+        let cls = "match-box";
+        let txt = `「${cur.fish}」予約合計：${totalGuests}名 ／ 選択した船の席数合計：${totalCap}席`;
+        if (draftBoats.length === 0) {
+          txt = `「${cur.fish}」予約合計：${totalGuests}名 ／ 出船する船を選択してください`;
+        } else if (totalGuests > 0) {
+          if (diff === 0) { cls += " ok"; txt = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 船の席数 ${totalCap}席`; }
+          else if (diff > 0) { cls += " ok"; txt = `${cur.fish} ${totalGuests}名 ／ 船の席数 ${totalCap}席（空き余裕 ${diff}席）`; }
+          else { cls += " warn"; txt = `席数が ${Math.abs(diff)}席 足りません（${cur.fish} ${totalGuests}名 ＞ 船の席数 ${totalCap}席）`; }
+        }
+        matchEl.className = cls;
+        matchEl.textContent = txt;
+      }
+      const startBtn = document.getElementById("startWithDraftBtn");
+      if (startBtn) {
+        startBtn.disabled = !(draftBoats.length > 0 && draftBoats.every(b => (Number(b.leftCap) || 0) > 0 && (Number(b.rightCap) || 0) > 0));
+      }
+    }
+
+    function onDraftCapLiveInput(idx, side, el) {
+      const digits = String(el.value || "").replace(/[^0-9]/g, "");
+      if (el.value !== digits) el.value = digits;
       const key = side === "left" ? "leftCap" : "rightCap";
-      const parsed = parseInt(val, 10);
+      const parsed = parseInt(digits, 10);
       draftBoats[idx][key] = isNaN(parsed) ? 0 : Math.min(15, Math.max(0, parsed));
-      if (!skipRender) render();
+      if (!isNaN(parsed) && parsed > 15) el.value = "15";
+      updateDraftSummaryDomOnly(idx);
     }
 
     function handleCapEnter(e, idx, side, flatIndex) {
-      if (e.key === "Enter" || e.keyCode === 13) {
-        e.preventDefault();
-        setDraftCapInput(idx, side, e.target.value, true);
-        render();
-        setTimeout(() => {
-          const nextInp = document.getElementById(`cap-inp-${flatIndex + 1}`);
-          if (nextInp) {
-            nextInp.focus();
-            nextInp.select();
-          } else {
-            if (document.activeElement) document.activeElement.blur();
-            const startBtn = document.getElementById("startWithDraftBtn");
-            if (startBtn && !startBtn.disabled) startBtn.focus();
-          }
-        }, 20);
+      const isEnter = e.key === "Enter" || e.keyCode === 13 || e.which === 13;
+      if (!isEnter) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onDraftCapLiveInput(idx, side, e.target);
+      const nextInp = document.getElementById(`cap-inp-${flatIndex + 1}`);
+      if (nextInp) {
+        nextInp.focus();
+        try { nextInp.select(); } catch (err) {}
+      } else {
+        e.target.blur();
+        const startBtn = document.getElementById("startWithDraftBtn");
+        if (startBtn && !startBtn.disabled) startBtn.focus();
       }
     }
 
@@ -1524,7 +1560,7 @@
 
         const canStart = draftBoats.length > 0 && draftBoats.every(b => (Number(b.leftCap) || 0) > 0 && (Number(b.rightCap) || 0) > 0);
 
-        main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください。</div><div class="${matchClass}">${matchText}</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 10px; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span style="font-size:16px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:14px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" onchange="setDraftCapInput(${i},'left',this.value)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:14px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" onchange="setDraftCapInput(${i},'right',this.value)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div style="display:flex; gap:8px; margin-top:14px;"><button type="button" style="padding:14px 12px;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:18px;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+        main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください。</div><div id="draftMatchBox" class="${matchClass}">${matchText}</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 10px; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:16px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:14px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:14px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div style="display:flex; gap:8px; margin-top:14px;"><button type="button" style="padding:14px 12px;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:18px;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
         return;
       }
 
