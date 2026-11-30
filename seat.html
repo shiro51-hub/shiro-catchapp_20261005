@@ -92,7 +92,6 @@
     .ov-head { display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.16); }
     .mini-hull { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
     .mini-side-head { font-size:15px; color:#e2e8f0; text-align:center; margin-bottom:6px; font-weight:800; }
-    /* 全体俯瞰の座席：各船詳細と揃えた大きめフォントサイズ（17px） */
     .mini-seat { width:100%; min-height:54px; height:auto; border-radius:8px; background:var(--inp); border:1px solid #64748b; display:flex; align-items:center; justify-content:space-between; padding:7px 8px; font-size:17px; font-weight:900; color:#cbd5e1; margin-bottom:7px; gap:4px; }
     .mini-seat-num { font-size:14px; font-weight:800; opacity:0.85; flex-shrink:0; }
     .mini-seat.bag { background:var(--bag-bg); border-color:var(--bag-bd); color:var(--bag-tx); } .mini-seat.shop { background:var(--shop-bg); border-color:var(--shop-bd); color:var(--shop-tx); }
@@ -103,7 +102,6 @@
     .seat-row-box { position:relative; margin-bottom:8px; } .seat-row-box .seat { margin-bottom:0; }
     .del-slot-btn { width:100%; padding:5px; margin-top:3px; font-size:13px; font-weight:800; background:#450a0a; border:1px solid #f87171; color:#fecaca; border-radius:6px; }
     .hull { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
-    /* 各船詳細の座席：一回り大きいフォントサイズ（19px） */
     .seat { width:100%; min-height:74px; height:auto; border-radius:9px; background:rgba(15,23,42,0.94); border:1px solid #94a3b8; padding:8px 10px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; margin-bottom:8px; text-align:left; }
     .seat.bag { background:var(--bag-bg); border-color:var(--bag-bd); } .seat.shop { background:var(--shop-bg); border-color:var(--shop-bd); align-items:center; text-align:center; }
     .seat.assigned { background:var(--blue-bg); border-color:#3b82f6; } .seat.fit-ok { background:var(--green-bg); border-color:var(--green); } .seat.fit-warn { background:#3b2f06; border-color:#eab308; }
@@ -123,6 +121,8 @@
     .gs-top-action { background:#0f172a; border:1px solid #334155; border-radius:9px; padding:10px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px; }
     .gs-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .gs-title { font-size:17px; font-weight:800; color:#38bdf8; } .gs-controls { display:flex; gap:6px; margin-bottom:10px; }
+    .sort-outline-btn { flex:1; padding:9px 10px; font-size:15px; font-weight:800; background:#0f172a; border:2px solid #3b82f6; color:#93c5fd; border-radius:8px; }
+    .sort-outline-btn:active { background:#172e66; }
     .g-list-2col { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
     .g-card-2col { position:relative; overflow:hidden; min-width:0; background:var(--inp); border:1px solid var(--bd); border-radius:10px; padding:10px; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; text-align:left; cursor:pointer; }
     .g-card-2col.sel { background:#1e3a8a; border-color:#60a5fa; } .g-card-2col.shop-marked { background:#2c1304; border-color:#f59e0b; box-shadow:inset 0 0 0 1px rgba(245,158,11,0.35); }
@@ -141,7 +141,6 @@
     .accordion-trigger-btn { width:100%; min-height:58px; padding:16px 16px; border-radius:0; border:none; background:#13203b; color:#f8fafc; display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:18px; font-weight:900; text-align:left; }
     .accordion-trigger-badge { font-size:15px; font-weight:800; color:#7dd3fc; background:#0b1324; border:1px solid #38bdf8; padding:5px 11px; border-radius:7px; white-space:nowrap; flex-shrink:0; }
     .accordion-body { padding:12px 12px 14px; border-top:1px solid var(--bd); }
-    /* スクロールバーを目立ちやすい明るめのグレーに設定 */
     .layout-scroll-wrap { width:100%; max-height:360px; overflow-x:auto; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--bd); border-radius:9px; background:var(--inp); padding:7px; display:flex; flex-direction:column; gap:6px; scrollbar-width:auto; scrollbar-color:#64748b #1e293b; }
     .layout-scroll-wrap::-webkit-scrollbar { width:10px; height:10px; }
     .layout-scroll-wrap::-webkit-scrollbar-track { background:#1e293b; border-radius:5px; }
@@ -180,7 +179,8 @@
     .modal { background:var(--card); border:1px solid #3b4f75; border-radius:12px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; padding:14px; }
     .m-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--bd); padding-bottom:10px; margin-bottom:12px; font-weight:800; font-size:19px; gap:8px; }
     .m-head-left { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .modal-close-lg { padding:10px 16px; font-size:16px; font-weight:900; min-width:96px; background:#1e293b; border:1px solid #64748b; color:#fff; border-radius:8px; flex-shrink:0; }
+    /* 閉じるボタンを鮮やかな青背景にして視認性アップ */
+    .modal-close-lg { padding:11px 18px; font-size:18px; font-weight:900; min-width:112px; background:#2563eb; border:2px solid #93c5fd; color:#fff; border-radius:9px; flex-shrink:0; box-shadow:0 2px 8px rgba(37,99,235,0.45); }
     .field { margin-bottom:13px; } .field label { display:block; font-size:15px; color:var(--sub); margin-bottom:5px; font-weight:700; }
     input[type="text"], input[type="password"], input[type="number"], textarea, select { width:100%; background:var(--inp); border:1px solid var(--bd); color:var(--tx); border-radius:8px; padding:11px; font-size:18px; }
     .toast { position:fixed; top:96px; left:50%; transform:translateX(-50%); z-index:200; background:#1e293b; border:1px solid #60a5fa; color:#fff; padding:11px 18px; border-radius:9px; font-size:16px; font-weight:700; display:none; max-width:92vw; text-align:center; }
@@ -248,7 +248,7 @@
           <span style="font-size:20px;" id="guestModalTitle">予約一覧</span>
           <button type="button" class="warning" id="modalOrigImgBtn" onclick="openOrigImage()" style="padding:7px 11px; font-size:15px;">元画像</button>
         </div>
-        <button type="button" class="modal-close-lg" onclick="closeModal('guestListModal')">閉じる</button>
+        <button type="button" class="modal-close-lg" onclick="closeModal('guestListModal')">✕ 閉じる</button>
       </div>
       <div id="guestListModalBody"></div>
     </div>
@@ -258,7 +258,7 @@
     <div class="modal">
       <div class="m-head">
         <span>設定</span>
-        <button type="button" class="modal-close-lg" onclick="closeModal('setupModal')">閉じる</button>
+        <button type="button" class="modal-close-lg" onclick="closeModal('setupModal')">✕ 閉じる</button>
       </div>
 
       <div class="set-tabs" id="settingsTabsBar">
@@ -356,7 +356,7 @@
     <div class="modal">
       <div class="m-head">
         <span>釣り物（魚種）の変更・統合</span>
-        <button type="button" class="modal-close-lg" onclick="closeModal('renameFishModal')">閉じる</button>
+        <button type="button" class="modal-close-lg" onclick="closeModal('renameFishModal')">✕ 閉じる</button>
       </div>
       <input type="hidden" id="renameFromFish" />
       <div class="field">
@@ -375,7 +375,7 @@
     <div class="modal" style="max-width:540px; padding:12px;">
       <div class="m-head">
         <span>読み込んだ予約表（元画像）</span>
-        <button type="button" class="modal-close-lg" style="background:var(--blue); border-color:#60a5fa;" onclick="closeModal('origImgModal')">戻る</button>
+        <button type="button" class="modal-close-lg" onclick="closeModal('origImgModal')">◀ 戻る</button>
       </div>
       <div id="origImgContainer" style="text-align:center;"></div>
     </div>
@@ -383,7 +383,7 @@
 
   <div class="modal-bg" id="ocrModal">
     <div class="modal">
-      <div class="m-head"><span>予約表の写真読込</span><button type="button" class="modal-close-lg" onclick="closeModal('ocrModal')">閉じる</button></div>
+      <div class="m-head"><span>予約表の写真読込</span><button type="button" class="modal-close-lg" onclick="closeModal('ocrModal')">✕ 閉じる</button></div>
       <div style="font-size:15px; color:#cbd5e1; margin-bottom:10px; line-height:1.45;">
         予約表に書かれている釣り物（カワハギ・アジ・アマダイ・スミイカ・カサゴ等、「皮」一文字はカワハギ）をAIが画像から自動判別し、魚種ごとにまとめて読み取ります。
       </div>
@@ -396,7 +396,7 @@
 
   <div class="modal-bg" id="addModal">
     <div class="modal">
-      <div class="m-head"><span>予約グループ追加</span><button type="button" class="modal-close-lg" onclick="closeModal('addModal')">閉じる</button></div>
+      <div class="m-head"><span>予約グループ追加</span><button type="button" class="modal-close-lg" onclick="closeModal('addModal')">✕ 閉じる</button></div>
       <div class="field"><label>釣り物（魚種）</label><input type="text" id="addFish" placeholder="例：カワハギ" /></div>
       <div class="field"><label>代表者名</label><input type="text" id="addName" placeholder="例：井部" /></div>
       <div class="field"><label>人数</label><input type="number" id="addCount" value="1" min="1" max="15" /></div>
@@ -407,7 +407,7 @@
 
   <div class="modal-bg" id="editModal">
     <div class="modal">
-      <div class="m-head"><span>予約の修正・キャンセル・削除</span><button type="button" class="modal-close-lg" onclick="closeModal('editModal')">閉じる</button></div>
+      <div class="m-head"><span>予約の修正・キャンセル・削除</span><button type="button" class="modal-close-lg" onclick="closeModal('editModal')">✕ 閉じる</button></div>
       <input type="hidden" id="editId" />
       <div class="field">
         <label>釣り物（魚種）</label>
@@ -1485,7 +1485,7 @@
       const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" style="padding:7px 11px; font-size:15px;" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
       const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success" style="width:100%; padding:11px; font-size:16px;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動確定（未配置 ${unpCnt}名）</button>` : "";
 
-      body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div>${autoBtnHtml}</div><div class="gs-controls"><button type="button" class="primary" style="flex:1; padding:9px; font-size:15px;" onclick="toggleSortOrder()">${isAsc ? "並び順：人数が少ない順 ▲（押して多い順へ）" : "並び順：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>`;
+      body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div>${autoBtnHtml}</div><div class="gs-controls"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "並び順：人数が少ない順 ▲（押して多い順へ）" : "並び順：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>`;
     }
 
     function renderOcrParsedList() {
