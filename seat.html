@@ -1656,7 +1656,7 @@
         seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${capEditBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl)}</div><div><div style="text-align:center;font-size:16px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl)}</div></div></div>`;
       }
 
-      main.innerHTML = selBannerHtml + seatsSectionHtml + (!state.menuCollapsed ? buildParsedSheetAccordionHtml() : "");
+      main.innerHTML = selBannerHtml + seatsSectionHtml + buildParsedSheetAccordionHtml();
     }
 
     function buildParsedSheetAccordionHtml() {
