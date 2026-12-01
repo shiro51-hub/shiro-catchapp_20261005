@@ -869,14 +869,6 @@ function createCompressedDataUrl(file) {
   });
 }
 
-function openOcrPreviewZoom(e) {
-  if (e) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
-  openOrigImage();
-}
-
 function renderOcrDropZonePreview(previewUrl) {
   const previewBox = document.getElementById("ocrPreviewBox");
   const previewImg = document.getElementById("ocrPreviewImg");
@@ -910,13 +902,24 @@ async function onOcrFileSelected(inputEl) {
   const msg = document.getElementById("ocrMsg");
   if (!f) return;
   if (msg) msg.innerHTML = "";
-  const previewUrl = await createCompressedDataUrl(f);
-  if (previewUrl) renderOcrDropZonePreview(previewUrl);
+
+  // 圧縮処理を待たずに、まずは即座にサムネイルを表示する
+  try {
+    const instantUrl = URL.createObjectURL(f);
+    renderOcrDropZonePreview(instantUrl);
+  } catch (e) {}
+
   if (btn) {
     btn.disabled = false;
     btn.textContent = "この写真でAI解析を開始する";
   }
   toast("写真を選択しました。「この写真でAI解析を開始する」を押してください");
+
+  // 裏側で保存・拡大用の圧縮データURLも生成して差し替える
+  const compressedUrl = await createCompressedDataUrl(f);
+  if (compressedUrl) {
+    renderOcrDropZonePreview(compressedUrl);
+  }
 }
 
 async function runOcr() {
