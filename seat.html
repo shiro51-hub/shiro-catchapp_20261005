@@ -2723,8 +2723,22 @@
         }
         document.getElementById("expArea").value = b32 ? JSON.stringify({
           date: getTodayStr(), boat: "32号船", fish: b32Fish,
-          left: b32.leftSeats.map((c, i) => ({ seatNo: i + 1, name: c && c.type === "ASSIGNED" ? String(c.name || "").replace(/\(分\)$/, "") : "", note: c && c.type === "ASSIGNED" ? c.note : "" })),
-          right: b32.rightSeats.map((c, i) => ({ seatNo: i + 1, name: c && c.type === "ASSIGNED" ? String(c.name || "").replace(/\(分\)$/, "") : "", note: c && c.type === "ASSIGNED" ? c.note : "" }))
+          left: b32.leftSeats.map((c, i) => {
+            if (!c || c.type !== "ASSIGNED") return { seatNo: i + 1, name: "", note: "" };
+            const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
+            const label = formatAssignedGuestLabel(b32.leftSeats, c, i);
+            const groupTag = label.slice(cleanName.length); // "(4)" や "(2/4)" の部分だけ抽出
+            const mergedNote = [groupTag, c.note].filter(Boolean).join(" ");
+            return { seatNo: i + 1, name: cleanName, note: mergedNote };
+          }),
+          right: b32.rightSeats.map((c, i) => {
+            if (!c || c.type !== "ASSIGNED") return { seatNo: i + 1, name: "", note: "" };
+            const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
+            const label = formatAssignedGuestLabel(b32.rightSeats, c, i);
+            const groupTag = label.slice(cleanName.length); // "(4)" や "(2/4)" の部分だけ抽出
+            const mergedNote = [groupTag, c.note].filter(Boolean).join(" ");
+            return { seatNo: i + 1, name: cleanName, note: mergedNote };
+          })
         }, null, 2) : "本日の配船に32号船がありません";
       }
       if (id === "guestListModal") renderGuestListModal();
