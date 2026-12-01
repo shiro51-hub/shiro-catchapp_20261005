@@ -110,21 +110,17 @@
     .mini-hull { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
     .mini-side-head { font-size:15px; color:#e2e8f0; text-align:center; margin-bottom:6px; font-weight:800; }
 
-    /* 全体ビューの座席カード（すでに取った席と空き席ガイドのコントラストを明確化） */
+    /* 全体ビューの座席カード */
     .mini-seat { width:100%; min-height:56px; height:auto; border-radius:8px; background:var(--inp); border:1px solid #64748b; display:flex; align-items:center; justify-content:space-between; padding:7px 7px; font-size:18px; font-weight:700; letter-spacing:-0.02em; color:#cbd5e1; margin-bottom:7px; gap:4px; }
     .mini-seat-num { font-size:13px; font-weight:700; opacity:0.85; flex-shrink:0; }
     .mini-seat.bag { background:var(--bag-bg); border:1.5px solid var(--bag-bd); border-left:5px solid #22d3ee; color:#e0f2fe; font-weight:800; }
     .mini-seat.shop { background:#9a3412; border:1.5px solid #fb923c; border-left:5px solid #fdba74; color:#ffffff; font-weight:900; box-shadow:inset 0 1px 0 rgba(255,255,255,0.18); }
-    .mini-seat.shop.is-cont { background:#7c2d12; border-color:#ea580c; border-left:5px solid #fb923c; color:#ffedd5; font-weight:700; font-size:16px; }
     .mini-seat.shop.slot-selected { background:#c2410c; border:2px solid #fef08a; color:#fff; box-shadow:0 0 0 2px rgba(254,240,138,0.45); }
     .mini-seat.assigned { background:var(--blue-bg); border:1.5px solid #3b82f6; border-left:5px solid #60a5fa; color:#fff; font-weight:800; }
 
-    /* 配置可能な空き席ガイドは背景を塗らず点線枠＋控えめなミントグリーン表示にする */
+    /* 配置可能な空き席ガイド（背景を塗らず点線枠＋ミントグリーン文字） */
     .mini-seat.fit-ok, .mini-seat.fit-shop-ok { background:rgba(15, 23, 42, 0.42); border:1.5px dashed #34d399; color:#6ee7b7; font-size:15px; font-weight:700; }
     .mini-seat.fit-warn { background:rgba(15, 23, 42, 0.42); border:1.5px dashed #eab308; color:#fde047; font-size:15px; font-weight:700; }
-
-    .shop-dot-mark { color:#fdba74; font-weight:900; }
-    .shop-tag-pill { display:inline-block; font-size:11px; font-weight:900; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,0.42); border:1px solid #fdba74; color:#ffedd5; vertical-align:middle; margin-left:3px; }
 
     .seat-edit-toggle { width:100%; margin-top:8px; padding:10px; font-size:15px; font-weight:800; background:#0f172a; border:1px solid #38bdf8; color:#bae6fd; }
     .seat-edit-toggle.on { background:#1e3a8a; border-color:#60a5fa; color:#fff; }
@@ -137,7 +133,6 @@
     .seat { width:100%; min-height:74px; height:auto; border-radius:9px; background:rgba(15,23,42,0.94); border:1px solid #94a3b8; padding:8px 9px; display:flex; flex-direction:column; align-items:center; justify-content:center; margin-bottom:8px; text-align:center; }
     .seat.bag { background:var(--bag-bg); border:1.5px solid var(--bag-bd); border-left:5px solid #22d3ee; }
     .seat.shop { background:#9a3412; border:1.5px solid #fb923c; border-left:5px solid #fdba74; align-items:center; text-align:center; box-shadow:inset 0 1px 0 rgba(255,255,255,0.18); }
-    .seat.shop.is-cont { background:#7c2d12; border-color:#ea580c; border-left:5px solid #fb923c; }
     .seat.shop.slot-selected { background:#c2410c; border:2px solid #fef08a; box-shadow:0 0 0 2px rgba(254,240,138,0.45); }
     .seat.assigned { background:var(--blue-bg); border:1.5px solid #3b82f6; border-left:5px solid #60a5fa; }
     .seat.fit-ok, .seat.fit-shop-ok { background:rgba(15, 23, 42, 0.45); border:1.5px dashed #34d399; }
@@ -146,10 +141,9 @@
     .s-pos { font-size:14px; color:#cbd5e1; font-weight:600; width:100%; text-align:center; }
     .seat.shop .s-pos { color:#fed7aa; }
     .s-name { font-size:21px; font-weight:700; letter-spacing:-0.02em; color:#fff; margin-top:2px; width:100%; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .s-empty { color:#cbd5e1; font-size:18px; font-weight:500; } .s-holder { font-size:20px; font-weight:900; letter-spacing:-0.02em; margin-top:2px; width:100%; text-align:center; line-height:1.3; word-break:break-word; color:#ffffff; }
-    .s-holder-cont { font-size:16px; font-weight:700; color:#ffedd5; margin-top:2px; width:100%; text-align:center; }
+    .s-empty { color:#cbd5e1; font-size:18px; font-weight:500; } .s-holder { font-size:21px; font-weight:900; letter-spacing:-0.02em; margin-top:2px; width:100%; text-align:center; line-height:1.3; word-break:break-word; color:#ffffff; }
     .s-shop-center { width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2px 0; gap:2px; }
-    .s-shop-dot { font-size:24px; line-height:1.1; color:#fdba74; width:100%; text-align:center; }
+    .s-shop-dot { font-size:22px; font-weight:900; line-height:1.1; color:#ffffff; width:100%; text-align:center; }
     .s-warn-msg { font-size:13px; font-weight:700; color:#fde047; line-height:1.25; margin-top:2px; text-align:center; width:100%; }
     .s-badges { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-top:3px; width:100%; }
     .badge { display:inline-block; font-size:13px; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,0.18); }
@@ -262,7 +256,7 @@
     <div class="mode-bar" id="staffModeBar">
       <div class="mark-split">
         <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物：OFF</button>
-        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">● 店取り：OFF</button>
+        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">店取り：OFF</button>
       </div>
       <div class="history-split">
         <button type="button" id="undoBtn" class="undo-btn" onclick="undoLastAction()" disabled>↩ 戻す</button>
@@ -818,28 +812,6 @@
       });
     }
 
-    // 同じ連続ブロック（同じお客さんの店取り、または同じ人数枠ブロック）の何席目かを判定する
-    function getShopSeatSequenceInfo(seatsArr, idx) {
-      const cur = seatsArr[idx];
-      if (!isShopSeat(cur)) return null;
-      if (cur.blockId && !cur.holderId) {
-        let start = idx;
-        while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].blockId) === String(cur.blockId)) start--;
-        let end = idx;
-        while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].blockId) === String(cur.blockId)) end++;
-        return { posInGroup: idx - start + 1, groupLen: end - start + 1, label: `${cur.blockSize || (end - start + 1)}名枠`, tag: "枠確保" };
-      }
-      if (cur.holderId) {
-        let start = idx;
-        while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].holderId) === String(cur.holderId)) start--;
-        let end = idx;
-        while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].holderId) === String(cur.holderId)) end++;
-        const nameWithCnt = cur.holderCount ? `${cur.holderName}(${cur.holderCount})` : cur.holderName;
-        return { posInGroup: idx - start + 1, groupLen: end - start + 1, label: nameWithCnt, tag: "店取" };
-      }
-      return null;
-    }
-
     function migrateOldSingleFishState(parsed) {
       const fishName = "カワハギ";
       const slot = createEmptyFishSlot(fishName);
@@ -1032,25 +1004,17 @@
       const cur = getCur();
       state.markMode = (state.markMode === mode) ? null : mode;
       state.selShopBlockId = null;
-      if (state.markMode) {
+      // 店取りをONにした直後は何も選択されていない状態（shopSlotSize = null）からスタート
+      state.shopSlotSize = null;
+      if (state.markMode === "BAG") {
         state.customSplitMode = false;
-        if (state.markMode === "SHOP" && !state.selId) {
-          const summary = getShopFrameSummary(cur);
-          const firstRem = summary.find(x => x.remGroups > 0);
-          state.shopSlotSize = firstRem ? firstRem.size : null;
-        } else {
-          state.shopSlotSize = null;
-        }
-      } else {
-        state.shopSlotSize = null;
       }
       render();
       const selG = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
       if (state.markMode === "BAG") toast("■ 荷物モードON：荷物が置いてある席をタップしてください（制限なし）");
       else if (state.markMode === "SHOP") {
-        if (selG) toast(`● 店取りモードON（${selG.name}様 ${selG.count}名まで）：席をタップしてください`);
-        else if (state.shopSlotSize) toast(`● 店取り（${state.shopSlotSize}名枠）を置く場所をタップしてください`);
-        else toast("● 店取りモードON：席を直接タップして1席ずつ●入力できます");
+        if (selG) toast(`店取りON（${selG.name}様 ${selG.count}名）：確保する席をタップしてください`);
+        else toast("店取りON：上の人数枠をタップするか、席を直接タップしてください");
       } else {
         toast("席マーク入力をOFFにしました");
       }
@@ -1061,8 +1025,8 @@
       state.shopSlotSize = (state.shopSlotSize === num) ? null : num;
       state.selShopBlockId = null;
       render();
-      if (state.shopSlotSize) toast(`● ${state.shopSlotSize}名枠を選択：確保する場所の席をタップしてください`);
-      else toast("人数枠の選択を解除しました（1席ずつ単発●入力になります）");
+      if (state.shopSlotSize) toast(`${state.shopSlotSize}名枠を選択：確保する場所の席をタップしてください`);
+      else toast("人数枠の選択を解除しました");
     }
 
     function deleteSelectedShopBlock() {
@@ -1070,12 +1034,12 @@
       const curSlot = getCur();
       const blk = findShopBlockById(state.selShopBlockId, curSlot);
       if (!blk) { state.selShopBlockId = null; render(); return; }
-      if (!confirm(`${blk.boatName} の「● ${blk.size}名枠」（${blk.indices.length}席分）を解除しますか？`)) return;
+      if (!confirm(`${blk.boatName} の「${blk.size}名枠」（${blk.indices.length}席分）を解除しますか？`)) return;
       pushUndo(`店取り ${blk.size}名枠の解除`);
       removeShopBlockById(curSlot, blk.blockId);
       state.selShopBlockId = null;
       save(); render();
-      toast(`● ${blk.size}名枠を解除しました`);
+      toast(`${blk.size}名枠を解除しました`);
     }
 
     function toggleCustomSplitMode() {
@@ -1351,7 +1315,7 @@
       return { valid: true, fits: canFitAll(clone, unplaced) };
     }
 
-    function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId) {
+    function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId, ignoreHolderId) {
       const cur = getCur(), b = cur.boats[bIdx];
       if (!b || !b[sk]) return false;
       const arr = b[sk], st = Number(start), cnt = Number(size) || 1;
@@ -1361,6 +1325,7 @@
         if (!c) continue;
         if (c.type === "ASSIGNED") return false;
         if (isShopSeat(c) && ignoreBlockId && String(c.blockId) === String(ignoreBlockId)) continue;
+        if (isShopSeat(c) && ignoreHolderId && String(c.holderId) === String(ignoreHolderId)) continue;
         if (isMarkSeat(c)) return false;
       }
       return true;
@@ -1410,11 +1375,11 @@
       if (!boat || !boat[sk]) return;
       const seatIdx = Number(idx), cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
 
-      // 1. 「■ 荷物」または「● 店取り」モードON時
+      // 1. 「■ 荷物」または「店取り」モードON時
       if (state.markMode) {
         if (cur && cur.type === "ASSIGNED") { toast("確定済みの席です"); return; }
 
-        // 1-A. 店取りモード ＋ 人数枠が選択されている場合 → 一括ブロック配置
+        // 1-A. 店取りモード ＋ 人数枠が選択されている場合（名前なし枠：連番一括配置）
         if (state.markMode === "SHOP" && !state.selId && state.shopSlotSize) {
           const sz = Number(state.shopSlotSize);
           const currentLen = curSlot.boats[bIdx][sk].length;
@@ -1427,13 +1392,13 @@
             state.selShopBlockId = String(cur.blockId);
             render();
             const blk = findShopBlockById(state.selShopBlockId, curSlot);
-            toast(`● ${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
+            toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
             return;
           }
 
           let st = seatIdx;
           if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
-          if (!canPlaceShopBlockAt(bIdx, sk, st, sz, null)) {
+          if (!canPlaceShopBlockAt(bIdx, sk, st, sz, null, null)) {
             toast(`他の確定客や荷物・店取りと重なるため ${sz}名枠を置けません`); return;
           }
 
@@ -1452,23 +1417,89 @@
             };
           }
           save(); render();
-          toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「● ${sz}名枠」を確保しました`);
+          toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました`);
           return;
         }
 
-        // 1-B. 1席ずつの「■ 荷物」または「● 店取り」入力
+        // 1-B. 店取りモード ＋ 予約客（selHolder）が選択されている場合（連番一括確保 or バラバラ配置）
         const selHolder = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
-        const holderName = selHolder ? selHolder.name : "", holderCount = selHolder ? Number(selHolder.count) : 0;
+        if (state.markMode === "SHOP" && selHolder) {
+          const holderName = selHolder.name, holderCount = Number(selHolder.count) || 1;
+          const currentLen = curSlot.boats[bIdx][sk].length;
 
+          // バラバラ配置ON：1席ずつ入力・解除
+          if (state.customSplitMode) {
+            if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
+              pushUndo(`${holderName}様の店取り1席解除`);
+              curSlot.boats[bIdx][sk][seatIdx] = null;
+              save(); render();
+              toast(`${holderName}様の店取り1席を解除（現在 ${countShopSeatsForGuest(selHolder.id)}/${holderCount}席）`);
+              return;
+            }
+            if (countShopSeatsForGuest(selHolder.id) >= holderCount) {
+              toast(`${holderName} 様の店取りは上限（${holderCount}席）に達しています`); return;
+            }
+            if (cur && isMarkSeat(cur)) {
+              if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」を「${holderName}(${holderCount})」に変更しますか？`)) return;
+            }
+            pushUndo(`${holderName}様の店取り1席入力`);
+            curSlot.boats[bIdx][sk][seatIdx] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
+            const afterShop = countShopSeatsForGuest(selHolder.id);
+            if (afterShop >= holderCount) {
+              state.selId = null; state.markMode = null; state.customSplitMode = false;
+              save(); render();
+              toast(`${holderName}様（全${holderCount}名）の店取りが完了しました`);
+            } else {
+              save(); render();
+              toast(`${holderName}様：店取り ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
+            }
+            return;
+          }
+
+          // 連番一括確保（デフォルト）：自分の既存店取り席を再タップで全解除
+          if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
+            if (!confirm(`${holderName}様（${holderCount}名）の店取りをすべて解除しますか？`)) return;
+            pushUndo(`${holderName}様の店取り解除`);
+            clearMarksForGuestInSlot(curSlot, selHolder.id);
+            state.selId = null; state.markMode = null;
+            save(); render();
+            toast(`${holderName}様の店取りを解除しました`);
+            return;
+          }
+
+          if (holderCount > currentLen) {
+            toast(`${holderName}様は${holderCount}名のため片舷に入りきりません。上の「バラバラ配置」をONにしてください`); return;
+          }
+
+          let st = seatIdx;
+          if (st + holderCount > currentLen) st = Math.max(0, currentLen - holderCount);
+          if (!canPlaceShopBlockAt(bIdx, sk, st, holderCount, null, selHolder.id)) {
+            toast(`他の確定客や荷物・店取りと重なるため一括確保できません。分ける場合は「バラバラ配置」をONにしてください`); return;
+          }
+
+          pushUndo(`${holderName}様(${holderCount}名)の店取り一括確保`);
+          clearMarksForGuestInSlot(curSlot, selHolder.id);
+          const targetArr = curSlot.boats[bIdx][sk];
+          for (let i = st; i < st + holderCount; i++) {
+            targetArr[i] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
+          }
+          state.selId = null; state.markMode = null; state.customSplitMode = false;
+          save(); render();
+          toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました`);
+          return;
+        }
+
+        // 1-C. 従来の1席ずつの「■ 荷物」または単発「店取り」入力
+        const holderName = selHolder ? selHolder.name : "", holderCount = selHolder ? Number(selHolder.count) : 0;
         if (cur && cur.type === state.markMode) {
           if (cur.blockId && !cur.holderId) {
             const blk = findShopBlockById(cur.blockId, curSlot);
             if (blk) {
-              if (!confirm(`${boat.name} ${sideLabel}の「● ${blk.size}名枠」（${blk.indices.length}席分）をまとめて解除しますか？`)) return;
+              if (!confirm(`${boat.name} ${sideLabel}の「${blk.size}名枠」（${blk.indices.length}席分）をまとめて解除しますか？`)) return;
               pushUndo(`店取り ${blk.size}名枠の解除`);
               removeShopBlockById(curSlot, blk.blockId);
               save(); render();
-              toast(`● ${blk.size}名枠を解除しました`);
+              toast(`${blk.size}名枠を解除しました`);
               return;
             }
           }
@@ -1476,9 +1507,6 @@
           if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を解除しますか？`)) return;
           pushUndo(`${oldDesc}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
           toast(`${oldDesc}を解除しました`); return;
-        }
-        if (state.markMode === "SHOP" && selHolder && countShopSeatsForGuest(selHolder.id) >= holderCount) {
-          toast(`${selHolder.name} 様の店取りは上限（${holderCount}席）に達しています`); return;
         }
         if (cur && isMarkSeat(cur) && cur.type !== state.markMode) {
           const oldDesc = formatMarkLabel(cur), newDesc = formatMarkLabel({ type: state.markMode, holderName, holderCount });
@@ -1489,18 +1517,18 @@
         toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「${formatMarkLabel(newMark)}」を記録`); return;
       }
 
-      // 2. 配置済みの「● 店取り人数枠（selShopBlockId）」が選択されている場合 → 移動または削除
+      // 2. 配置済みの「店取り人数枠（selShopBlockId）」が選択されている場合 → 移動または削除
       if (state.selShopBlockId) {
         const blk = findShopBlockById(state.selShopBlockId, curSlot);
         if (!blk) { state.selShopBlockId = null; render(); return; }
 
         if (cur && isShopSeat(cur) && String(cur.blockId) === String(blk.blockId)) {
-          if (!confirm(`${blk.boatName} の「● ${blk.size}名枠」（${blk.actualLen}席分）を解除しますか？`)) return;
+          if (!confirm(`${blk.boatName} の「${blk.size}名枠」（${blk.actualLen}席分）を解除しますか？`)) return;
           pushUndo(`店取り ${blk.size}名枠の解除`);
           removeShopBlockById(curSlot, blk.blockId);
           state.selShopBlockId = null;
           save(); render();
-          toast(`● ${blk.size}名枠を解除しました`);
+          toast(`${blk.size}名枠を解除しました`);
           return;
         }
 
@@ -1511,7 +1539,7 @@
         }
         let st = seatIdx;
         if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
-        if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId)) {
+        if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
           toast(`他の確定客や荷物・店取りと重なるため移動できません`); return;
         }
 
@@ -1531,7 +1559,7 @@
         }
         state.selShopBlockId = null;
         save(); render();
-        toast(`● ${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動しました`);
+        toast(`${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動しました`);
         return;
       }
 
@@ -1575,7 +1603,7 @@
         if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
           const blk = findShopBlockById(cur.blockId, curSlot);
           if (blk && blk.actualLen === cnt) {
-            if (!confirm(`${boat.name} ${sideLabel}の「● ${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`)) return;
+            if (!confirm(`${boat.name} ${sideLabel}の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`)) return;
             pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
             removeGuest(g.id);
             blk.indices.forEach(si => {
@@ -1635,25 +1663,34 @@
         toast(`${cur.name}様を選択中（移動先タップ、または再タップで解除）`); return;
       }
 
-      // 5. 名前未定の「● 店取り人数枠」をタップ → ブロック移動・削除モード
+      // 5. 名前未定の「店取り人数枠」をタップ → ブロック移動・削除モード
       if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
         state.selShopBlockId = String(cur.blockId);
         state.selId = null;
         const blk = findShopBlockById(state.selShopBlockId, curSlot);
         render();
-        toast(`● ${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
+        toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
         return;
       }
 
-      // 6. 単発の「■ 荷物」または「● 店取り」をタップ → 解除確認
+      // 6. 名前付き店取りや単発の「■ 荷物」「店取り」をタップ → 解除確認
       if (isMarkSeat(cur)) {
         const label = formatMarkLabel(cur);
+        if (isShopSeat(cur) && cur.holderId) {
+          const cntHolder = countShopSeatsForGuest(cur.holderId);
+          if (!confirm(`「${label}」（${cntHolder}席分）の店取りを解除しますか？`)) return;
+          pushUndo(`${label}の店取り解除`);
+          clearMarksForGuestInSlot(curSlot, cur.holderId);
+          save(); render();
+          toast(`${label}の店取りを解除しました`);
+          return;
+        }
         if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`)) return;
         pushUndo(`${label}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
         toast(`${label}を解除しました`); return;
       }
 
-      toast("下の「予約一覧」からお名前を選ぶか、「● 店取り」で人数枠を確保してください");
+      toast("下の「予約一覧」からお名前を選ぶか、「店取り」で人数枠を確保してください");
     }
 
     function formatMarkLabel(c) {
@@ -1662,9 +1699,9 @@
         return c.holderName ? (c.holderCount ? `■ 荷物 ${c.holderName}(${c.holderCount})` : `■ 荷物 ${c.holderName}`) : "■ 荷物";
       }
       if (c.blockId && !c.holderName) {
-        return `● ${c.blockSize || ""}名枠`;
+        return `${c.blockSize || ""}名枠`;
       }
-      return c.holderName ? (c.holderCount ? `● 店取り ${c.holderName}(${c.holderCount})` : `● 店取り ${c.holderName}`) : "● 店取り";
+      return c.holderName ? (c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`) : "店取り";
     }
 
     function removeGuestFromSlot(slot, id) {
@@ -1693,14 +1730,14 @@
       const totalNeed = unplaced.reduce((a, g) => a + g.remNeed, 0);
       if (pureEmptyTotal < totalNeed) {
         if (protectedMarks > 0) {
-          alert(`空き席が足りません。\n\n未配置の残り人数：${totalNeed}名\n空いている席：${pureEmptyTotal}席\n保護中の「■荷物・●店取り」：${protectedMarks}席\n\n荷物・店取りの席は勝手に消さない設定になっています。先に荷物・店取りの席へお客様を割り当てるか、解除してから再度押してください。`);
+          alert(`空き席が足りません。\n\n未配置の残り人数：${totalNeed}名\n空いている席：${pureEmptyTotal}席\n保護中の「■荷物・店取り」：${protectedMarks}席\n\n荷物・店取りの席は勝手に消さない設定になっています。先に荷物・店取りの席へお客様を割り当てるか、解除してから再度押してください。`);
         } else {
           alert(`船の空き席（${pureEmptyTotal}席）が未配置の人数（${totalNeed}名）より不足しています。座席数を増やすか調整してください。`);
         }
         return;
       }
 
-      if (!confirm(`「${cur.fish}」の未配置残り${unplaced.length}組（計${totalNeed}名）を、空いている席へ自動振り分けしますか？\n（※「■ 荷物」「● 店取り」の席はそのまま保護されます）`)) return;
+      if (!confirm(`「${cur.fish}」の未配置残り${unplaced.length}組（計${totalNeed}名）を、空いている席へ自動振り分けしますか？\n（※「■ 荷物」「店取り」の席はそのまま保護されます）`)) return;
 
       pushUndo(`${cur.fish} 残り自動確定`);
       const runs = () => {
@@ -1791,14 +1828,19 @@
         state.selId = targetId;
         const g = getActiveGuests(cur).find(x => String(x.id) === targetId);
         const curAssigned = g ? countAssignedSeatsForGuest(g.id) : 0;
-        state.customSplitMode = !state.markMode && !!(g && curAssigned > 0 && curAssigned < Number(g.count));
+        const curShop = g ? countShopSeatsForGuest(g.id) : 0;
+        if (state.markMode === "SHOP") {
+          state.customSplitMode = !!(g && curShop > 0 && curShop < Number(g.count));
+        } else {
+          state.customSplitMode = !state.markMode && !!(g && curAssigned > 0 && curAssigned < Number(g.count));
+        }
       }
       closeModal("guestListModal"); render();
       if (state.selId) {
         window.scrollTo({ top: 0, behavior: "smooth" });
         const g = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
         if (g) {
-          if (state.markMode) toast(`${state.markMode === "BAG" ? "■ 荷物" : "● 店取り"}（${g.name}様 ${g.count}名）を付ける席をタップしてください`);
+          if (state.markMode) toast(`${state.markMode === "BAG" ? "■ 荷物" : "店取り"}（${g.name}様 ${g.count}名）を付ける席をタップしてください`);
           else toast(`${g.name}様(${g.count}名)を選択：座席または店取り枠をタップしてください`);
         }
       }
@@ -1823,8 +1865,14 @@
       if ((cur.guests || []).length === 0) {
         listHtml = `<div style="grid-column:1 / -1; font-size:16px;color:var(--sub);padding:20px 10px;text-align:center;">「読込」または「＋ 追加」から予約を入れてください</div>`;
       } else {
-        const sortFn = (a, b) => isAsc ? (Number(a.count) - Number(b.count)) : (Number(b.count) - Number(a.count));
-        const allSorted = [...[...unplaced].sort(sortFn), ...[...placedList].sort(sortFn), ...[...cancelledGuests].sort(sortFn)];
+        const unplacedSortFn = (a, b) => isAsc ? (Number(a.count) - Number(b.count)) : (Number(b.count) - Number(a.count));
+        // 本席確定済みの人は常に一番後ろへ「人数の多い順（降順）」で配置する
+        const placedDescFn = (a, b) => Number(b.count) - Number(a.count);
+        const allSorted = [
+          ...[...unplaced].sort(unplacedSortFn),
+          ...[...placedList].sort(placedDescFn),
+          ...[...cancelledGuests].sort(placedDescFn)
+        ];
 
         listHtml = allSorted.map(g => {
           const isCancel = isGuestCancelled(g);
@@ -1838,7 +1886,7 @@
           const statusText = isCancel ? "キャンセル（×）" : (isP ? `確定済(${boatName})` : (isPartial ? `分割(${assignedNow}/${g.count}・${boatName})` : (g.note || "通常予約")));
           const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span><span class="g-cnt">${g.count}名</span>`;
           const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
-          const shopPillHtml = (!isCancel && shopNow > 0) ? `<div class="g-shop-pill">● 店取り ${shopNow}/${g.count}席</div>` : "";
+          const shopPillHtml = (!isCancel && shopNow > 0) ? `<div class="g-shop-pill">店取り ${shopNow}/${g.count}席</div>` : "";
           const cancelPillHtml = isCancel ? `<div class="g-cancel-pill">✕ キャンセル済</div>` : "";
           const editBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="g-edit-mini" onclick="event.stopPropagation(); openEdit('${g.id}')">編集</button>`;
 
@@ -1849,7 +1897,7 @@
       const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" style="padding:7px 11px; font-size:15px;" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
       const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success" style="width:100%; padding:11px; font-size:16px;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動確定（未配置 ${unpCnt}名）</button>` : "";
 
-      body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div>${autoBtnHtml}</div><div class="gs-controls"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "並び順：人数が少ない順 ▲（押して多い順へ）" : "並び順：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>`;
+      body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div>${autoBtnHtml}</div><div class="gs-controls"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "未配置の並び：人数が少ない順 ▲（押して多い順へ）" : "未配置の並び：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>`;
     }
 
     function renderOcrParsedList() {
@@ -1948,7 +1996,7 @@
 
       const shopBtn = document.getElementById("shopModeBtn");
       shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
-      shopBtn.textContent = state.markMode === "SHOP" ? "● 店取り：ON" : "● 店取り：OFF";
+      shopBtn.textContent = state.markMode === "SHOP" ? "店取り：ON" : "店取り：OFF";
 
       const undoBtn = document.getElementById("undoBtn");
       undoBtn.disabled = undoStack.length === 0;
@@ -1983,20 +2031,28 @@
               const cntLabel = item.remGroups > 0 ? `残${item.remGroups}` : "済";
               return `<button type="button" class="shop-slot-chip ${isAct ? 'active' : ''} ${item.remGroups === 0 ? 'done' : ''}" onclick="selectShopSlotSize(${item.size})"><span>${item.size}名枠</span><span class="shop-slot-chip-cnt">${cntLabel}</span></button>`;
             }).join("")
-          : `<div style="grid-column:1 / -1; text-align:center; font-size:14px; color:#ffedd5; padding:6px 4px;">未配置の予約グループはありません（席タップで1席ずつ●入力可能）</div>`;
+          : `<div style="grid-column:1 / -1; text-align:center; font-size:14px; color:#ffedd5; padding:6px 4px;">未配置の予約グループはありません（席タップで1席ずつ入力可能）</div>`;
         const guideSub = state.shopSlotSize
-          ? `● ${state.shopSlotSize}名枠を選択中：緑の点線枠（+ 確保OK）をタップで一括確保`
-          : "人数枠をタップして一括確保、または席を直接タップして1席ずつ●入力";
-        selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">● 店取り（人数枠・席の事前確保）</div><div class="selected-banner-sub">${guideSub}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><div class="shop-slot-chips">${chipsHtml}</div></div>`;
+          ? `${state.shopSlotSize}名枠を選択中：確保したい場所の席をタップ（連番で一括確保）`
+          : "確保する人数枠をタップするか、席を直接タップしてください";
+        selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">店取り（人数枠・席の事前確保）</div><div class="selected-banner-sub">${guideSub}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><div class="shop-slot-chips">${chipsHtml}</div></div>`;
       } else if (selBlk) {
-        selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">● ${blkTitle(selBlk)} 選択中（${selBlk.boatName}）</div><div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで削除</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><button type="button" class="danger" style="width:100%; padding:9px; font-size:15px;" onclick="deleteSelectedShopBlock()">この ${selBlk.size}名枠 を削除する</button></div>`;
+        selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatName}）</div><div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで削除</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><button type="button" class="danger" style="width:100%; padding:9px; font-size:15px;" onclick="deleteSelectedShopBlock()">この ${selBlk.size}名枠 を削除する</button></div>`;
       } else if (selG) {
         const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
-        const showCustomBtn = !state.markMode && Number(selG.count) >= 2;
+        const remShopNow = Math.max(0, Number(selG.count) - shopNow);
+        const showCustomBtn = Number(selG.count) >= 2 && (state.markMode !== "BAG");
+        const isShopMode = state.markMode === "SHOP";
         const subGuide = state.markMode
-          ? (state.markMode === "SHOP" ? `● 店取り（${selG.name}様：現在 ${shopNow}/${selG.count}席まで）を付ける席をタップ` : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
-          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「● 店取り枠」をタップ");
-        selBannerHtml = `<div class="selected-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${state.customSplitMode ? `<span style="font-size:15px; color:#fed7aa;">［残り ${remNow}名］</span>` : ""}</div><div class="selected-banner-sub">${subGuide}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#93c5fd; flex-shrink:0;">閉じる</button></div>${showCustomBtn ? `<button type="button" class="custom-split-btn ${state.customSplitMode ? 'on' : ''}" onclick="toggleCustomSplitMode()">${state.customSplitMode ? "バラバラ配置（カスタム）：ON中（押すと連番一括に戻る）" : "左右や別席に分ける（バラバラ配置：OFF）"}</button>` : ""}</div>`;
+          ? (isShopMode
+              ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップ（一括確保）`)
+              : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
+          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ");
+        const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
+        const remBadge = state.customSplitMode
+          ? `<span style="font-size:15px; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
+          : "";
+        selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fb923c' : '#93c5fd'}; flex-shrink:0;">閉じる</button></div>${showCustomBtn ? `<button type="button" class="custom-split-btn ${state.customSplitMode ? 'on' : ''}" onclick="toggleCustomSplitMode()">${state.customSplitMode ? "バラバラ配置（カスタム）：ON中（押すと連番一括に戻る）" : "左右や別席に分ける（バラバラ配置：OFF）"}</button>` : ""}</div>`;
       }
 
       const hl = {};
@@ -2004,16 +2060,29 @@
         const sz = Number(state.shopSlotSize);
         cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
           for (let i = 0; i <= b[sk].length - sz; i++) {
-            if (canPlaceShopBlockAt(bi, sk, i, sz, null)) {
+            if (canPlaceShopBlockAt(bi, sk, i, sz, null, null)) {
               for (let k = i; k < i + sz; k++) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
             }
           }
         }));
+      } else if (!state.menuCollapsed && state.markMode === "SHOP" && selG) {
+        const cnt = Number(selG.count) || 1;
+        if (state.customSplitMode) {
+          cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => { b[sk].forEach((c, i) => { if (c === null) hl[`${bi}-${sk}-${i}`] = "fit-shop-ok"; }); }));
+        } else {
+          cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+            for (let i = 0; i <= b[sk].length - cnt; i++) {
+              if (canPlaceShopBlockAt(bi, sk, i, cnt, null, selG.id)) {
+                for (let k = i; k < i + cnt; k++) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
+              }
+            }
+          }));
+        }
       } else if (selBlk) {
         const sz = selBlk.actualLen;
         cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
           for (let i = 0; i <= b[sk].length - sz; i++) {
-            if (canPlaceShopBlockAt(bi, sk, i, sz, selBlk.blockId)) {
+            if (canPlaceShopBlockAt(bi, sk, i, sz, selBlk.blockId, null)) {
               for (let k = i; k < i + sz; k++) {
                 const c = b[sk][k];
                 if (!c) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
@@ -2039,7 +2108,7 @@
       if (cur.view === "overview") {
         seatsSectionHtml = cur.boats.map((b, bi) => {
           const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
-          return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【${cur.fish}】</b><button type="button" style="padding:7px 12px; font-size:15px;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("")}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("")}</div></div></div>`;
+          return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【${cur.fish}】</b><button type="button" style="padding:7px 12px; font-size:15px;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", c, i, hl[`${bi}-leftSeats-${i}`])).join("")}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", c, i, hl[`${bi}-rightSeats-${i}`])).join("")}</div></div></div>`;
         }).join("");
       } else {
         const bi = cur.boats.findIndex(b => b.name === cur.view);
@@ -2097,29 +2166,25 @@
       let html = "";
       seatsArr.forEach((c, i) => {
         if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${i})">＋ ${i + 1}番の前に1席挿入</button>`;
-        html += `<div class="seat-row-box">${seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`])}${editMode ? `<button type="button" class="del-slot-btn" onclick="deleteSeatAt(${bi},'${sk}',${i})">− ${i + 1}番を削除して詰める</button>` : ""}</div>`;
+        html += `<div class="seat-row-box">${seatBtnHtml(bi, sk, c, i, tot, hl[`${bi}-${sk}-${i}`])}${editMode ? `<button type="button" class="del-slot-btn" onclick="deleteSeatAt(${bi},'${sk}',${i})">− ${i + 1}番を削除して詰める</button>` : ""}</div>`;
       });
       if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${seatsArr.length})">＋ オオドモ（最後尾）に1席追加</button>`;
       return html;
     }
 
-    function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
-      let cls = "mini-seat", txt = "空", centerOnly = false;
+    function miniBtnHtml(bi, sk, c, i, h) {
+      let cls = "mini-seat", txt = "空";
       if (c) {
         if (c.type === "BAG") { cls += " bag"; txt = c.holderName ? `■ ${c.holderName}(${c.holderCount || ""})` : "■ 荷物"; }
         else if (c.type === "SHOP" || c.type === "HOLD") {
           cls += " shop";
           if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
-          const seq = getShopSeatSequenceInfo(seatsArr, i);
-          if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-            cls += " is-cont";
-            txt = `〃 ${seq.label} (${seq.posInGroup}/${seq.groupLen})`;
-          } else if (c.holderName) {
-            txt = `<span class="shop-dot-mark">●</span> ${c.holderName}(${c.holderCount || ""})<span class="shop-tag-pill">店取</span>`;
+          if (c.holderName) {
+            txt = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
           } else if (c.blockId) {
-            txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠<span class="shop-tag-pill">枠確保</span>`;
+            txt = `${c.blockSize || ""}名枠`;
           } else {
-            txt = "●"; centerOnly = true;
+            txt = "店取り";
           }
         } else { cls += " assigned"; txt = `${c.name}(${c.count})`; }
       } else if (h) {
@@ -2127,11 +2192,10 @@
         if (h === "fit-shop-ok") txt = "+ 確保OK";
         else txt = h === "fit-ok" ? "+ 案内OK" : "並び不可";
       }
-      if (centerOnly) return `<button type="button" class="${cls}" style="position:relative;" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="shop-dot-mark" style="position:absolute;left:50%;transform:translateX(-50%);font-size:20px;line-height:1;">●</span><span style="width:14px;"></span></button>`;
       return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
     }
 
-    function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
+    function seatBtnHtml(bi, sk, c, i, tot, h) {
       let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
       const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
       if (c) {
@@ -2142,17 +2206,13 @@
         } else if (c.type === "SHOP" || c.type === "HOLD") {
           cls += " shop";
           if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
-          const seq = getShopSeatSequenceInfo(seatsArr, i);
-          if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-            cls += " is-cont";
-            body = `<div class="s-holder-cont">〃 ${seq.label}（${seq.posInGroup}/${seq.groupLen}席目）</div>`;
-          } else if (c.holderName) {
-            const who = `<div class="s-holder"><span class="shop-dot-mark">●</span> ${c.holderName}様${c.holderCount ? ` (${c.holderCount}名)` : ""}<span class="shop-tag-pill">店取</span></div>`;
-            body = `<div class="s-shop-center">${who}</div>`;
+          if (c.holderName) {
+            const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
+            body = `<div class="s-shop-center"><div class="s-holder">${label}</div></div>`;
           } else if (c.blockId) {
-            body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠<span class="shop-tag-pill">枠確保</span></div></div>`;
+            body = `<div class="s-shop-center"><div class="s-holder">${c.blockSize || ""}名枠</div></div>`;
           } else {
-            body = `<div class="s-shop-center"><div class="s-shop-dot">●</div></div>`;
+            body = `<div class="s-shop-center"><div class="s-shop-dot">店取り</div></div>`;
           }
         } else {
           cls += " assigned";
