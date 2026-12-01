@@ -141,7 +141,6 @@ function applyRenameFish() {
   state.customSplitMode = false;
   closeModal("renameFishModal");
   save(); render();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
   toast(`釣り物を「${toFish}」に更新しました`);
 }
 
@@ -231,7 +230,6 @@ function adjustVerifyCount(id, delta) {
   found.guest.count = Math.min(15, Math.max(1, Number(found.guest.count) + delta));
   removeGuestFromSlot(found.slot, id);
   save(); render();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
 }
 
 function removeVerifyGuest(id) {
@@ -244,7 +242,6 @@ function removeVerifyGuest(id) {
   const anyGuests = state.fishList.some(f => state.fishData[f] && state.fishData[f].guests.length > 0);
   if (!anyGuests) state.ocrLoaded = false;
   save(); render();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
   toast("リストから除外しました");
 }
 
@@ -402,7 +399,6 @@ function selectGuestFromModal(id) {
   }
 }
 
-// 予約一覧カード用の記号表示HTML（T=電車を最優先で目立たせつつ、他の記号もすべて表示）
 function renderGuestSubCodesHtml(subText) {
   const parsed = parseSubCodes(subText);
   if (parsed.tokens.length === 0) return "";
@@ -465,23 +461,6 @@ function renderGuestListModal() {
   const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
 
   body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div></div><div class="gs-controls"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "未配置の並び：人数が少ない順 ▲（押して多い順へ）" : "未配置の並び：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
-}
-
-function renderOcrParsedList() {
-  const area = document.getElementById("ocrParsedListArea");
-  if (!area) return;
-  const activeFishList = state.fishList.filter(f => state.fishData[f] && state.fishData[f].guests.length > 0);
-  if (activeFishList.length === 0) { area.innerHTML = ""; return; }
-  const grandTotal = activeFishList.reduce((sum, f) => sum + getActiveGuests(state.fishData[f]).reduce((a, g) => a + Number(g.count), 0), 0);
-  const grandGroups = activeFishList.reduce((sum, f) => sum + getActiveGuests(state.fishData[f]).length, 0);
-
-  const groupsHtml = activeFishList.map(f => {
-    const fd = state.fishData[f], actList = getActiveGuests(fd), fTot = actList.reduce((a, g) => a + Number(g.count), 0);
-    const writtenInfo = fd.ocrWrittenTotal ? ` / 紙記載:${fd.ocrWrittenTotal}名` : "";
-    return `<div class="ocr-fish-group-title"><span>${f}（${actList.length}組 / 計${fTot}名${writtenInfo}）</span><button type="button" class="ocr-fish-rename-btn" onclick="openRenameFishModal('${f}')">釣り物変更</button></div>${fd.guests.map((g, i) => `<div class="ocr-item-row" style="${isGuestCancelled(g) ? 'opacity:0.6; border-color:#b91c1c;' : ''}"><div class="ocr-item-main"><div class="ocr-item-name">${i + 1}. ${g.name}（${g.count}名）${g.subText ? ` <span style="color:#7dd3fc; font-size:14px;">[${g.subText}]</span>` : ""}${isGuestCancelled(g) ? '<span style="color:#fca5a5; font-size:13px;"> [×キャンセル]</span>' : ''}</div><div class="ocr-item-sub">${(Number.isInteger(g.row) ? `${g.row + 1}段目` : "")}${g.note ? ` / ${g.note}` : ""}</div></div><div class="ocr-item-actions"><button type="button" onclick="adjustVerifyCount('${g.id}', -1)" ${isGuestCancelled(g) ? 'disabled' : ''}>−</button><button type="button" onclick="adjustVerifyCount('${g.id}', 1)" ${isGuestCancelled(g) ? 'disabled' : ''}>＋</button><button type="button" onclick="openEdit('${g.id}')">編集</button><button type="button" class="danger" onclick="removeVerifyGuest('${g.id}')">削除</button></div></div>`).join("")}`;
-  }).join("");
-
-  area.innerHTML = `<div class="ocr-result-box"><div class="ocr-result-head"><span>読み取りデータ（全${activeFishList.length}魚種・${grandGroups}組 / 計${grandTotal}名）</span></div><div class="ocr-result-list">${groupsHtml}</div></div>`;
 }
 
 function renderFishTabsBar() {
@@ -773,7 +752,6 @@ function addGuest() {
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
   closeModal("addModal"); toast(`【${fish}】に ${name}様を追加しました`);
 }
 
@@ -813,7 +791,6 @@ function toggleCancelGuest() {
   }
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
   closeModal("editModal");
 }
 
@@ -851,7 +828,6 @@ function saveEdit() {
 
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  if (document.getElementById("ocrModal").classList.contains("open")) renderOcrParsedList();
   closeModal("editModal");
   if (found.fish === nextFish) toast("変更を保存しました");
 }
@@ -893,22 +869,6 @@ function createCompressedDataUrl(file) {
   });
 }
 
-function handleOcrZoneClick() {
-  const fileInp = document.getElementById("ocrFile");
-  if (!lastOcrImageDataUrl && fileInp) {
-    fileInp.click();
-  }
-}
-
-function triggerOcrFileSelect(e) {
-  if (e) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
-  const fileInp = document.getElementById("ocrFile");
-  if (fileInp) fileInp.click();
-}
-
 function openOcrPreviewZoom(e) {
   if (e) {
     e.preventDefault();
@@ -919,24 +879,42 @@ function openOcrPreviewZoom(e) {
 
 function renderOcrDropZonePreview(previewUrl) {
   const dz = document.getElementById("ocrDropZone");
-  if (!dz) return;
+  const vis = document.getElementById("ocrDropVisual");
+  const fileInp = document.getElementById("ocrFile");
+  if (!dz || !vis) return;
+
   if (previewUrl) {
     lastOcrImageDataUrl = previewUrl;
     dz.classList.add("has-preview");
-    dz.innerHTML = `
+    if (fileInp) fileInp.style.display = "none";
+    vis.innerHTML = `
       <img src="${previewUrl}" alt="選択中の予約表" class="ocr-preview-thumb"
            style="cursor:zoom-in;"
            onclick="openOcrPreviewZoom(event)" />
-      <div style="font-size:14px; color:#7dd3fc; font-weight:800; margin-top:4px;"
+      <div style="font-size:14px; color:#7dd3fc; font-weight:800;"
            onclick="openOcrPreviewZoom(event)">▲ 画像タップで大きく拡大確認</div>
-      <button type="button" class="ocr-preview-change-badge"
-              style="margin-top:6px; cursor:pointer;"
-              onclick="triggerOcrFileSelect(event)">別の写真を選び直す</button>
+      <label for="ocrFile" class="ocr-preview-change-badge"
+             style="margin-top:4px; cursor:pointer;">別の写真を選び直す</label>
     `;
   } else {
     lastOcrImageDataUrl = null;
     dz.classList.remove("has-preview");
-    dz.innerHTML = `<div class="ocr-drop-icon"><svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></div><div class="ocr-drop-title">ここをタップして予約表の写真を選択</div><div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>`;
+    if (fileInp) {
+      fileInp.style.display = "block";
+      fileInp.style.position = "absolute";
+      fileInp.style.inset = "0";
+      fileInp.style.width = "100%";
+      fileInp.style.height = "100%";
+      fileInp.style.opacity = "0";
+      fileInp.style.zIndex = "10";
+    }
+    vis.innerHTML = `
+      <div class="ocr-drop-icon">
+        <svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
+      </div>
+      <div class="ocr-drop-title">ここをタップして予約表の写真を選択</div>
+      <div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>
+    `;
   }
 }
 
