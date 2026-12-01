@@ -136,7 +136,9 @@
     .mini-seat.fit-ok, .mini-seat.fit-shop-ok { background:rgba(15, 23, 42, 0.42); border:1.5px dashed #34d399; color:#6ee7b7; font-size:15px; font-weight:600; }
     .mini-seat.fit-warn { background:rgba(15, 23, 42, 0.42); border:1.5px dashed #eab308; color:#fde047; font-size:15px; font-weight:600; }
 
-    .shop-dot-mark { color:#fdba74; font-weight:700; }
+    .shop-dot-mark { color:#fdba74; font-weight:700; margin-right:2px; }
+.seat.shop.is-cont .shop-dot-mark,
+.mini-seat.shop.is-cont .shop-dot-mark { color:#fb923c; }
 
     .seat-edit-toggle { width:100%; margin-top:8px; padding:10px; font-size:15px; font-weight:800; background:#0f172a; border:1px solid #38bdf8; color:#bae6fd; }
     .seat-edit-toggle.on { background:#1e3a8a; border-color:#60a5fa; color:#fff; }
@@ -2182,7 +2184,7 @@
 
       const shopBtn = document.getElementById("shopModeBtn");
       shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
-      shopBtn.textContent = state.markMode === "SHOP" ? "店取り：ON" : "店取り：off";
+      shopBtn.textContent = state.markMode === "SHOP" ? "● 店取り：ON" : "● 店取り：off";
 
       let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
       cur.boats.forEach(b => {
@@ -2365,75 +2367,78 @@
       return html;
     }
 
-    function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
-      let cls = "mini-seat", txt = "空";
-      if (c) {
-        if (c.type === "BAG") { cls += " bag"; txt = c.holderName ? `■ ${c.holderName}(${c.holderCount || ""})` : "■ 荷物"; }
-        else if (c.type === "SHOP" || c.type === "HOLD") {
-          cls += " shop";
-          if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
-          const seq = getSeatSequenceInfo(seatsArr, i);
-          if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-            cls += " is-cont";
-            txt = `〃 ${seq.label} (${seq.posInGroup}/${seq.groupLen})`;
-          } else if (c.holderName) {
-            txt = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
-          } else if (c.blockId) {
-            txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠`;
-          } else {
-            txt = "店取り";
-          }
-        } else {
-          cls += " assigned";
-          txt = formatAssignedGuestLabel(seatsArr, c, i);
-        }
-      } else if (h) {
-        cls += " " + h;
-        if (h === "fit-shop-ok") txt = "+ 確保OK";
-        else txt = h === "fit-ok" ? "+ 案内OK" : "並び不可";
+   function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
+  let cls = "mini-seat", txt = "空";
+  if (c) {
+    if (c.type === "BAG") {
+      cls += " bag";
+      txt = c.holderName ? `■ ${c.holderName}(${c.holderCount || ""})` : "■ 荷物";
+    } else if (c.type === "SHOP" || c.type === "HOLD") {
+      cls += " shop";
+      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
+        cls += " is-cont";
+        txt = `<span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})`;
+      } else if (c.holderName) {
+        const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
+        txt = `<span class="shop-dot-mark">●</span> ${label}`;
+      } else if (c.blockId) {
+        txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠`;
+      } else {
+        txt = `<span class="shop-dot-mark">●</span> 店取り`;
       }
-      return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
+    } else {
+      cls += " assigned";
+      txt = formatAssignedGuestLabel(seatsArr, c, i);
     }
+  } else if (h) {
+    cls += " " + h;
+    if (h === "fit-shop-ok") txt = "+ 確保OK";
+    else txt = h === "fit-ok" ? "+ 案内OK" : "並び不可";
+  }
+  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
+}
 
     function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
-      let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
-      const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
-      if (c) {
-        if (c.type === "BAG") {
-          cls += " bag";
-          const who = c.holderName ? `<div class="s-holder" style="color:#e0f2fe;">${c.holderName}様${c.holderCount ? ` (${c.holderCount}名)` : ""}</div>` : "";
-          body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">■ 荷物</div>${who}`;
-        } else if (c.type === "SHOP" || c.type === "HOLD") {
-          cls += " shop";
-          if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
-          const seq = getSeatSequenceInfo(seatsArr, i);
-          if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-            cls += " is-cont";
-            body = `<div class="s-holder-cont">〃 ${seq.label} (${seq.posInGroup}/${seq.groupLen})</div>`;
-          } else if (c.holderName) {
-            const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
-            body = `<div class="s-shop-center"><div class="s-holder">${label}</div></div>`;
-          } else if (c.blockId) {
-            body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠</div></div>`;
-          } else {
-            body = `<div class="s-shop-center"><div class="s-shop-dot">店取り</div></div>`;
-          }
-        } else {
-          cls += " assigned";
-          const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
-          const bdg = c.note ? c.note.split("/").map(n => `<span class="badge">${n.trim()}</span>`).join("") : "";
-          body = `<div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}`;
-        }
-      } else if (h) {
-        cls += " " + h;
-        if (h === "fit-shop-ok") {
-          body = `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 確保OK</div>`;
-        } else {
-          body = h === "fit-ok" ? `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 案内OK</div>` : `<div class="s-warn-msg">この配置だと後続グループが並んで座れません</div>`;
-        }
+  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+  const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
+  if (c) {
+    if (c.type === "BAG") {
+      cls += " bag";
+      const who = c.holderName ? `<div class="s-holder" style="color:#e0f2fe;">${c.holderName}様${c.holderCount ? ` (${c.holderCount}名)` : ""}</div>` : "";
+      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">■ 荷物</div>${who}`;
+    } else if (c.type === "SHOP" || c.type === "HOLD") {
+      cls += " shop";
+      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
+        cls += " is-cont";
+        body = `<div class="s-holder-cont"><span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})</div>`;
+      } else if (c.holderName) {
+        const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${label}</div></div>`;
+      } else if (c.blockId) {
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠</div></div>`;
+      } else {
+        body = `<div class="s-shop-center"><div class="s-shop-dot"><span class="shop-dot-mark">●</span> 店取り</div></div>`;
       }
-      return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div>${body}</button>`;
+    } else {
+      cls += " assigned";
+      const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
+      const bdg = c.note ? c.note.split("/").map(n => `<span class="badge">${n.trim()}</span>`).join("") : "";
+      body = `<div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}`;
     }
+  } else if (h) {
+    cls += " " + h;
+    if (h === "fit-shop-ok") {
+      body = `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 確保OK</div>`;
+    } else {
+      body = h === "fit-ok" ? `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 案内OK</div>` : `<div class="s-warn-msg">この配置だと後続グループが並んで座れません</div>`;
+    }
+  }
+  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div>${body}</button>`;
+}
 
     function openOrigImage() {
       const src = lastOcrImageDataUrl || state.ocrImage;
