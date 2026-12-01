@@ -903,11 +903,13 @@ async function onOcrFileSelected(inputEl) {
   if (!f) return;
   if (msg) msg.innerHTML = "";
 
-  // 圧縮処理を待たずに、まずは即座にサムネイルを表示する
-  try {
-    const instantUrl = URL.createObjectURL(f);
-    renderOcrDropZonePreview(instantUrl);
-  } catch (e) {}
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    if (ev && ev.target && ev.target.result) {
+      renderOcrDropZonePreview(ev.target.result);
+    }
+  };
+  reader.readAsDataURL(f);
 
   if (btn) {
     btn.disabled = false;
@@ -915,13 +917,11 @@ async function onOcrFileSelected(inputEl) {
   }
   toast("写真を選択しました。「この写真でAI解析を開始する」を押してください");
 
-  // 裏側で保存・拡大用の圧縮データURLも生成して差し替える
   const compressedUrl = await createCompressedDataUrl(f);
   if (compressedUrl) {
     renderOcrDropZonePreview(compressedUrl);
   }
 }
-
 async function runOcr() {
   const key = getSharedApiKey();
   if (!key) { toast("先に設定からAPIキーを入力してください"); return; }
