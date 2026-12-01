@@ -878,43 +878,29 @@ function openOcrPreviewZoom(e) {
 }
 
 function renderOcrDropZonePreview(previewUrl) {
+  const previewBox = document.getElementById("ocrPreviewBox");
+  const previewImg = document.getElementById("ocrPreviewImg");
   const dz = document.getElementById("ocrDropZone");
-  const vis = document.getElementById("ocrDropVisual");
-  const fileInp = document.getElementById("ocrFile");
-  if (!dz || !vis) return;
+  const pickTitle = document.getElementById("ocrPickLabelText");
+  const pickSub = document.getElementById("ocrPickSubText");
+  if (!dz) return;
 
   if (previewUrl) {
     lastOcrImageDataUrl = previewUrl;
-    dz.classList.add("has-preview");
-    if (fileInp) fileInp.style.display = "none";
-    vis.innerHTML = `
-      <img src="${previewUrl}" alt="選択中の予約表" class="ocr-preview-thumb"
-           style="cursor:zoom-in;"
-           onclick="openOcrPreviewZoom(event)" />
-      <div style="font-size:14px; color:#7dd3fc; font-weight:800;"
-           onclick="openOcrPreviewZoom(event)">▲ 画像タップで大きく拡大確認</div>
-      <label for="ocrFile" class="ocr-preview-change-badge"
-             style="margin-top:4px; cursor:pointer;">別の写真を選び直す</label>
-    `;
+    if (previewImg) previewImg.src = previewUrl;
+    if (previewBox) previewBox.style.display = "flex";
+    dz.style.minHeight = "54px";
+    dz.style.padding = "10px";
+    if (pickTitle) pickTitle.textContent = "🔄 別の写真を選び直す";
+    if (pickSub) pickSub.style.display = "none";
   } else {
     lastOcrImageDataUrl = null;
-    dz.classList.remove("has-preview");
-    if (fileInp) {
-      fileInp.style.display = "block";
-      fileInp.style.position = "absolute";
-      fileInp.style.inset = "0";
-      fileInp.style.width = "100%";
-      fileInp.style.height = "100%";
-      fileInp.style.opacity = "0";
-      fileInp.style.zIndex = "10";
-    }
-    vis.innerHTML = `
-      <div class="ocr-drop-icon">
-        <svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
-      </div>
-      <div class="ocr-drop-title">ここをタップして予約表の写真を選択</div>
-      <div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>
-    `;
+    if (previewImg) previewImg.src = "";
+    if (previewBox) previewBox.style.display = "none";
+    dz.style.minHeight = "110px";
+    dz.style.padding = "16px 14px";
+    if (pickTitle) pickTitle.textContent = "📷 ここをタップして予約表の写真を選択";
+    if (pickSub) pickSub.style.display = "block";
   }
 }
 
