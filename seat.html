@@ -211,13 +211,20 @@
         下の枠をタップして予約表の写真を選び、プレビューを確認してから「この写真でAI解析を開始する」を押してください。
       </div>
       <input type="file" id="ocrFile" accept="image/*" style="display:none;" onchange="onOcrFileSelected(this)" />
-      <label for="ocrFile" class="ocr-drop-zone" id="ocrDropZone">
+      <div class="modal-bg" id="ocrModal">
+    <div class="modal">
+      <div class="m-head"><span>予約表の写真読込</span><button type="button" class="modal-close-lg" id="ocrCloseBtn" onclick="closeModal('ocrModal')">✕ 閉じる</button></div>
+      <div style="font-size:15px; color:#cbd5e1; margin-bottom:10px; line-height:1.45;">
+        下の枠をタップして予約表の写真を選び、プレビューを確認してから「この写真でAI解析を開始する」を押してください。
+      </div>
+      <input type="file" id="ocrFile" accept="image/*" style="display:none;" onchange="onOcrFileSelected(this)" />
+      <div class="ocr-drop-zone" id="ocrDropZone" onclick="handleOcrZoneClick()">
         <div class="ocr-drop-icon">
           <svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
         </div>
         <div class="ocr-drop-title">ここをタップして予約表の写真を選択</div>
         <div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>
-      </label>
+      </div>
       <button type="button" class="primary" style="width:100%; padding:14px; font-size:17px; font-weight:900;" id="ocrBtn" onclick="runOcr()" disabled>この写真でAI解析を開始する</button>
       <div id="ocrSpinnerBox" class="ocr-spinner-box" style="display:none;">
         <div class="ocr-spinner-ring"></div>
