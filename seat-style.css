@@ -231,3 +231,39 @@ button.primary { background:var(--blue); border-color:#3b82f6; color:#fff; } but
 .field { margin-bottom:13px; } .field label { display:block; font-size:15px; color:var(--sub); margin-bottom:5px; font-weight:700; }
 input[type="text"], input[type="password"], input[type="number"], textarea, select { width:100%; background:var(--inp); border:1px solid var(--bd); color:var(--tx); border-radius:8px; padding:11px; font-size:18px; }
 .toast { position:fixed; top:96px; left:50%; transform:translateX(-50%); z-index:200; background:#1e293b; border:1px solid #60a5fa; color:#fff; padding:11px 18px; border-radius:9px; font-size:16px; font-weight:700; display:none; max-width:92vw; text-align:center; }
+/* ===== AI解析中のぐるぐるスピナー ===== */
+@keyframes ocrSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.ocr-spinner-box {
+  margin-top: 12px;
+  padding: 18px 14px;
+  background: #0f172a;
+  border: 2px solid #38bdf8;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.ocr-spinner-ring {
+  width: 48px;
+  height: 48px;
+  border: 5px solid rgba(56, 189, 248, 0.25);
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  animation: ocrSpin 0.85s linear infinite;
+}
+.ocr-spinner-text {
+  font-size: 17px;
+  font-weight: 900;
+  color: #e0f2fe;
+}
+.ocr-spinner-sub {
+  font-size: 13px;
+  color: #93c5fd;
+  font-weight: 700;
+}

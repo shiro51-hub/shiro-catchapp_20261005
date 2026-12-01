@@ -901,16 +901,23 @@ function renderOcrDropZonePreview(previewUrl) {
     dz.innerHTML = `<img src="${previewUrl}" alt="選択中の予約表" class="ocr-preview-thumb" /><span class="ocr-preview-change-badge">タップして別の写真を選び直す</span>`;
   } else {
     dz.classList.remove("has-preview");
-    dz.innerHTML = `<div class="ocr-drop-icon"><svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></div><div class="ocr-drop-title">ここをタップして予約表の写真を選択</div><div class="ocr-drop-sub">※ 選択すると自動でAI解析が始まります</div>`;
+    dz.innerHTML = `<div class="ocr-drop-icon"><svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></div><div class="ocr-drop-title">ここをタップして予約表の写真を選択</div><div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>`;
   }
 }
 
 async function onOcrFileSelected(inputEl) {
   const f = inputEl && inputEl.files && inputEl.files[0];
+  const btn = document.getElementById("ocrBtn");
+  const msg = document.getElementById("ocrMsg");
   if (!f) return;
+  if (msg) msg.innerHTML = "";
   const previewUrl = await createCompressedDataUrl(f);
   if (previewUrl) renderOcrDropZonePreview(previewUrl);
-  runOcr();
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "この写真でAI解析を開始する";
+  }
+  toast("写真を選択しました。「この写真でAI解析を開始する」を押してください");
 }
 
 async function runOcr() {
@@ -919,9 +926,19 @@ async function runOcr() {
   const f = document.getElementById("ocrFile").files[0];
   if (!f) { toast("上の枠をタップして写真を選択してください"); return; }
   const model = getActiveSharedModelInfo().modelId;
-  const btn = document.getElementById("ocrBtn"), msg = document.getElementById("ocrMsg");
-  btn.disabled = true; btn.textContent = `${model} で解析中...`;
-  msg.innerHTML = `<span style="color:#93c5fd; font-weight:800;">AIで予約表を読み取っています...</span>`;
+  const btn = document.getElementById("ocrBtn");
+  const closeBtn = document.getElementById("ocrCloseBtn");
+  const spinnerBox = document.getElementById("ocrSpinnerBox");
+  const spinnerText = document.getElementById("ocrSpinnerText");
+  const msg = document.getElementById("ocrMsg");
+
+  btn.disabled = true;
+  btn.textContent = "AI解析を実行中...";
+  if (closeBtn) closeBtn.disabled = true;
+  if (msg) msg.innerHTML = "";
+  if (spinnerText) spinnerText.textContent = `AIで予約表を読み取っています...（${model}）`;
+  if (spinnerBox) spinnerBox.style.display = "flex";
+
   try {
     const [b64, previewUrl] = await Promise.all([
       new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); }),
@@ -1007,15 +1024,21 @@ async function runOcr() {
     state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
     draftBoats = []; undoStack = []; redoStack = [];
 
-    save(); render(); renderOcrParsedList();
+    save();
+    closeModal("ocrModal");
+    render();
+
     const totalGroups = newFishList.reduce((s, f) => s + newFishData[f].guests.length, 0);
     const totalPeople = newFishList.reduce((s, f) => s + newFishData[f].guests.reduce((a, g) => a + Number(g.count), 0), 0);
-    msg.innerHTML = `<span style="color:#6ee7b7; font-weight:800;">読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）</span>`;
-    toast(`読み取り完了！${newFishList.length}魚種を自動分類しました`);
+    toast(`読み取り完了！（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）`);
   } catch (e) {
-    msg.innerHTML = `<span style="color:#ef4444;">エラー: ${e.message}</span>`;
+    if (msg) msg.innerHTML = `<span style="color:#ef4444; font-weight:800;">エラー: ${e.message}</span>`;
   } finally {
-    btn.disabled = false; btn.textContent = "選択中の画像を再解析する";
+    if (spinnerBox) spinnerBox.style.display = "none";
+    if (closeBtn) closeBtn.disabled = false;
+    const hasFile = document.getElementById("ocrFile") && document.getElementById("ocrFile").files.length > 0;
+    btn.disabled = !hasFile;
+    btn.textContent = "この写真でAI解析を開始する";
   }
 }
 
@@ -1027,9 +1050,17 @@ function openModal(id) {
   }
   if (id === "guestListModal") renderGuestListModal();
   if (id === "ocrModal") {
+    const fileInp = document.getElementById("ocrFile");
+    const btn = document.getElementById("ocrBtn");
+    const spinnerBox = document.getElementById("ocrSpinnerBox");
+    if (fileInp) fileInp.value = "";
+    if (spinnerBox) spinnerBox.style.display = "none";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "この写真でAI解析を開始する";
+    }
     document.getElementById("ocrMsg").innerHTML = "";
-    renderOcrDropZonePreview(lastOcrImageDataUrl || state.ocrImage || null);
-    renderOcrParsedList();
+    renderOcrDropZonePreview(null);
   }
   document.getElementById(id).classList.add("open");
   if (id === "guestListModal") updateBottomGuestBarDisplay();
