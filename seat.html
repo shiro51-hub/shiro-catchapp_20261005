@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b1120" />
-  <title>山下丸 釣り座管理</title>
+  <title>山下丸 座席管理</title>
   <style>
     :root { --bg:#0b1120; --card:#131c31; --panel:#1a253c; --inp:#0f172a; --bd:#2c3e5e; --tx:#f1f5f9; --sub:#94a3b8; --blue:#2563eb; --blue-bg:#172e66; --green:#10b981; --green-bg:#064e3b; --bag-bd:#06b6d4; --bag-bg:#083344; --bag-tx:#67e8f9; --shop-bd:#fb923c; --shop-bg:#9a3412; --shop-tx:#ffffff; --red:#ef4444; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
@@ -17,13 +17,13 @@
     header { position:sticky; top:0; z-index:50; background:linear-gradient(180deg,#0d1526 0%,#070b14 100%); border-bottom:1px solid #334155; padding:8px 10px 9px; }
     .h-top { display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap; }
     .h-brand { display:flex; align-items:center; gap:8px; min-width:0; }
-    .h-emblem { width:34px; height:34px; border-radius:7px; background:#131c31; border:1px solid #475569; display:flex; align-items:center; justify-content:center; color:#38bdf8; }
-    .h-ship { font-size:21px; font-weight:900; color:#fff; letter-spacing:0.05em; }
-    .h-sub { font-size:14px; font-weight:800; color:#93c5fd; background:#0f172a; border:1px solid #334155; padding:2px 8px; border-radius:5px; }
+    .h-emblem { width:34px; height:34px; border-radius:7px; background:#131c31; border:1px solid #475569; display:flex; align-items:center; justify-content:center; color:#38bdf8; flex-shrink:0; }
+    .h-title-gold { font-size:21px; font-weight:900; color:#ffffff; letter-spacing:0.04em; text-shadow:0 1px 6px rgba(0,0,0,0.85); border-bottom:2.5px solid #fbbf24; padding-bottom:2px; line-height:1.2; }
     .menu-toggle-btn { padding:7px 11px; font-size:14px; font-weight:800; border-radius:7px; border:1px solid #94a3b8; background:#131c31; color:#f1f5f9; flex-shrink:0; }
     .menu-toggle-btn.collapsed { background:#131c31; border-color:#94a3b8; color:#f1f5f9; }
-    .h-btns { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; width:100%; margin-top:8px; }
-    .h-btns button { width:100%; padding:10px 6px; font-size:16px; font-weight:800; background:#162138; border-color:#3b4f75; }
+    .h-btns { display:grid; grid-template-columns:56px 1fr 1fr 56px; gap:6px; width:100%; margin-top:8px; align-items:stretch; }
+    .h-btns button { width:100%; padding:9px 4px; font-size:16px; font-weight:800; background:#162138; border-color:#3b4f75; }
+    .h-hist-btn { padding:6px 2px !important; font-size:15px !important; font-weight:800 !important; background:#1e293b !important; border-color:#475569 !important; color:#e2e8f0 !important; line-height:1.15; }
     .fish-bar { display:flex; align-items:center; gap:6px; overflow-x:auto; background:#070b14; border-bottom:1px solid #334155; padding:6px 8px; }
     .fish-tab { flex:1; min-width:98px; padding:8px 8px; border-radius:7px; background:#090e1a; border:1px solid #1e293b; color:#64748b; font-size:16px; font-weight:900; flex-direction:column; line-height:1.2; }
     .fish-tab.active { background:#1e293b; border-color:#64748b; border-bottom:2px solid #94a3b8; color:#f8fafc; }
@@ -93,7 +93,7 @@
     .selected-banner.shop-banner .split-seg-btn.active { background:#ea580c; color:#fff; box-shadow:0 1px 6px rgba(234,88,12,0.55); }
     .split-seg-btn.active.is-split { background:#ea580c; color:#fff; }
 
-    /* 画面最下部 固定バー（高さ維持・状況削除して「予約一覧 釣り物」と「表示/非表示」を大きく表示） */
+    /* 画面最下部 固定バー（高さ維持・「予約一覧 釣り物」と「表示/非表示」を大きく表示） */
     .quick-guest-bar { position:fixed; bottom:0; left:0; right:0; z-index:110; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:linear-gradient(180deg, rgba(7,11,20,0.92) 0%, #070b14 100%); border-top:1px solid #334155; box-shadow:0 -4px 16px rgba(0,0,0,0.65); }
     .quick-guest-inner { max-width:560px; margin:0 auto; }
     .quick-guest-btn { width:100%; min-height:54px; padding:10px 14px; background:#2563eb; border:2px solid #93c5fd; color:#fff; border-radius:9px; box-shadow:0 2px 8px rgba(37,99,235,0.45); display:flex; align-items:center; justify-content:center; gap:10px; line-height:1.2; }
@@ -109,11 +109,10 @@
     .tab.active.t-31 { background:#42142b; border-color:#f472b6; color:#fce7f3; box-shadow:inset 0 3px 0 #f472b6; }
     .tab.active.t-27, .tab.active.t-25 { background:#113822; border-color:#4ade80; color:#dcfce7; box-shadow:inset 0 3px 0 #4ade80; }
     .mode-bar { display:flex; flex-direction:column; padding:8px 10px; background:rgba(19,28,49,0.92); border-bottom:1px solid var(--bd); gap:7px; }
-    .mark-split, .history-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; }
+    .mark-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; }
     .bag-btn, .shop-btn { padding:11px 6px; font-size:16px; font-weight:800; border:1px solid var(--bd); background:var(--inp); color:var(--sub); }
     .bag-btn.on { background:var(--bag-bg); border-color:var(--bag-bd); color:var(--bag-tx); box-shadow:0 0 0 1px var(--bag-bd) inset; }
     .shop-btn.on { background:#9a3412; border-color:#fb923c; color:#fff; box-shadow:0 0 0 1px #fb923c inset; }
-    .undo-btn, .redo-btn { width:100%; padding:10px 8px; font-size:15px; font-weight:800; background:#1e293b; border:1px solid #475569; color:#e2e8f0; }
     .ov-card { background:rgba(19,28,49,0.94); border:2px solid var(--bd); border-radius:11px; padding:12px; margin-bottom:14px; }
     .ov-card.card-32 { background:rgba(14,62,100,0.92); border-color:#7dd3fc; } .ov-card.card-31 { background:rgba(64,18,43,0.92); border-color:#f472b6; } .ov-card.card-27, .ov-card.card-25 { background:rgba(16,52,28,0.92); border-color:#4ade80; }
     .single-boat-frame { border-radius:12px; padding:10px; border:2px solid #475569; background:rgba(15,23,42,0.65); }
@@ -249,12 +248,12 @@
             <path d="M12 10V4l4 3-4 3" />
           </svg>
         </div>
-        <span class="h-ship">山下丸</span>
-        <span class="h-sub">釣り座管理</span>
+        <span class="h-title-gold">山下丸 座席管理</span>
       </div>
       <button type="button" id="menuToggleBtn" class="menu-toggle-btn" onclick="toggleMenuCollapse()">メニュー ▲</button>
     </div>
     <div class="h-btns" id="staffHeaderBtns">
+      <button type="button" id="undoBtn" class="h-hist-btn" onclick="undoLastAction()" disabled aria-label="戻る">↩</button>
       <button type="button" onclick="openModal('ocrModal')">
         <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
         <span>読込</span>
@@ -263,6 +262,7 @@
         <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>設定</span>
       </button>
+      <button type="button" id="redoBtn" class="h-hist-btn" onclick="redoLastAction()" disabled aria-label="進む">↪</button>
     </div>
   </header>
 
@@ -275,10 +275,6 @@
       <div class="mark-split">
         <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物：OFF</button>
         <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">店取り：OFF</button>
-      </div>
-      <div class="history-split">
-        <button type="button" id="undoBtn" class="undo-btn" onclick="undoLastAction()" disabled>↩ 戻す</button>
-        <button type="button" id="redoBtn" class="redo-btn" onclick="redoLastAction()" disabled>↪ 進む</button>
       </div>
     </div>
   </div>
@@ -2122,6 +2118,15 @@
       menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
       staffHeaderBtns.style.display = state.menuCollapsed ? "none" : "grid";
 
+      const undoBtn = document.getElementById("undoBtn");
+      const canHist = cur.step === "seats";
+      undoBtn.disabled = !canHist || undoStack.length === 0;
+      undoBtn.textContent = (canHist && undoStack.length > 0) ? `↩(${undoStack.length})` : "↩";
+
+      const redoBtn = document.getElementById("redoBtn");
+      redoBtn.disabled = !canHist || redoStack.length === 0;
+      redoBtn.textContent = (canHist && redoStack.length > 0) ? `↪(${redoStack.length})` : "↪";
+
       if (cur.step === "verify") {
         topBars.style.display = "none";
         bottomGuestBar.style.display = "none";
@@ -2176,14 +2181,6 @@
       const shopBtn = document.getElementById("shopModeBtn");
       shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
       shopBtn.textContent = state.markMode === "SHOP" ? "店取り：ON" : "店取り：OFF";
-
-      const undoBtn = document.getElementById("undoBtn");
-      undoBtn.disabled = undoStack.length === 0;
-      undoBtn.textContent = undoStack.length > 0 ? `↩ 戻す(${undoStack.length})` : "↩ 戻す";
-
-      const redoBtn = document.getElementById("redoBtn");
-      redoBtn.disabled = redoStack.length === 0;
-      redoBtn.textContent = redoStack.length > 0 ? `↪ 進む(${redoStack.length})` : "↪ 進む";
 
       let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
       cur.boats.forEach(b => {
