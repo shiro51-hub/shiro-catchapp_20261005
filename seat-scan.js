@@ -893,6 +893,30 @@ function createCompressedDataUrl(file) {
   });
 }
 
+function handleOcrZoneClick() {
+  const fileInp = document.getElementById("ocrFile");
+  if (!lastOcrImageDataUrl && fileInp) {
+    fileInp.click();
+  }
+}
+
+function triggerOcrFileSelect(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const fileInp = document.getElementById("ocrFile");
+  if (fileInp) fileInp.click();
+}
+
+function openOcrPreviewZoom(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  openOrigImage();
+}
+
 function renderOcrDropZonePreview(previewUrl) {
   const dz = document.getElementById("ocrDropZone");
   if (!dz) return;
@@ -901,11 +925,16 @@ function renderOcrDropZonePreview(previewUrl) {
     dz.classList.add("has-preview");
     dz.innerHTML = `
       <img src="${previewUrl}" alt="選択中の予約表" class="ocr-preview-thumb"
-           onclick="event.preventDefault(); event.stopPropagation(); openOrigImage();" />
-      <div style="font-size:13px; color:#7dd3fc; font-weight:800;">▲ 画像タップで大きく拡大確認</div>
-      <span class="ocr-preview-change-badge">タップして別の写真を選び直す</span>
+           style="cursor:zoom-in;"
+           onclick="openOcrPreviewZoom(event)" />
+      <div style="font-size:14px; color:#7dd3fc; font-weight:800; margin-top:4px;"
+           onclick="openOcrPreviewZoom(event)">▲ 画像タップで大きく拡大確認</div>
+      <button type="button" class="ocr-preview-change-badge"
+              style="margin-top:6px; cursor:pointer;"
+              onclick="triggerOcrFileSelect(event)">別の写真を選び直す</button>
     `;
   } else {
+    lastOcrImageDataUrl = null;
     dz.classList.remove("has-preview");
     dz.innerHTML = `<div class="ocr-drop-icon"><svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></div><div class="ocr-drop-title">ここをタップして予約表の写真を選択</div><div class="ocr-drop-sub">※ 選択後に下のボタンからAI解析を開始します</div>`;
   }
