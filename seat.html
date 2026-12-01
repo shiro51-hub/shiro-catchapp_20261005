@@ -110,9 +110,11 @@
     .tab.active.t-27, .tab.active.t-25 { background:#113822; border-color:#4ade80; color:#dcfce7; box-shadow:inset 0 3px 0 #4ade80; }
     .mode-bar { display:flex; flex-direction:column; padding:8px 10px; background:rgba(19,28,49,0.92); border-bottom:1px solid var(--bd); gap:7px; }
     .mark-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; }
-    .bag-btn, .shop-btn { padding:11px 6px; font-size:16px; font-weight:800; border:1px solid var(--bd); background:var(--inp); color:var(--sub); }
-    .bag-btn.on { background:var(--bag-bg); border-color:var(--bag-bd); color:var(--bag-tx); box-shadow:0 0 0 1px var(--bag-bd) inset; }
-    .shop-btn.on { background:#9a3412; border-color:#fb923c; color:#fff; box-shadow:0 0 0 1px #fb923c inset; }
+    /* 荷物・店取りボタン：背景は黒のまま、OFF時は細いテーマカラー文字・ON時は太字＋テーマカラー枠強調 */
+    .bag-btn { padding:11px 6px; font-size:16px; font-weight:400; border:1px solid #164e63; background:#0f172a; color:#22d3ee; }
+    .bag-btn.on { font-weight:800; background:#0f172a; border:2px solid #22d3ee; color:#67e8f9; box-shadow:0 0 0 1px #22d3ee inset; }
+    .shop-btn { padding:11px 6px; font-size:16px; font-weight:400; border:1px solid #7c2d12; background:#0f172a; color:#fb923c; }
+    .shop-btn.on { font-weight:800; background:#0f172a; border:2px solid #fb923c; color:#fed7aa; box-shadow:0 0 0 1px #fb923c inset; }
     .ov-card { background:rgba(19,28,49,0.94); border:2px solid var(--bd); border-radius:11px; padding:12px; margin-bottom:14px; }
     .ov-card.card-32 { background:rgba(14,62,100,0.92); border-color:#7dd3fc; } .ov-card.card-31 { background:rgba(64,18,43,0.92); border-color:#f472b6; } .ov-card.card-27, .ov-card.card-25 { background:rgba(16,52,28,0.92); border-color:#4ade80; }
     .single-boat-frame { border-radius:12px; padding:10px; border:2px solid #475569; background:rgba(15,23,42,0.65); }
@@ -273,8 +275,8 @@
 
     <div class="mode-bar" id="staffModeBar">
       <div class="mark-split">
-        <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物：OFF</button>
-        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">店取り：OFF</button>
+        <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物：off</button>
+        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">店取り：off</button>
       </div>
     </div>
   </div>
@@ -1142,7 +1144,7 @@
         if (selG) toast(`店取りON（${selG.name}様 ${selG.count}名）：確保する席をタップしてください`);
         else toast("店取りON：人数枠をタップするか、席を直接タップしてください");
       } else {
-        toast("席マーク入力をOFFにしました");
+        toast("席マーク入力をoffにしました");
       }
     }
 
@@ -2176,11 +2178,11 @@
 
       const bagBtn = document.getElementById("bagModeBtn");
       bagBtn.className = state.markMode === "BAG" ? "bag-btn on" : "bag-btn";
-      bagBtn.textContent = state.markMode === "BAG" ? "■ 荷物：ON（席タップ）" : "■ 荷物：OFF";
+      bagBtn.textContent = state.markMode === "BAG" ? "■ 荷物：ON（席タップ）" : "■ 荷物：off";
 
       const shopBtn = document.getElementById("shopModeBtn");
       shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
-      shopBtn.textContent = state.markMode === "SHOP" ? "店取り：ON" : "店取り：OFF";
+      shopBtn.textContent = state.markMode === "SHOP" ? "店取り：ON" : "店取り：off";
 
       let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
       cur.boats.forEach(b => {
