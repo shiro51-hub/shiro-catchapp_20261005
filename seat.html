@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b1120" />
   <title>山下丸 座席管理</title>
-  <link rel="stylesheet" href="./seat-style.css?v=9" />
+  <script>
+    (function () {
+      var ts = Date.now();
+      document.write('<link rel="stylesheet" href="./seat-style.css?t=' + ts + '" />');
+    })();
+  </script>
 </head>
 <body>
   <header>
@@ -275,8 +280,12 @@
     </div>
   </div>
 
-  <script src="./seat-board.js?v=9"></script>
-  <script src="./seat-scan.js?v=9"></script>
-  
+  <script>
+    (function () {
+      var ts = Date.now();
+      document.write('<script src="./seat-board.js?t=' + ts + '"><\/script>');
+      document.write('<script src="./seat-scan.js?t=' + ts + '"><\/script>');
+    })();
+  </script>
 </body>
 </html>
