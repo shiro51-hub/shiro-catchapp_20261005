@@ -1444,19 +1444,20 @@ function render() {
     const cardsHtml = frameSummary.length > 0
       ? frameSummary.map(item => {
           const isAct = Number(state.shopSlotSize) === item.size;
+          const isDone = item.remGroups <= 0;
           const isSingle = item.size === 1;
           const unit = isSingle ? "名" : "組";
           const mainLabel = isSingle
             ? `1名様 - 全${item.totalGroups}名`
             : `${item.size}名様 - 全${item.totalGroups}組`;
           return `
-            <button type="button" class="shop-frame-card ${isAct ? "active" : ""}" onclick="selectShopSlotSize(${item.size})">
+            <button type="button" class="shop-frame-card ${isAct ? "active" : ""} ${isDone ? "is-done" : ""}" onclick="selectShopSlotSize(${item.size})">
               <div class="shop-frame-row-top">
                 <span class="shop-frame-main">${mainLabel}</span>
-                <span class="shop-frame-sub">来店済 / ${item.arrivedGroups}${unit}</span>
+                <span class="shop-frame-sub">残あと / ${item.remGroups}${unit}</span>
               </div>
               <div class="shop-frame-row-bottom">
-                <span class="shop-frame-sub">残あと / ${item.remGroups}${unit}</span>
+                <span class="shop-frame-sub">来店済 / ${item.arrivedGroups}${unit}</span>
                 <span class="shop-frame-sub">店取中 / ${item.heldBlocks}${unit}</span>
               </div>
             </button>

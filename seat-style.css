@@ -323,7 +323,22 @@ input[type="text"], input[type="password"], input[type="number"], textarea, sele
   color: rgba(255, 255, 255, 0.78);
   white-space: nowrap;
 }
-.shop-mismatch-notice {
+
+.shop-frame-card.is-done {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
+  opacity: 0.52;
+}
+
+.shop-frame-card.is-done .shop-frame-main {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 700;
+}
+
+.shop-frame-card.is-done.active {
+  opacity: 0.85;
+  border-color: rgba(255, 255, 255, 0.65);
+}.shop-mismatch-notice {
   background: rgba(239, 68, 68, 0.18);
   border: 1px solid #f87171;
   border-radius: 7px;
