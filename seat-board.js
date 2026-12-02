@@ -1135,12 +1135,19 @@ function removeGuest(id) { removeGuestFromSlot(getCur(), id); }
 function autoAssign() {
   const cur = getCur();
   const unplaced = getActiveGuests(cur)
-    .map(g => ({ ...g, remNeed: Math.max(0, Number(g.count) - countAssignedSeatsForGuest(g.id)) }))
+    .map(g => {
+      const assigned = countAssignedSeatsForGuest(g.id);
+      const shopHeld = countShopSeatsForGuest(g.id);
+      return {
+        ...g,
+        remNeed: Math.max(0, Number(g.count) - assigned - shopHeld)
+      };
+    })
     .filter(g => g.remNeed > 0)
     .sort((a, b) => b.remNeed - a.remNeed);
-  if (unplaced.length === 0) { toast("全員すでに確定済みです"); return; }
-
-  let pureEmptyTotal = 0, protectedMarks = 0;
+  if (unplaced.length === 0) { toast("全員すでに確定または店取り済みです"); return; }
+ 
+ let pureEmptyTotal = 0, protectedMarks = 0;
   cur.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
     b[sk].forEach(c => { if (c === null) pureEmptyTotal++; else if (isMarkSeat(c)) protectedMarks++; });
   }));
