@@ -1089,6 +1089,30 @@ async function runOcr() {
   }
 }
 
+function forceScrollAllToTop(extraEl) {
+  const targets = [
+    extraEl,
+    document.getElementById("guestListModal"),
+    document.getElementById("guestListModalBody"),
+    document.getElementById("main"),
+    document.scrollingElement,
+    document.documentElement,
+    document.body
+  ];
+  targets.forEach(el => {
+    if (!el) return;
+    try { el.scrollTop = 0; } catch (e) {}
+    if (typeof el.querySelectorAll === "function") {
+      el.querySelectorAll("*").forEach(child => {
+        if (child && child.scrollTop > 0) {
+          try { child.scrollTop = 0; } catch (e) {}
+        }
+      });
+    }
+  });
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+
 function openModal(id) {
   if (id === "setupModal") {
     refreshActiveModelDisplay();
@@ -1113,17 +1137,23 @@ function openModal(id) {
   modalEl.classList.add("open");
   if (id === "guestListModal") {
     updateBottomGuestBarDisplay();
-    const body = document.getElementById("guestListModalBody");
-    if (body) body.scrollTop = 0;
-    const sheet = modalEl.querySelector(".modal-sheet, .modal-content, .modal-box");
-    if (sheet) sheet.scrollTop = 0;
-    modalEl.scrollTop = 0;
+    forceScrollAllToTop(modalEl);
+    requestAnimationFrame(() => forceScrollAllToTop(modalEl));
+    setTimeout(() => forceScrollAllToTop(modalEl), 60);
   }
 }
+
 function closeModal(id) {
-  document.getElementById(id).classList.remove("open");
-  if (id === "guestListModal") updateBottomGuestBarDisplay();
+  const modalEl = document.getElementById(id);
+  if (modalEl) modalEl.classList.remove("open");
+  if (id === "guestListModal") {
+    updateBottomGuestBarDisplay();
+    forceScrollAllToTop(null);
+    requestAnimationFrame(() => forceScrollAllToTop(null));
+    setTimeout(() => forceScrollAllToTop(null), 60);
+  }
 }
+
 function copyExp() { const a = document.getElementById("expArea"); a.select(); navigator.clipboard.writeText(a.value); toast("コピーしました"); }
 function saveExp() { localStorage.setItem(SHARED_32, document.getElementById("expArea").value); toast("共有領域に保存しました"); }
 
