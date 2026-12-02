@@ -334,10 +334,25 @@ function handleCapEnter(e, idx, side, flatIndex) {
   if (nextInp) {
     nextInp.focus();
     try { nextInp.select(); } catch (err) {}
+    setTimeout(() => {
+      try {
+        const row = nextInp.closest(".w-boat-row") || nextInp;
+        const rect = row.getBoundingClientRect();
+        const targetY = window.scrollY + rect.top - Math.round(window.innerHeight * 0.28);
+        window.scrollTo({ top: Math.max(0, targetY), behavior: "smooth" });
+      } catch (err) {
+        try { nextInp.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e2) {}
+      }
+    }, 60);
   } else {
     e.target.blur();
     const startBtn = document.getElementById("startWithDraftBtn");
-    if (startBtn && !startBtn.disabled) startBtn.focus();
+    if (startBtn) {
+      setTimeout(() => {
+        try { startBtn.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {}
+      }, 100);
+      if (!startBtn.disabled) startBtn.focus();
+    }
   }
 }
 
