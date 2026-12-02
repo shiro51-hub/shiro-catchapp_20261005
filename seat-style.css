@@ -267,3 +267,114 @@ input[type="text"], input[type="password"], input[type="number"], textarea, sele
   color: #93c5fd;
   font-weight: 700;
 }
+/* 店取り人数枠 2段カード（固定フォントサイズ・折り返しなし） */
+.shop-frame-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.shop-frame-card {
+  background: #2a0e05;
+  border: 1.5px solid #fb923c;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+}
+
+.shop-frame-card.active {
+  background: #9a3412;
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.45);
+}
+
+.shop-frame-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.shop-frame-row-bottom {
+  display: flex;
+  align-items: baseline;
+  gap: 28px;
+  white-space: nowrap;
+}
+
+.shop-frame-main {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.shop-frame-sub {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #ffedd5;
+  white-space: nowrap;
+}
+
+.shop-mismatch-notice {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid #f87171;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fecaca;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-notice-del-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 6px;
+  background: #7f1d1d;
+  border: 1px solid #fca5a5;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* 一番下の配置スイッチ：左右両端を大きく丸めた2つ並び（並び配置 ｜ 自由配置） */
+.placement-capsule-switch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid #fdba74;
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.placement-capsule-btn {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: #fed7aa;
+  white-space: nowrap;
+}
+
+.placement-capsule-btn.is-selected {
+  background: #ea580c;
+  color: #ffffff;
+  font-weight: 800;
+}
