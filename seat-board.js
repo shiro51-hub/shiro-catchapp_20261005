@@ -430,14 +430,14 @@ function removeExcessShopBlocksBySize(size) {
   if (removeCount <= 0 || matchingBlocks.length === 0) return;
 
   const toRemove = matchingBlocks.slice(-removeCount);
-  pushUndo(`不要な ${targetSize}名枠（${toRemove.length}枠）を削除`);
+  pushUndo(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除`);
   toRemove.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
   if (state.selShopBlockId && toRemove.some(blk => String(blk.blockId) === String(state.selShopBlockId))) {
     state.selShopBlockId = null;
   }
   save();
   render();
-  toast(`不要な ${targetSize}名枠（${toRemove.length}枠）を削除しました`);
+  toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
 }
 
 function buildSplitSwitchHtml() {
@@ -602,12 +602,12 @@ function deleteSelectedShopBlock() {
   const curSlot = getCur();
   const blk = findShopBlockById(state.selShopBlockId, curSlot);
   if (!blk) { state.selShopBlockId = null; render(); return; }
-  if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）を解除しますか？`)) return;
+  if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りを解除しますか？`)) return;
   pushUndo(`店取り ${blk.size}名枠の解除`);
   removeShopBlockById(curSlot, blk.blockId);
   state.selShopBlockId = null;
   save(); render();
-  toast(`${blk.size}名枠を解除しました`);
+  toast(`${blk.size}名枠の店取りを解除しました`);
 }
 
 function setCustomSplitMode(isSplit) {
@@ -859,7 +859,7 @@ function handleSeatClick(bIdx, sk, idx) {
         state.selShopBlockId = String(cur.blockId);
         render();
         const blk = findShopBlockById(state.selShopBlockId, curSlot);
-        toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
+        toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
         return;
       }
 
@@ -963,11 +963,11 @@ function handleSeatClick(bIdx, sk, idx) {
       if (cur.blockId && !cur.holderId) {
         const blk = findShopBlockById(cur.blockId, curSlot);
         if (blk) {
-          if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）をまとめて解除しますか？`)) return;
+          if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りをまとめて解除しますか？`)) return;
           pushUndo(`店取り ${blk.size}名枠の解除`);
           removeShopBlockById(curSlot, blk.blockId);
           save(); render();
-          toast(`${blk.size}名枠を解除しました`);
+          toast(`${blk.size}名枠の店取りを解除しました`);
           return;
         }
       }
@@ -997,12 +997,12 @@ function handleSeatClick(bIdx, sk, idx) {
     if (!blk) { state.selShopBlockId = null; render(); return; }
 
     if (cur && isShopSeat(cur) && String(cur.blockId) === String(blk.blockId)) {
-      if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）を解除しますか？`)) return;
+      if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りを解除しますか？`)) return;
       pushUndo(`店取り ${blk.size}名枠の解除`);
       removeShopBlockById(curSlot, blk.blockId);
       state.selShopBlockId = null;
       save(); render();
-      toast(`${blk.size}名枠を解除しました`);
+      toast(`${blk.size}名枠の店取りを解除しました`);
       return;
     }
 
@@ -1140,7 +1140,7 @@ function handleSeatClick(bIdx, sk, idx) {
     state.selId = null;
     const blk = findShopBlockById(state.selShopBlockId, curSlot);
     render();
-    toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで削除）`);
+    toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
     return;
   }
 
@@ -1390,6 +1390,11 @@ function render() {
     resetShopModeState();
   }
 
+  // 再描画前に現在の座席エリアの画面上の縦位置を記録（上の案内パネル開閉で座席表がガクッと動かないように補正するため）
+  const prevSeatsAnchor = document.getElementById("seatsArea");
+  const prevSeatsTop = prevSeatsAnchor ? prevSeatsAnchor.getBoundingClientRect().top : null;
+  const prevScrollY = window.scrollY;
+
   applyBoatBodyTheme();
   renderFishTabsBar();
 
@@ -1493,7 +1498,7 @@ function render() {
       ? excessItems.map(item => `
           <div class="shop-mismatch-notice">
             <span>通知：${item.size}名枠が ${item.excessBlocks}枠 余分です</span>
-            <button type="button" class="shop-notice-del-btn" onclick="removeExcessShopBlocksBySize(${item.size})">削除</button>
+            <button type="button" class="shop-notice-del-btn" onclick="removeExcessShopBlocksBySize(${item.size})">解除</button>
           </div>
         `).join("")
       : "";
@@ -1547,7 +1552,7 @@ function render() {
       </div>
     `;
   } else if (selBlk) {
-    selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div><div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで削除</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><button type="button" class="danger" style="width:100%; padding:9px; font-size:15px;" onclick="deleteSelectedShopBlock()">この ${selBlk.size}名枠 を削除する</button></div>`;
+    selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div><div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで解除</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><button type="button" class="danger" style="width:100%; padding:9px; font-size:15px;" onclick="deleteSelectedShopBlock()">この ${selBlk.size}名枠 の店取りを解除する</button></div>`;
   } else if (selG) {
     const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
     const remShopNow = Math.max(0, Number(selG.count) - shopNow);
@@ -1641,5 +1646,15 @@ function render() {
     seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${capEditBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl)}</div><div><div style="text-align:center;font-size:16px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl)}</div></div></div>`;
   }
 
-  main.innerHTML = selBannerHtml + seatsSectionHtml;
+  main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
+
+  // 上の店取り案内パネルが出現・消滅した高さ分だけスクロール位置を補正し、座席表の表示位置を画面上で固定する
+  const nextSeatsAnchor = document.getElementById("seatsArea");
+  if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
+    const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
+    const deltaY = nextSeatsTop - prevSeatsTop;
+    if (Math.abs(deltaY) >= 1) {
+      window.scrollBy(0, deltaY);
+    }
+  }
 }
