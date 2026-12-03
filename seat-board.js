@@ -581,7 +581,7 @@ function toggleMarkMode(mode) {
   if (state.markMode === "BAG") toast("■ 荷物モードON：荷物が置いてある席をタップしてください（制限なし）");
   else if (state.markMode === "SHOP") {
     if (selG) toast(`店取りON（${selG.name}様 ${selG.count}名）：確保する席をタップしてください`);
-    else toast("店取りON：人数枠をタップするか、席を直接タップしてください");
+    else toast("店取りON：先に上の人数枠をタップして選んでください");
   } else {
     toast("席マーク入力をoffにしました");
   }
@@ -958,19 +958,33 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    const holderName = selHolder ? selHolder.name : "", holderCount = selHolder ? Number(selHolder.count) : 0;
-    if (cur && cur.type === state.markMode) {
-      if (cur.blockId && !cur.holderId) {
-        const blk = findShopBlockById(cur.blockId, curSlot);
-        if (blk) {
-          if (!confirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りをまとめて解除しますか？`)) return;
-          pushUndo(`店取り ${blk.size}名枠の解除`);
-          removeShopBlockById(curSlot, blk.blockId);
-          save(); render();
-          toast(`${blk.size}名枠の店取りを解除しました`);
+    // 案A：店取りモード中は人数枠またはお客様を選ぶまで新規の1席店取りを入れない（既存の枠選択・解除のみ許可）
+    if (state.markMode === "SHOP") {
+      if (cur && isShopSeat(cur)) {
+        if (cur.blockId && !cur.holderId) {
+          state.markMode = null;
+          state.shopSlotSize = null;
+          state.selShopBlockId = String(cur.blockId);
+          render();
+          const blk = findShopBlockById(state.selShopBlockId, curSlot);
+          toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
           return;
         }
+        const oldDesc = formatMarkLabel(cur);
+        if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を解除しますか？`)) return;
+        pushUndo(`${oldDesc}の解除`);
+        curSlot.boats[bIdx][sk][seatIdx] = null;
+        save(); render();
+        toast(`${oldDesc}を解除しました`);
+        return;
       }
+      toast("先に上の人数枠（例：3名枠など）をタップして選んでください");
+      return;
+    }
+
+    // 以下は荷物モード（BAG）の処理
+    const holderName = selHolder ? selHolder.name : "", holderCount = selHolder ? Number(selHolder.count) : 0;
+    if (cur && cur.type === state.markMode) {
       const oldDesc = formatMarkLabel(cur);
       if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を解除しますか？`)) return;
       pushUndo(`${oldDesc}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
@@ -980,15 +994,11 @@ function handleSeatClick(bIdx, sk, idx) {
       const oldDesc = formatMarkLabel(cur), newDesc = formatMarkLabel({ type: state.markMode, holderName, holderCount });
       if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を「${newDesc}」に変更しますか？`)) return;
     }
-    const wasShopMode = state.markMode === "SHOP";
     const newMark = { type: state.markMode, holderId: selHolder ? String(selHolder.id) : "", holderName, holderCount };
     pushUndo(`${formatMarkLabel(newMark)}の入力`);
     curSlot.boats[bIdx][sk][seatIdx] = newMark;
-    if (wasShopMode) {
-      resetShopModeState();
-    }
     save(); render();
-    toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「${formatMarkLabel(newMark)}」を記録${wasShopMode ? "（店取り自動OFF）" : ""}`);
+    toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「${formatMarkLabel(newMark)}」を記録`);
     return;
   }
 
@@ -1525,7 +1535,7 @@ function render() {
             </button>
           `;
         }).join("")
-      : `<div style="text-align:center; font-size:14px; color:#ffedd5; padding:6px 4px;">表示できる人数枠がありません（席タップで直接入力可能）</div>`;
+      : `<div style="text-align:center; font-size:14px; color:#ffedd5; padding:6px 4px;">表示できる人数枠がありません</div>`;
 
     const draftBlk = state.activeShopDraftBlockId ? findShopBlockById(state.activeShopDraftBlockId, cur) : null;
     const draftBadge = (state.customSplitMode && draftBlk)
@@ -1535,7 +1545,7 @@ function render() {
       ? (state.customSplitMode
           ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップ（完了で自動OFF）`
           : `${state.shopSlotSize}名枠を選択中：確保したい席をタップ（1枠配置で自動OFF）`)
-      : "確保する人数枠をタップするか、席を直接タップしてください";
+      : "先に下の人数枠をタップして選んでください（枠選択後に座席へ入ります）";
 
     selBannerHtml = `
       <div class="selected-banner shop-banner">
@@ -1552,7 +1562,21 @@ function render() {
       </div>
     `;
   } else if (selBlk) {
-    selBannerHtml = `<div class="selected-banner shop-banner"><div class="selected-banner-top"><div><div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div><div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで解除</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button></div><button type="button" class="danger" style="width:100%; padding:9px; font-size:15px;" onclick="deleteSelectedShopBlock()">この ${selBlk.size}名枠 の店取りを解除する</button></div>`;
+    selBannerHtml = `
+      <div class="selected-banner shop-banner">
+        <div class="selected-banner-top">
+          <div>
+            <div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div>
+            <div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで解除</div>
+          </div>
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:15px; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
+        </div>
+        <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:800; letter-spacing:0.03em; color:#ffffff; background:#0f172a; border:2.5px solid #facc15; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
+          <span style="color:#facc15; font-size:20px; line-height:1;">✕</span>
+          <span>この ${selBlk.size}名枠 の店取りを解除する</span>
+        </button>
+      </div>
+    `;
   } else if (selG) {
     const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
     const remShopNow = Math.max(0, Number(selG.count) - shopNow);
