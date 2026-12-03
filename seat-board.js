@@ -251,6 +251,46 @@ function normalizeGuests(list) {
 function isMarkSeat(c) { return c && (c.type === "BAG" || c.type === "SHOP" || c.type === "HOLD"); }
 function isShopSeat(c) { return c && (c.type === "SHOP" || c.type === "HOLD"); }
 
+// 店取りモードの選択・枠状態を完全にリセットして通常モードへ戻す
+function resetShopModeState() {
+  if (state.markMode === "SHOP") state.markMode = null;
+  state.shopSlotSize = null;
+  state.activeShopDraftBlockId = null;
+  state.selShopBlockId = null;
+  state.customSplitMode = false;
+}
+
+// 予約一覧モーダルが開かれたときやメニューが閉じられたときに自動で店取りをオフにする監視フック
+let _shopAutoOffHookInstalled = false;
+function installShopAutoOffHooks() {
+  if (_shopAutoOffHookInstalled) return;
+  _shopAutoOffHookInstalled = true;
+
+  const hookGuestModal = () => {
+    const guestModal = document.getElementById("guestListModal");
+    if (!guestModal || guestModal._shopObserverAttached) return;
+    guestModal._shopObserverAttached = true;
+    const observer = new MutationObserver(() => {
+      const isOpen = guestModal.classList.contains("open") ||
+        guestModal.classList.contains("show") ||
+        guestModal.style.display === "flex" ||
+        guestModal.style.display === "block";
+      if (isOpen && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
+        resetShopModeState();
+        render();
+      }
+    });
+    observer.observe(guestModal, { attributes: true, attributeFilter: ["class", "style"] });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hookGuestModal);
+  } else {
+    hookGuestModal();
+  }
+}
+installShopAutoOffHooks();
+
 function countAssignedSeatsForGuest(guestId) {
   const cur = getCur(), targetId = String(guestId);
   let cnt = 0;
@@ -798,10 +838,10 @@ function handleSeatClick(bIdx, sk, idx) {
         };
 
         if (nextPos >= sz) {
-          state.activeShopDraftBlockId = null;
-          state.customSplitMode = false;
+          // 1枠分の自由確保が完了したら自動で店取りをoffに戻す
+          resetShopModeState();
           save(); render();
-          toast(`${sz}名枠（全${sz}席）の自由確保が完了しました`);
+          toast(`${sz}名枠（全${sz}席）の確保が完了しました（店取り自動OFF）`);
         } else {
           state.activeShopDraftBlockId = blockIdToUse;
           save(); render();
@@ -843,8 +883,10 @@ function handleSeatClick(bIdx, sk, idx) {
           holderCount: 0
         };
       }
+      // 1枠店取りを置いたら毎回自動で店取りをoffに戻す
+      resetShopModeState();
       save(); render();
-      toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました`);
+      toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました（店取り自動OFF）`);
       return;
     }
 
@@ -871,9 +913,10 @@ function handleSeatClick(bIdx, sk, idx) {
         curSlot.boats[bIdx][sk][seatIdx] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
         const afterShop = countShopSeatsForGuest(selHolder.id);
         if (afterShop >= holderCount) {
-          state.selId = null; state.markMode = null; state.customSplitMode = false;
+          state.selId = null;
+          resetShopModeState();
           save(); render();
-          toast(`${holderName}様（全${holderCount}名）の店取りが完了しました`);
+          toast(`${holderName}様（全${holderCount}名）の店取りが完了しました（店取り自動OFF）`);
         } else {
           save(); render();
           toast(`${holderName}様：店取り ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
@@ -885,7 +928,8 @@ function handleSeatClick(bIdx, sk, idx) {
         if (!confirm(`${holderName}様（${holderCount}名）の店取りをすべて解除しますか？`)) return;
         pushUndo(`${holderName}様の店取り解除`);
         clearMarksForGuestInSlot(curSlot, selHolder.id);
-        state.selId = null; state.markMode = null;
+        state.selId = null;
+        resetShopModeState();
         save(); render();
         toast(`${holderName}様の店取りを解除しました`);
         return;
@@ -907,9 +951,10 @@ function handleSeatClick(bIdx, sk, idx) {
       for (let i = st; i < st + holderCount; i++) {
         targetArr[i] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
       }
-      state.selId = null; state.markMode = null; state.customSplitMode = false;
+      state.selId = null;
+      resetShopModeState();
       save(); render();
-      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました`);
+      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました（店取り自動OFF）`);
       return;
     }
 
@@ -935,9 +980,16 @@ function handleSeatClick(bIdx, sk, idx) {
       const oldDesc = formatMarkLabel(cur), newDesc = formatMarkLabel({ type: state.markMode, holderName, holderCount });
       if (!confirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を「${newDesc}」に変更しますか？`)) return;
     }
+    const wasShopMode = state.markMode === "SHOP";
     const newMark = { type: state.markMode, holderId: selHolder ? String(selHolder.id) : "", holderName, holderCount };
-    pushUndo(`${formatMarkLabel(newMark)}の入力`); curSlot.boats[bIdx][sk][seatIdx] = newMark; save(); render();
-    toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「${formatMarkLabel(newMark)}」を記録`); return;
+    pushUndo(`${formatMarkLabel(newMark)}の入力`);
+    curSlot.boats[bIdx][sk][seatIdx] = newMark;
+    if (wasShopMode) {
+      resetShopModeState();
+    }
+    save(); render();
+    toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「${formatMarkLabel(newMark)}」を記録${wasShopMode ? "（店取り自動OFF）" : ""}`);
+    return;
   }
 
   if (state.selShopBlockId) {
@@ -1333,6 +1385,11 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
 }
 
 function render() {
+  installShopAutoOffHooks();
+  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
+    resetShopModeState();
+  }
+
   applyBoatBodyTheme();
   renderFishTabsBar();
 
@@ -1471,8 +1528,8 @@ function render() {
       : "";
     const guideSub = state.shopSlotSize
       ? (state.customSplitMode
-          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップ`
-          : `${state.shopSlotSize}名枠を選択中：並び配置で連番確保`)
+          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップ（完了で自動OFF）`
+          : `${state.shopSlotSize}名枠を選択中：確保したい席をタップ（1枠配置で自動OFF）`)
       : "確保する人数枠をタップするか、席を直接タップしてください";
 
     selBannerHtml = `
@@ -1498,7 +1555,7 @@ function render() {
     const isShopMode = state.markMode === "SHOP";
     const subGuide = state.markMode
       ? (isShopMode
-          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップ（並び配置確保）`)
+          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップ（完了で自動OFF）`)
           : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
       : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ");
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
