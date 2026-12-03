@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・トーストメッセージ・カスタム確認ダイアログ・31号船背景微調整のスタイルを自動注入
+// 画面内の説明文章・トーストメッセージ・カスタム確認ダイアログ・31号船背景調整のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -20,17 +20,17 @@ let shopLongPressFired = false;
     const style = document.createElement("style");
     style.id = "yamashitamaruReadabilityStyle";
     style.textContent = `
-      /* 31号船：眩しくならない範囲で1段階だけピンク寄りにした落ち着いたダークローズ背景 */
+      /* 31号船：茶色味を抜いて「落ち着いたローズピンク」とはっきり分かる背景色 */
       body.theme-31 {
-        background: #230e1b !important;
+        background: #36132b !important;
       }
       .ov-card.card-31 {
-        background: linear-gradient(180deg, #351528 0%, #260f1d 100%) !important;
-        border-color: rgba(244, 114, 182, 0.72) !important;
+        background: linear-gradient(180deg, #592147 0%, #431835 100%) !important;
+        border: 2px solid rgba(244, 114, 182, 0.88) !important;
       }
       .single-boat-frame.frame-31 {
-        background: linear-gradient(180deg, #37162a 0%, #27101e 100%) !important;
-        border-color: rgba(244, 114, 182, 0.75) !important;
+        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        border: 2px solid rgba(244, 114, 182, 0.9) !important;
       }
 
       .w-sub,
