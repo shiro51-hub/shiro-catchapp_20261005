@@ -1966,8 +1966,8 @@ function render() {
   }
 }
 
-// ステップ2/2の0入力保持＆開始ボタン有効化パッチ
-(function allowZeroInDraftCaps() {
+// ステップ2/2の0入力保持＆開始ボタン有効化＆片舷0開始処理
+(function allowZeroInDraftCapsAndStart() {
   if (typeof window === "undefined") return;
 
   function syncCapsFromDom() {
@@ -1977,126 +1977,147 @@ function render() {
       const rEl = document.getElementById(`cap-inp-${i * 2 + 1}`);
       if (lEl) {
         const rawL = String(lEl.value || "").replace(/[^0-9]/g, "");
-        if (rawL === "0") {
-          b.leftCap = 0;
-        } else if (rawL !== "") {
-          b.leftCap = Math.min(15, Math.max(0, parseInt(rawL, 10) || 0));
-        }
+        b.leftCap = rawL === "" ? 0 : Math.min(15, Math.max(0, parseInt(rawL, 10) || 0));
       }
       if (rEl) {
         const rawR = String(rEl.value || "").replace(/[^0-9]/g, "");
-        if (rawR === "0") {
-          b.rightCap = 0;
-        } else if (rawR !== "") {
-          b.rightCap = Math.min(15, Math.max(0, parseInt(rawR, 10) || 0));
-        }
+        b.rightCap = rawR === "" ? 0 : Math.min(15, Math.max(0, parseInt(rawR, 10) || 0));
       }
     });
   }
 
-  // ===== 【片舷0でも座席表を確実に開始する関数上書きパッチ】 =====
-(function patchStartWithDraftZeroSide() {
-  if (typeof window === "undefined") return;
+  function refreshStartBtn() {
+    syncCapsFromDom();
+    const btn = document.getElementById("startWithDraftBtn");
+    if (!btn) return;
+    const ok =
+      Array.isArray(draftBoats) &&
+      draftBoats.length > 0 &&
+      draftBoats.every((b) => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
+    btn.disabled = !ok;
+    btn.removeAttribute("aria-disabled");
+    if (ok) {
+      btn.removeAttribute("disabled");
+      btn.style.opacity = "1";
+      btn.style.pointerEvents = "auto";
+    }
+  }
 
-  function applyPatch() {
-    if (typeof window.onDraftCapLiveInput === "function" && !window.onDraftCapLiveInput._zeroPatched) {
-      window.onDraftCapLiveInput = function (idx, side, el) {
-        const b = draftBoats[idx];
-        if (!b) return;
-        const raw = String(el.value || "").replace(/[^0-9]/g, "");
-        const num = raw === "" ? 0 : Math.min(15, Math.max(0, parseInt(raw, 10) || 0));
-        if (side === "left") b.leftCap = num;
-        else b.rightCap = num;
+  window.syncDraftStartButtonState = refreshStartBtn;
 
-        const totEl = document.getElementById(`boat-tot-${idx}`);
-        if (totEl) totEl.textContent = `計 ${(Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)}名枠`;
+  function applyZeroSideFunctionOverrides() {
+    window.onDraftCapLiveInput = function (idx, side, el) {
+      const b = draftBoats[idx];
+      if (!b) return;
+      const raw = String(el.value || "").replace(/[^0-9]/g, "");
+      const num = raw === "" ? 0 : Math.min(15, Math.max(0, parseInt(raw, 10) || 0));
+      if (side === "left") b.leftCap = num;
+      else b.rightCap = num;
 
-        const cur = getCur();
-        const totalCap = draftBoats.reduce((a, x) => a + (Number(x.leftCap) || 0) + (Number(x.rightCap) || 0), 0);
-        const totalGuests = getActiveGuests(cur).reduce((a, g) => a + Number(g.count), 0);
-        const diff = totalCap - totalGuests;
-        const matchBox = document.getElementById("draftMatchBox");
-        if (matchBox) {
-          matchBox.className = "match-box";
-          if (totalGuests > 0) {
-            if (diff === 0) {
-              matchBox.className += " ok";
-              matchBox.textContent = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`;
-            } else if (diff > 0) {
-              matchBox.className += " ok";
-              matchBox.textContent = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`;
-            } else {
-              matchBox.className += " warn";
-              matchBox.textContent = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`;
-            }
+      const totEl = document.getElementById(`boat-tot-${idx}`);
+      if (totEl) totEl.textContent = `計 ${(Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)}名枠`;
+
+      const cur = getCur();
+      const totalCap = draftBoats.reduce((a, x) => a + (Number(x.leftCap) || 0) + (Number(x.rightCap) || 0), 0);
+      const totalGuests = getActiveGuests(cur).reduce((a, g) => a + Number(g.count), 0);
+      const diff = totalCap - totalGuests;
+      const matchBox = document.getElementById("draftMatchBox");
+      if (matchBox) {
+        matchBox.className = "match-box";
+        if (totalGuests > 0) {
+          if (diff === 0) {
+            matchBox.className += " ok";
+            matchBox.textContent = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`;
+          } else if (diff > 0) {
+            matchBox.className += " ok";
+            matchBox.textContent = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`;
           } else {
-            matchBox.textContent = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
+            matchBox.className += " warn";
+            matchBox.textContent = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`;
           }
+        } else {
+          matchBox.textContent = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
         }
-        if (typeof window.syncDraftStartButtonState === "function") {
-          window.syncDraftStartButtonState();
-        }
-      };
-      window.onDraftCapLiveInput._zeroPatched = true;
-    }
+      }
+      refreshStartBtn();
+    };
 
-    if (typeof window.changeDraftCap === "function" && !window.changeDraftCap._zeroPatched) {
-      window.changeDraftCap = function (idx, side, d) {
-        const b = draftBoats[idx];
-        if (!b) return;
-        const k = side === "left" ? "leftCap" : "rightCap";
-        const nxt = Math.min(15, Math.max(0, (Number(b[k]) || 0) + d));
-        b[k] = nxt;
-        render();
-      };
-      window.changeDraftCap._zeroPatched = true;
-    }
+    window.changeDraftCap = function (idx, side, d) {
+      const b = draftBoats[idx];
+      if (!b) return;
+      const k = side === "left" ? "leftCap" : "rightCap";
+      const nxt = Math.min(15, Math.max(0, (Number(b[k]) || 0) + d));
+      b[k] = nxt;
+      render();
+    };
 
-    if (typeof window.startWithDraft === "function" && !window.startWithDraft._zeroPatched) {
-      window.startWithDraft = function () {
-        if (typeof window.syncDraftStartButtonState === "function") {
-          window.syncDraftStartButtonState();
-        }
-        if (!Array.isArray(draftBoats) || draftBoats.length === 0) {
-          toast("出船する船を選択してください");
+    window.startWithDraft = function () {
+      refreshStartBtn();
+      if (!Array.isArray(draftBoats) || draftBoats.length === 0) {
+        toast("出船する船を選択してください");
+        return;
+      }
+      for (const b of draftBoats) {
+        const lc = Math.max(0, Number(b.leftCap) || 0);
+        const rc = Math.max(0, Number(b.rightCap) || 0);
+        if (lc + rc <= 0) {
+          toast(`${b.name}の左舷・右舷の人数を入力してください`);
           return;
         }
-        for (const b of draftBoats) {
+      }
+      const cur = getCur();
+      cur.boats = sortBoatsByStandardOrder(
+        draftBoats.map((b) => {
           const lc = Math.max(0, Number(b.leftCap) || 0);
           const rc = Math.max(0, Number(b.rightCap) || 0);
-          if (lc + rc <= 0) {
-            toast(`${b.name}の左舷・右舷の人数を入力してください`);
-            return;
-          }
-        }
-        const cur = getCur();
-        cur.boats = sortBoatsByStandardOrder(
-          draftBoats.map((b) => {
-            const lc = Math.max(0, Number(b.leftCap) || 0);
-            const rc = Math.max(0, Number(b.rightCap) || 0);
-            return {
-              name: b.name,
-              leftCap: lc,
-              rightCap: rc,
-              leftSeats: Array(lc).fill(null),
-              rightSeats: Array(rc).fill(null)
-            };
-          })
-        );
-        cur.step = "seats";
-        cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
-        save();
-        render();
-        toast(`「${cur.fish}」の座席表を開始しました`);
-      };
-      window.startWithDraft._zeroPatched = true;
-    }
+          return {
+            name: b.name,
+            leftCap: lc,
+            rightCap: rc,
+            leftSeats: Array(lc).fill(null),
+            rightSeats: Array(rc).fill(null)
+          };
+        })
+      );
+      cur.step = "seats";
+      cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
+      save();
+      render();
+      toast(`「${cur.fish}」の座席表を開始しました`);
+    };
   }
 
+  applyZeroSideFunctionOverrides();
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyPatch);
-  } else {
-    applyPatch();
+    document.addEventListener("DOMContentLoaded", applyZeroSideFunctionOverrides);
   }
-  setTimeout(applyPatch, 100);
+  setTimeout(applyZeroSideFunctionOverrides, 150);
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
+      refreshStartBtn();
+    }
+  }, true);
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
+      refreshStartBtn();
+    }
+  }, true);
+
+  document.addEventListener("click", () => {
+    setTimeout(refreshStartBtn, 0);
+  }, true);
+
+  const origRender = window.render;
+  if (typeof origRender === "function" && !origRender._allowZeroWrapped) {
+    window.render = function (...args) {
+      const res = origRender.apply(this, args);
+      refreshStartBtn();
+      return res;
+    };
+    window.render._allowZeroWrapped = true;
+  }
+
+  setInterval(refreshStartBtn, 300);
 })();
