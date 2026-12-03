@@ -32,14 +32,15 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-      /* 31号船タブの縁取りを座席表側の落ち着いたピンク（#f9a8d4）に統一 */
+      /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時のみ落ち着いたピンク（#f9a8d4）の縁取り */
       #boatTabs .tab.t-31,
       #boatTabs button[onclick*="31号船"] {
-        border-color: rgba(249, 168, 212, 0.78) !important;
+        border-color: #334155 !important;
       }
       #boatTabs .tab.t-31.active,
       #boatTabs .tab.t-31[aria-pressed="true"],
-      #boatTabs button[onclick*="31号船"].active {
+      #boatTabs button[onclick*="31号船"].active,
+      #boatTabs button[onclick*="31号船"][aria-pressed="true"] {
         border-color: #f9a8d4 !important;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
