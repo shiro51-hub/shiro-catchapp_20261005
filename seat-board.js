@@ -736,7 +736,8 @@ function saveKey() { setSharedApiKey(document.getElementById("apiKeyInput").valu
 function toast(msg) {
   const t = document.getElementById("toast");
   if (!t) return;
-  t.textContent = msg;
+  const cleanedMsg = String(msg || "").replace(/（[^）]*自動[^）]*）/g, "").replace(/自動(?:ON|OFF|オン|オフ)/gi, "").trim();
+  t.textContent = cleanedMsg;
   t.style.display = "block";
   clearTimeout(t._tm);
   t._tm = setTimeout(() => { t.style.display = "none"; }, 5000);
@@ -751,10 +752,10 @@ function toggleMarkMode(mode) {
   state.customSplitMode = false;
   render();
   const selG = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
-  if (state.markMode === "BAG") toast("■ 荷物モードON：荷物が置いてある席をタップしてください（制限なし）");
+  if (state.markMode === "BAG") toast("■ 荷物モード：荷物が置いてある席をタップしてください（制限なし）");
   else if (state.markMode === "SHOP") {
-    if (selG) toast(`店取りON（${selG.name}様 ${selG.count}名）：確保する席をタップしてください`);
-    else toast("店取りON：先に上の人数枠をタップして選んでください");
+    if (selG) toast(`店取り（${selG.name}様 ${selG.count}名）：確保する席をタップしてください`);
+    else toast("店取り：先に上の人数枠をタップして選んでください");
   } else {
     toast("席マーク入力をoffにしました");
   }
@@ -788,7 +789,7 @@ function setCustomSplitMode(isSplit) {
   state.customSplitMode = Boolean(isSplit);
   state.activeShopDraftBlockId = null;
   render();
-  toast(state.customSplitMode ? "自由配置ON：1席ずつ好きな場所をタップしてください" : "並び配置に切り替えました");
+  toast(state.customSplitMode ? "自由配置：1席ずつ好きな場所をタップしてください" : "並び配置に切り替えました");
 }
 
 function toggleCustomSplitMode() {
@@ -1012,10 +1013,10 @@ function handleSeatClick(bIdx, sk, idx) {
         };
 
         if (nextPos >= sz) {
-          // 1枠分の自由確保が完了したら自動で店取りをoffに戻す
+          // 1枠分の自由確保が完了したら店取りをoffに戻す
           resetShopModeState();
           save(); render();
-          toast(`${sz}名枠（全${sz}席）の確保が完了しました（店取り自動OFF）`);
+          toast(`${sz}名枠（全${sz}席）の確保が完了しました`);
         } else {
           state.activeShopDraftBlockId = blockIdToUse;
           save(); render();
@@ -1057,10 +1058,10 @@ function handleSeatClick(bIdx, sk, idx) {
           holderCount: 0
         };
       }
-      // 1枠店取りを置いたら毎回自動で店取りをoffに戻す
+      // 1枠店取りを置いたら店取りをoffに戻す
       resetShopModeState();
       save(); render();
-      toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました（店取り自動OFF）`);
+      toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました`);
       return;
     }
 
@@ -1088,7 +1089,7 @@ function handleSeatClick(bIdx, sk, idx) {
             state.selId = null;
             resetShopModeState();
             save(); render();
-            toast(`${holderName}様（全${holderCount}名）の店取りが完了しました（店取り自動OFF）`);
+            toast(`${holderName}様（全${holderCount}名）の店取りが完了しました`);
           } else {
             save(); render();
             toast(`${holderName}様：店取り ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
@@ -1133,11 +1134,11 @@ function handleSeatClick(bIdx, sk, idx) {
       state.selId = null;
       resetShopModeState();
       save(); render();
-      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました（店取り自動OFF）`);
+      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました`);
       return;
     }
 
-    // 案A：店取りモード中は人数枠またはお客様を選ぶまで新規の1席店取りを入れない（既存の枠選択・解除のみ許可）
+    // 店取りモード中は人数枠またはお客様を選ぶまで新規の1席店取りを入れない（既存の枠選択・解除のみ許可）
     if (state.markMode === "SHOP") {
       if (cur && isShopSeat(cur)) {
         if (cur.blockId && !cur.holderId) {
@@ -1747,8 +1748,8 @@ function render() {
       : "";
     const guideSub = state.shopSlotSize
       ? (state.customSplitMode
-          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップ（完了で自動OFF）`
-          : `${state.shopSlotSize}名枠を選択中：確保したい席をタップ（1枠配置で自動OFF）`)
+          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップしてください`
+          : `${state.shopSlotSize}名枠を選択中：確保したい席をタップしてください`)
       : "先に下の人数枠をタップして選んでください（枠選択後に座席へ入ります）";
 
     selBannerHtml = `
@@ -1788,7 +1789,7 @@ function render() {
     const isShopMode = state.markMode === "SHOP";
     const subGuide = state.markMode
       ? (isShopMode
-          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップ（完了で自動OFF）`)
+          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
           : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
       : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ");
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
