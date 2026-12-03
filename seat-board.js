@@ -55,14 +55,20 @@ let shopLongPressFired = false;
         letter-spacing: 0.02em !important;
       }
       #toast {
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: calc(100vw - 24px) !important;
+        transform: none !important;
+        text-align: center !important;
         background: #0f254e !important;
         color: #ffffff !important;
         border: 2px solid #38bdf8 !important;
         border-radius: 16px !important;
         font-size: 19px !important;
         font-weight: 400 !important;
-        line-height: 1.5 !important;
-        padding: 14px 20px !important;
+        line-height: 1.45 !important;
+        padding: 11px 16px !important;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65) !important;
         letter-spacing: 0.03em !important;
       }
