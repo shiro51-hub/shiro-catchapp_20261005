@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字化・店取り色調統一・31号船タブ縁取り統一・カスタム確認ダイアログのスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・カスタム確認ダイアログのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -20,7 +20,7 @@ let shopLongPressFired = false;
     const style = document.createElement("style");
     style.id = "yamashitamaruReadabilityStyle";
     style.textContent = `
-      /* 上部メニュー全体の細文字化（ヘッダータイトル「山下丸 座席管理」は維持・文字サイズは据え置き） */
+      /* 上部メニュー全体の細文字化（ヘッダータイトル「山下丸 座席管理」は維持） */
       #staffHeaderBtns,
       #staffHeaderBtns button,
       #staffModeBar,
@@ -30,6 +30,40 @@ let shopLongPressFired = false;
       #boatTabs .tab span,
       .menu-toggle-btn {
         font-weight: 400 !important;
+      }
+
+      /* 上部メニューのフォントサイズ微拡大（「読み込み」「設定」とヘッダータイトルは据え置き） */
+      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('settingModal')"]),
+      #staffModeBar button {
+        font-size: 16.5px !important;
+      }
+      #boatTabs .tab .tab-ship-label {
+        font-size: 17px !important;
+      }
+      #boatTabs .tab .tab-emp-label {
+        font-size: 14.5px !important;
+      }
+
+      /* 並び配置・自由配置スイッチ（予約一覧選択時・店取りパネル共通）の落ち着いたトーン化 */
+      .placement-capsule-switch {
+        background: #0f172a !important;
+        border: 1px solid #334155 !important;
+        border-radius: 999px !important;
+        padding: 3px !important;
+        gap: 4px !important;
+      }
+      .placement-capsule-btn {
+        background: transparent !important;
+        color: #94a3b8 !important;
+        border: 1px solid transparent !important;
+        border-radius: 999px !important;
+        font-weight: 400 !important;
+        font-size: 15.5px !important;
+      }
+      .placement-capsule-btn.is-selected {
+        background: #1e293b !important;
+        color: #f1f5f9 !important;
+        border: 1px solid #64748b !important;
       }
 
       /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時のみ落ち着いたピンク（#f9a8d4）の縁取り */
@@ -1540,7 +1574,11 @@ function getGuestAssignedBoats(guestId) {
 function changeCap(bIdx, side, d) {
   const cur = getCur(), b = cur.boats[bIdx], k = side === "left" ? "leftCap" : "rightCap", sk = side === "left" ? "leftSeats" : "rightSeats";
   const nxt = Number(b[k]) + d;
-  if (nxt < 1 || nxt > 15) return;
+  if (nxt < 0 || nxt > 15) return;
+  if (nxt === 0) {
+    const otherCap = side === "left" ? (Number(b.rightCap) || 0) : (Number(b.leftCap) || 0);
+    if (otherCap <= 0) { toast("左右の両方を0にはできません"); return; }
+  }
   if (d < 0) {
     const lastSeat = b[sk][b[sk].length - 1];
     if (lastSeat && lastSeat.type === "ASSIGNED") { toast(`一番後ろに ${lastSeat.name}様 が座っているため減らせません`); return; }
@@ -1727,9 +1765,9 @@ function render() {
       if (fd && fd.boats) fd.boats.forEach(b => otherFishBoatMap.set(b.name, f));
     });
 
-    const canStart = draftBoats.length > 0 && draftBoats.every(b => (Number(b.leftCap) || 0) > 0 && (Number(b.rightCap) || 0) > 0);
+    const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
 
-    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（片舷を0にして片側寄せにすることもできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
     return;
   }
 
@@ -1919,14 +1957,14 @@ function render() {
 
     seatsSectionHtml = adjNoteHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
-      return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("")}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("")}</div></div></div>`;
+      return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
     const b = cur.boats[bi], code = getBoatCode(b.name);
     const capEditBar = state.menuCollapsed ? "" : `<div style="background:rgba(15, 23, 42, 0.9);padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);"><div style="display:flex;gap:8px;align-items:center;"><div style="flex:1;text-align:center;"><div style="font-size:15px;color:var(--sub);">左舷</div><div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:4px;font-size:20px;"><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'left',-1)">−</button><b>${b.leftCap}</b><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'left',1)">＋</button></div></div><button type="button" style="padding:9px;font-size:15px;" onclick="swapCaps(${bi})">⇄<br>入替</button><div style="flex:1;text-align:center;"><div style="font-size:15px;color:var(--sub);">右舷</div><div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:4px;font-size:20px;"><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'right',-1)">−</button><b>${b.rightCap}</b><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'right',1)">＋</button></div></div></div><button type="button" class="seat-edit-toggle ${state.seatEditMode ? 'on' : ''}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "途中の釣り座 ＋ / −：ON（終了する）" : "途中の釣り座 ＋ / −"}</button></div>`;
-    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${capEditBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl)}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl)}</div></div></div>`;
+    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${capEditBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です（＋ボタンで追加可能）</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です（＋ボタンで追加可能）</div>`}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
