@@ -79,12 +79,12 @@ function normalizeFishLabel(raw) {
   return s;
 }
 
-// 座席表や帳票連携で不要な「前日場所取」を除いたメモを抽出
+// 座席表や帳票連携で不要な「前日場所取」「カラ」を除いたメモを抽出
 function extractSeatAndExportNote(rawNote) {
   return String(rawNote || "")
     .split("/")
     .map(s => s.trim())
-    .filter(s => s && !s.includes("前日場所取"))
+    .filter(s => s && !s.includes("前日場所取") && s !== "カラ")
     .join(" / ");
 }
 
@@ -368,7 +368,7 @@ function getShopFrameSummary(slot) {
     const needGroups = unplacedBySize.get(sz) || 0;
     const heldBlocks = placedBlocksBySize.get(sz) || 0;
     const remGroups = Math.max(0, needGroups - heldBlocks);
-    const totalGroups = arrivedGroups + needGroups + heldBlocks;
+    const totalGroups = arrivedGroups + needGroups;
     const excessBlocks = Math.max(0, heldBlocks - needGroups);
     return {
       size: sz,
@@ -481,7 +481,7 @@ function formatAssignedGuestLabel(seatsArr, c, i) {
   return `${cleanName}(${order}/${total})`;
 }
 
-// 帳票アプリ連携用JSON文字列の生成（氏名は名前のみ、1段下のメモ欄に (1/4)〜(4/4) を出力。貸し竿等は代表者1人目のみ、「前日場所取」は除外）
+// 帳票アプリ連携用JSON文字列の生成（氏名は名前のみ、1段下のメモ欄に 1/4〜4/4 を出力。貸し竿等は代表者1人目のみ、「前日場所取」「カラ」は除外）
 function buildExport32JsonString() {
   let b32 = null, b32Fish = "", b32Slot = null;
   for (const f of state.fishList) {
@@ -495,7 +495,7 @@ function buildExport32JsonString() {
     const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
     const total = Number(c.count) || 1;
     const order = getGuestMemberOrderInSlot(b32Slot, seatsArr, c, i);
-    const groupTag = total >= 2 ? `(${order}/${total})` : "";
+    const groupTag = total >= 2 ? `${order}/${total}` : "";
     const cleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
     const mergedNote = [groupTag, cleanNote].filter(Boolean).join(" ");
     return { seatNo: i + 1, name: cleanName, note: mergedNote };
@@ -1398,7 +1398,7 @@ function render() {
 
     const canStart = draftBoats.length > 0 && draftBoats.every(b => (Number(b.leftCap) || 0) > 0 && (Number(b.rightCap) || 0) > 0);
 
-    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 10px; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:15px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:15px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px; margin-bottom:0;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください。</div><div id="draftMatchBox" class="${matchClass}">${matchText}</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 10px; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:15px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:15px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div style="display:flex; gap:8px; margin-top:14px;"><button type="button" style="padding:14px 12px;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
     return;
   }
 
@@ -1448,8 +1448,8 @@ function render() {
           const isSingle = item.size === 1;
           const unit = isSingle ? "名" : "組";
           const mainLabel = isSingle
-            ? `1名様 - 全${item.totalGroups}名`
-            : `${item.size}名様 - 全${item.totalGroups}組`;
+            ? `1名様 - 予約${item.totalGroups}名`
+            : `${item.size}名様 - 予約${item.totalGroups}組`;
           return `
             <button type="button" class="shop-frame-card ${isAct ? "active" : ""} ${isDone ? "is-done" : ""}" onclick="selectShopSlotSize(${item.size})">
               <div class="shop-frame-row-top">
