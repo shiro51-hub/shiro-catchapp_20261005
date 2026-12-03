@@ -333,7 +333,6 @@ function normalizeFishLabel(raw) {
   return s;
 }
 
-// 座席表や帳票連携で不要な「前日場所取」「カラ」を除いたメモを抽出
 function extractSeatAndExportNote(rawNote) {
   return String(rawNote || "")
     .split("/")
@@ -342,7 +341,6 @@ function extractSeatAndExportNote(rawNote) {
     .join(" / ");
 }
 
-// 名前の下の来船・装備記号（C1/C2=車・T=電車・BY=二輪車・JK=ライジャケ）を解析
 function parseSubCodes(subText) {
   const raw = String(subText || "").trim();
   if (!raw) return { hasTrain: false, tokens: [] };
@@ -505,7 +503,6 @@ function normalizeGuests(list) {
 function isMarkSeat(c) { return c && (c.type === "BAG" || c.type === "SHOP" || c.type === "HOLD"); }
 function isShopSeat(c) { return c && (c.type === "SHOP" || c.type === "HOLD"); }
 
-// 店取りモードの選択・枠状態を完全にリセットして通常モードへ戻す
 function resetShopModeState() {
   if (state.markMode === "SHOP") state.markMode = null;
   state.shopSlotSize = null;
@@ -514,7 +511,6 @@ function resetShopModeState() {
   state.customSplitMode = false;
 }
 
-// 予約一覧モーダルが開かれたときやメニューが閉じられたときに自動で店取りをオフにする監視フック
 let _shopAutoOffHookInstalled = false;
 function installShopAutoOffHooks() {
   if (_shopAutoOffHookInstalled) return;
@@ -743,7 +739,6 @@ function getSeatSequenceInfo(seatsArr, idx) {
   return null;
 }
 
-// グループ内の何番目の席か（1始まり）を船全体から取得
 function getGuestMemberOrderInSlot(slot, seatsArr, c, i) {
   const total = Number(c.count) || 1;
   if (total <= 1) return 1;
@@ -765,7 +760,6 @@ function getGuestMemberOrderInSlot(slot, seatsArr, c, i) {
   return (seq && seq.posInGroup >= 1) ? seq.posInGroup : 1;
 }
 
-// 座席表画面上の表示：1人目は 名前(5)、2人目以降は同じフォントサイズで 名前(2/5)
 function formatAssignedGuestLabel(seatsArr, c, i) {
   const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
   const total = Number(c.count) || 1;
@@ -775,7 +769,6 @@ function formatAssignedGuestLabel(seatsArr, c, i) {
   return `${cleanName}(${order}/${total})`;
 }
 
-// 帳票アプリ連携用JSON文字列の生成（氏名は名前のみ、1段下のメモ欄に 1/4〜4/4 を出力。貸し竿等は代表者1人目のみ、「前日場所取」「カラ」は除外）
 function buildExport32JsonString() {
   let b32 = null, b32Fish = "", b32Slot = null;
   for (const f of state.fishList) {
@@ -804,7 +797,6 @@ function buildExport32JsonString() {
   }, null, 2);
 }
 
-// 座席確定・変更のたびに自動で共有領域へ上書き保存する
 function syncExport32ToSharedStorage() {
   try {
     const jsonStr = buildExport32JsonString();
@@ -1101,7 +1093,6 @@ function handleSeatClick(bIdx, sk, idx) {
         };
 
         if (nextPos >= sz) {
-          // 1枠分の自由確保が完了したら店取りをoffに戻す
           resetShopModeState();
           save(); render();
           toast(`${sz}名枠（全${sz}席）の確保が完了しました`);
@@ -1146,7 +1137,6 @@ function handleSeatClick(bIdx, sk, idx) {
           holderCount: 0
         };
       }
-      // 1枠店取りを置いたら店取りをoffに戻す
       resetShopModeState();
       save(); render();
       toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました`);
@@ -1226,7 +1216,6 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 店取りモード中は人数枠またはお客様を選ぶまで新規の1席店取りを入れない（既存の枠選択・解除のみ許可）
     if (state.markMode === "SHOP") {
       if (cur && isShopSeat(cur)) {
         if (cur.blockId && !cur.holderId) {
@@ -1251,7 +1240,6 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 以下は荷物モード（BAG）の処理
     const holderName = selHolder ? selHolder.name : "", holderCount = selHolder ? Number(selHolder.count) : 0;
     if (cur && cur.type === state.markMode) {
       const oldDesc = formatMarkLabel(cur);
@@ -1697,7 +1685,6 @@ function render() {
     resetShopModeState();
   }
 
-  // 再描画前に現在の座席エリアの画面上の縦位置を記録（上の案内パネル開閉で座席表がガクッと動かないように補正するため）
   const prevSeatsAnchor = document.getElementById("seatsArea");
   const prevSeatsTop = prevSeatsAnchor ? prevSeatsAnchor.getBoundingClientRect().top : null;
   const prevScrollY = window.scrollY;
@@ -1767,7 +1754,7 @@ function render() {
 
     const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
 
-    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（片舷を0にして片側寄せにすることもできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc === 0 ? '' : lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc === 0 ? '' : rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（0も入力でき、片舷寄せにできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
     return;
   }
 
@@ -1969,7 +1956,6 @@ function render() {
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
 
-  // 上の店取り案内パネルが出現・消滅した高さ分だけスクロール位置を補正し、座席表の表示位置を画面上で固定する
   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
     const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
@@ -1979,3 +1965,79 @@ function render() {
     }
   }
 }
+
+// ステップ2/2の0入力保持＆開始ボタン有効化パッチ
+(function allowZeroInDraftCaps() {
+  if (typeof window === "undefined") return;
+
+  function syncCapsFromDom() {
+    if (!Array.isArray(draftBoats)) return;
+    draftBoats.forEach((b, i) => {
+      const lEl = document.getElementById(`cap-inp-${i * 2}`);
+      const rEl = document.getElementById(`cap-inp-${i * 2 + 1}`);
+      if (lEl) {
+        const rawL = String(lEl.value || "").replace(/[^0-9]/g, "");
+        if (rawL === "0") {
+          b.leftCap = 0;
+        } else if (rawL !== "") {
+          b.leftCap = Math.min(15, Math.max(0, parseInt(rawL, 10) || 0));
+        }
+      }
+      if (rEl) {
+        const rawR = String(rEl.value || "").replace(/[^0-9]/g, "");
+        if (rawR === "0") {
+          b.rightCap = 0;
+        } else if (rawR !== "") {
+          b.rightCap = Math.min(15, Math.max(0, parseInt(rawR, 10) || 0));
+        }
+      }
+    });
+  }
+
+  function refreshStartBtn() {
+    syncCapsFromDom();
+    const btn = document.getElementById("startWithDraftBtn");
+    if (!btn) return;
+    const ok =
+      Array.isArray(draftBoats) &&
+      draftBoats.length > 0 &&
+      draftBoats.every((b) => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
+    btn.disabled = !ok;
+    btn.removeAttribute("aria-disabled");
+    if (ok) {
+      btn.removeAttribute("disabled");
+      btn.style.opacity = "1";
+      btn.style.pointerEvents = "auto";
+    }
+  }
+
+  window.syncDraftStartButtonState = refreshStartBtn;
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
+      refreshStartBtn();
+    }
+  }, true);
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
+      refreshStartBtn();
+    }
+  }, true);
+
+  document.addEventListener("click", () => {
+    setTimeout(refreshStartBtn, 0);
+  }, true);
+
+  const origRender = window.render;
+  if (typeof origRender === "function" && !origRender._allowZeroWrapped) {
+    window.render = function (...args) {
+      const res = origRender.apply(this, args);
+      refreshStartBtn();
+      return res;
+    };
+    window.render._allowZeroWrapped = true;
+  }
+
+  setInterval(refreshStartBtn, 300);
+})();
