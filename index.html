@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>山下丸 釣果記録</title>
     <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
@@ -36,10 +39,20 @@
 <body class="bg-gray-100 dark:bg-slate-900 min-h-screen text-gray-900 dark:text-slate-100 transition-colors duration-300">
     <div id="root"></div>
 
-    <script src="ai_service.js?v=60"></script>
-    <script src="counter.js?v=60"></script>
-    <script src="settings.js?v=60"></script>
-    <script src="report.js?v=60"></script>
-    <script src="app.js?v=60"></script>
+    <script>
+        (function() {
+            const v = Date.now();
+            const scripts = [
+                'ai_service.js',
+                'counter.js',
+                'settings.js',
+                'report.js',
+                'app.js'
+            ];
+            scripts.forEach(function(src) {
+                document.write('<script src="' + src + '?v=' + v + '"><\/script>');
+            });
+        })();
+    </script>
 </body>
 </html>
