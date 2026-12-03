@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・トーストメッセージ・カスタム確認ダイアログ・31号船背景＆縁取り調整のスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字化・店取り色調統一・31号船タブ縁取り統一・カスタム確認ダイアログのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -20,6 +20,30 @@ let shopLongPressFired = false;
     const style = document.createElement("style");
     style.id = "yamashitamaruReadabilityStyle";
     style.textContent = `
+      /* 上部メニュー全体の細文字化（ヘッダータイトル「山下丸 座席管理」は維持・文字サイズは据え置き） */
+      #staffHeaderBtns,
+      #staffHeaderBtns button,
+      #staffModeBar,
+      #staffModeBar button,
+      #boatTabs,
+      #boatTabs .tab,
+      #boatTabs .tab span,
+      .menu-toggle-btn {
+        font-weight: 400 !important;
+      }
+
+      /* 31号船タブの縁取りを座席表側の落ち着いたピンク（#f9a8d4）に統一 */
+      #boatTabs .tab.t-31,
+      #boatTabs button[onclick*="31号船"] {
+        border-color: rgba(249, 168, 212, 0.78) !important;
+      }
+      #boatTabs .tab.t-31.active,
+      #boatTabs .tab.t-31[aria-pressed="true"],
+      #boatTabs button[onclick*="31号船"].active {
+        border-color: #f9a8d4 !important;
+        box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
+      }
+
       /* 31号船：落ち着いたローズピンク背景 ＋ 1段階明るいピンク（#f9a8d4）の縁取り */
       body.theme-31 {
         background: #36132b !important;
@@ -31,6 +55,35 @@ let shopLongPressFired = false;
       .single-boat-frame.frame-31 {
         background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
         border: 2px solid #f9a8d4 !important;
+      }
+
+      /* 店取りパネル背景・ボタン・座席の店取り表示を1段階暗くして色調統一 */
+      .selected-banner.shop-banner,
+      .shop-banner {
+        background: linear-gradient(180deg, #4a2109 0%, #361706 100%) !important;
+        border-color: rgba(217, 119, 6, 0.78) !important;
+      }
+      .shop-frame-card {
+        background: rgba(54, 23, 6, 0.72) !important;
+        border-color: rgba(217, 119, 6, 0.58) !important;
+      }
+      .shop-frame-card.active {
+        background: rgba(120, 53, 15, 0.85) !important;
+        border-color: #fbbf24 !important;
+      }
+      .shop-btn.on {
+        background: #6b2d0c !important;
+        border-color: #f59e0b !important;
+      }
+      .seat.shop,
+      .mini-seat.shop {
+        background: linear-gradient(180deg, #4b220a 0%, #371806 100%) !important;
+        border-color: rgba(217, 119, 6, 0.75) !important;
+      }
+      .seat.shop.is-cont,
+      .mini-seat.shop.is-cont {
+        background: linear-gradient(180deg, #3f1c08 0%, #2d1305 100%) !important;
+        border-color: rgba(180, 83, 9, 0.68) !important;
       }
 
       .w-sub,
