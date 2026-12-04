@@ -23,9 +23,12 @@
             <path d="M12 10V4l4 3-4 3" />
           </svg>
         </div>
-        <span class="h-title-gold">山下丸 座席管理</span>
+        <span class="h-title-gold" style="font-size:24px; font-weight:400; letter-spacing:0.03em;">山下丸 座席管理</span>
       </div>
-      <button type="button" id="menuToggleBtn" class="menu-toggle-btn" onclick="toggleMenuCollapse()">メニュー ▲</button>
+      <button type="button" id="menuToggleBtn" class="menu-toggle-btn" onclick="toggleMenuCollapse()" style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:7px 14px; min-height:52px; font-weight:400;">
+        <span class="menu-toggle-main" style="font-size:19px; font-weight:400; line-height:1.15;">メニュー ▲</span>
+        <span class="menu-toggle-sub" style="font-size:13px; font-weight:400; line-height:1.1; color:#cbd5e1; letter-spacing:0.08em;">○ / ×</span>
+      </button>
     </div>
     <div class="h-btns" id="staffHeaderBtns">
       <button type="button" id="undoBtn" class="h-hist-btn" onclick="undoLastAction()" disabled aria-label="戻る">↩</button>
@@ -289,3 +292,6 @@
   </script>
 </body>
 </html>
+```[cite: 6]
+
+差し替えて再読み込みしたあと、タイトルの大きさとメニューボタンの2段表示をご確認ください。
