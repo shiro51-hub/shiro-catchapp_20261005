@@ -14,7 +14,7 @@ function migrateOldSingleFishState(parsed) {
     ocrImage: parsed.ocrImage || null,
     menuCollapsed: Boolean(parsed.menuCollapsed),
     parsedSheetOpen: Boolean(parsed.parsedSheetOpen),
-    sortMode: parsed.sortMode || "desc",
+    sortMode: parsed.sortMode === "asc" ? "asc" : "desc",
     markMode: null,
     shopSlotSize: null,
     activeShopDraftBlockId: null,
@@ -54,7 +54,17 @@ function init() {
         state.savedDate = today;
         save();
       } else if (isNewFormat) {
-        state = { ...state, ...parsed, savedDate: today, selShopBlockId: null, shopSlotSize: null, activeShopDraftBlockId: null, customSplitMode: false, guestEditMode: false };
+        state = {
+          ...state,
+          ...parsed,
+          savedDate: today,
+          sortMode: parsed.sortMode === "asc" ? "asc" : "desc",
+          selShopBlockId: null,
+          shopSlotSize: null,
+          activeShopDraftBlockId: null,
+          customSplitMode: false,
+          guestEditMode: false
+        };
         state.fishList.forEach(f => {
           if (state.fishData[f]) {
             state.fishData[f].guests = normalizeGuests(state.fishData[f].guests);
@@ -220,8 +230,11 @@ function goStep(stepName) {
 function toggleSortOrder() {
   state.sortMode = (state.sortMode === "asc") ? "desc" : "asc";
   save();
-  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+  if (document.getElementById("guestListModal").classList.contains("open")) {
+    renderGuestListModal();
+  }
 }
+window.toggleSortOrder = toggleSortOrder;
 
 function findGuestAcrossAllFish(id) {
   const targetId = String(id);
@@ -512,7 +525,52 @@ function renderVerifyTagsHtml(g) {
   return tags.join(" ");
 }
 
+function ensureGuestCardGradientStyles() {
+  if (typeof document === "undefined") return;
+  let style = document.getElementById("ymGuestCardGradientOverride");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "ymGuestCardGradientOverride";
+    (document.head || document.documentElement).appendChild(style);
+  }
+  style.textContent = `
+    /* カード全体（名前の後ろまで含む背景）の人数別青系カラー＆5名以上グラデーション */
+    #guestListModalBody .g-card-2col.tone-card-1:not(.done):not(.is-cancelled) {
+      background: linear-gradient(135deg, #101b2e 0%, #15243d 100%) !important;
+      border-color: #334155 !important;
+    }
+    #guestListModalBody .g-card-2col.tone-card-2:not(.done):not(.is-cancelled) {
+      background: linear-gradient(135deg, #102546 0%, #163768 100%) !important;
+      border-color: #2563eb !important;
+    }
+    #guestListModalBody .g-card-2col.tone-card-3:not(.done):not(.is-cancelled) {
+      background: linear-gradient(135deg, #133163 0%, #1d4ed8 100%) !important;
+      border-color: #60a5fa !important;
+    }
+    #guestListModalBody .g-card-2col.tone-card-4:not(.done):not(.is-cancelled) {
+      background: linear-gradient(135deg, #163b7a 0%, #1e40af 100%) !important;
+      border-color: #38bdf8 !important;
+    }
+    #guestListModalBody .g-card-2col.tone-card-5plus:not(.done):not(.is-cancelled) {
+      background: linear-gradient(135deg, #0d2240 0%, #1a3f85 52%, #0d5c75 100%) !important;
+      border-color: #7dd3fc !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    }
+    #guestListModalBody .g-card-2col.sel:not(.done):not(.is-cancelled) {
+      outline: 2px solid #facc15 !important;
+      outline-offset: -2px !important;
+    }
+    /* 左端の人数バッジもカード背景に調和させつつ視認性を確保 */
+    #guestListModalBody .g-cnt-badge {
+      background: rgba(2, 6, 23, 0.42) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(148, 163, 184, 0.35) !important;
+    }
+  `;
+}
+
 function renderGuestListModal() {
+  ensureGuestCardGradientStyles();
   const cur = getCur();
   document.getElementById("guestModalTitle").textContent = `${cur.fish} 予約一覧`;
   const body = document.getElementById("guestListModalBody"), origBtn = document.getElementById("modalOrigImgBtn");
@@ -534,12 +592,15 @@ function renderGuestListModal() {
   if ((cur.guests || []).length === 0) {
     listHtml = `<div style="grid-column:1 / -1; font-size:16px;color:var(--sub);padding:20px 10px;text-align:center;">「読込」または「＋ 追加」から予約を入れてください</div>`;
   } else {
-    const unplacedSortFn = (a, b) => isAsc ? (Number(a.count) - Number(b.count)) : (Number(b.count) - Number(a.count));
-    const placedDescFn = (a, b) => Number(b.count) - Number(a.count);
+    const sortByCountFn = (a, b) => {
+      const diff = isAsc ? (Number(a.count) - Number(b.count)) : (Number(b.count) - Number(a.count));
+      if (diff !== 0) return diff;
+      return (Number(a.row) - Number(b.row)) || (Number(a.col) - Number(b.col));
+    };
     const allSorted = [
-      ...[...unplaced].sort(unplacedSortFn),
-      ...[...placedList].sort(placedDescFn),
-      ...[...cancelledGuests].sort(placedDescFn)
+      ...[...unplaced].sort(sortByCountFn),
+      ...[...placedList].sort(sortByCountFn),
+      ...[...cancelledGuests].sort(sortByCountFn)
     ];
 
     listHtml = allSorted.map(g => {
@@ -551,12 +612,13 @@ function renderGuestListModal() {
       const isS = !isCancel && String(state.selId) === String(g.id);
       const boatName = assignedNow > 0 ? getGuestAssignedBoats(g.id) : "";
       const cntToneCls = getGuestCountToneClass(g.count);
+      const cardToneCls = cntToneCls.replace("cnt-", "tone-card-");
       const cntBadgeHtml = `<span class="g-cnt-badge ${cntToneCls}">${g.count}名</span>`;
       const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
       const compactSubHtml = buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
 
-      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
+      return `<div class="g-card-2col ${cardToneCls} ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
     }).join("");
   }
 
