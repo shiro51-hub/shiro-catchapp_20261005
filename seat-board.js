@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -20,7 +20,17 @@ let shopLongPressFired = false;
     const style = document.createElement("style");
     style.id = "yamashitamaruReadabilityStyle";
     style.textContent = `
-      /* 上部メニュー全体の細文字化（ヘッダータイトル「山下丸 座席管理」は維持） */
+      /* ヘッダータイトル「山下丸 座席管理」の拡大＆細字統一 */
+      header h1,
+      .header-title,
+      .app-title,
+      #appTitle {
+        font-size: 24px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em !important;
+      }
+
+      /* 上部メニュー全体の細文字化 */
       #staffHeaderBtns,
       #staffHeaderBtns button,
       #staffModeBar,
@@ -30,6 +40,56 @@ let shopLongPressFired = false;
       #boatTabs .tab span,
       .menu-toggle-btn {
         font-weight: 400 !important;
+      }
+
+      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形 */
+      #menuToggleBtn,
+      .menu-toggle-btn {
+        display: inline-flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 7px 14px !important;
+        min-height: 52px !important;
+        line-height: 1.15 !important;
+        font-weight: 400 !important;
+      }
+      .menu-toggle-main {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+      }
+      .menu-toggle-sub {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        line-height: 1.1 !important;
+        color: #cbd5e1 !important;
+        letter-spacing: 0.08em !important;
+        white-space: nowrap !important;
+      }
+      #menuToggleBtn.collapsed .menu-toggle-sub {
+        color: #7dd3fc !important;
+      }
+
+      /* 各船詳細画面の大きめ「釣り座 ＋ / −」ボタン */
+      .seat-edit-toggle-large {
+        width: 100% !important;
+        padding: 13px 16px !important;
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em !important;
+        border-radius: 12px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        color: #f8fafc !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
+        cursor: pointer !important;
+      }
+      .seat-edit-toggle-large.on {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 2px solid #facc15 !important;
       }
 
       /* 上部メニューのフォントサイズ微拡大（「読み込み」「設定」とヘッダータイトルは据え置き） */
@@ -2047,7 +2107,7 @@ function render() {
   const cur = getCur(), topBars = document.getElementById("topBars"), bottomGuestBar = document.getElementById("quickGuestBar"), main = document.getElementById("main");
   const staffHeaderBtns = document.getElementById("staffHeaderBtns"), menuToggleBtn = document.getElementById("menuToggleBtn");
 
-  menuToggleBtn.textContent = state.menuCollapsed ? "メニュー ▼" : "メニュー ▲";
+  menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
   staffHeaderBtns.style.display = state.menuCollapsed ? "none" : "grid";
 
@@ -2351,8 +2411,10 @@ function render() {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
     const b = cur.boats[bi], code = getBoatCode(b.name);
-    const capEditBar = state.menuCollapsed ? "" : `<div style="background:rgba(15, 23, 42, 0.9);padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);"><div style="display:flex;gap:8px;align-items:center;"><div style="flex:1;text-align:center;"><div style="font-size:15px;color:var(--sub);">左舷</div><div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:4px;font-size:20px;"><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'left',-1)">−</button><b>${b.leftCap}</b><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'left',1)">＋</button></div></div><button type="button" style="padding:9px;font-size:15px;" onclick="swapCaps(${bi})">⇄<br>入替</button><div style="flex:1;text-align:center;"><div style="font-size:15px;color:var(--sub);">右舷</div><div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:4px;font-size:20px;"><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'right',-1)">−</button><b>${b.rightCap}</b><button type="button" style="padding:5px 12px;font-size:19px;" onclick="changeCap(${bi},'right',1)">＋</button></div></div></div><button type="button" class="seat-edit-toggle ${state.seatEditMode ? 'on' : ''}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "途中の釣り座 ＋ / −：ON（終了する）" : "途中の釣り座 ＋ / −"}</button></div>`;
-    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${capEditBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です（＋ボタンで追加可能）</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です（＋ボタンで追加可能）</div>`}</div></div></div>`;
+    const seatAdjustBar = state.menuCollapsed
+      ? ""
+      : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : "釣り座 ＋ / −"}</button></div>`;
+    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
