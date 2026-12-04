@@ -598,15 +598,15 @@ function ensureGuestCardGradientStyles() {
       content: "" !important;
       position: absolute !important;
       top: 0 !important;
-      left: 2px !important;
-      right: 2px !important;
+      left: 4px !important;
+      right: 4px !important;
       height: 1.5px !important;
-      background: repeating-linear-gradient(
+      background: linear-gradient(
         to right,
-        #cbd5e1 0px,
-        #cbd5e1 10px,
-        transparent 10px,
-        transparent 18px
+        transparent 0%,
+        rgba(100, 116, 139, 0.88) 18%,
+        rgba(100, 116, 139, 0.88) 82%,
+        transparent 100%
       ) !important;
     }
 
