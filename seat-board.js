@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログのスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -76,6 +76,37 @@ let shopLongPressFired = false;
         border: 1.5px solid #7dd3fc !important;
         outline: 1px solid #7dd3fc !important;
         outline-offset: -3.5px !important;
+      }
+
+      /* プライバシー○×表示（メニュー折りたたみ連動） */
+      .seat.priv-open,
+      .mini-seat.priv-open {
+        background: rgba(15, 23, 42, 0.72) !important;
+        border-color: rgba(148, 163, 184, 0.55) !important;
+      }
+      .seat.priv-closed,
+      .mini-seat.priv-closed {
+        position: relative !important;
+        background: rgba(15, 23, 42, 0.45) !important;
+        border-color: rgba(100, 116, 139, 0.45) !important;
+        overflow: hidden !important;
+        cursor: default !important;
+      }
+      .priv-open-circle {
+        font-size: 24px !important;
+        font-weight: 400 !important;
+        color: #e2e8f0 !important;
+        line-height: 1 !important;
+      }
+      .mini-seat .priv-open-circle {
+        font-size: 18px !important;
+      }
+      .priv-full-x-svg {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        pointer-events: none !important;
       }
 
       /* 予約一覧モーダル：均等3分割グレー統一バー・左端固定人数バッジ・右隣名前2段高さ */
@@ -601,6 +632,10 @@ function handCircleSvgHtml() {
 
 function cancelCrossSvgHtml() {
   return `<svg class="cancel-x-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="8" x2="92" y2="92" stroke="#ef4444" stroke-width="7" stroke-linecap="round" opacity="0.88" /><line x1="92" y1="8" x2="8" y2="92" stroke="#ef4444" stroke-width="7" stroke-linecap="round" opacity="0.88" /></svg>`;
+}
+
+function privacyFullCrossSvgHtml() {
+  return `<svg class="priv-full-x-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="0" x2="100" y2="100" stroke="#cbd5e1" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="0.72" /><line x1="100" y1="0" x2="0" y2="100" stroke="#cbd5e1" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="0.72" /></svg>`;
 }
 
 function applyBoatBodyTheme() {
@@ -1255,10 +1290,90 @@ function onSeatClickWrapper(bIdx, sk, idx) {
 }
 
 function handleSeatClick(bIdx, sk, idx) {
-  if (state.menuCollapsed) return;
   const curSlot = getCur(), boat = curSlot.boats[bIdx];
   if (!boat || !boat[sk]) return;
   const seatIdx = Number(idx), cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+
+  // マルバツモード（メニュー折りたたみ中）の処理
+  if (state.menuCollapsed) {
+    // すでに×になっている場所（確定客・店取り・荷物すべて）をタップしても反応しない
+    if (cur !== null) return;
+
+    // 予約一覧からお客様が選択されていない場合
+    if (!state.selId) {
+      toast("下の「予約一覧」からお客様を選んでから、○の空席をタップしてください");
+      return;
+    }
+
+    const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+    if (!g) { state.selId = null; state.customSplitMode = false; render(); return; }
+
+    // 自由配置（1席ずつ）の場合
+    if (state.customSplitMode) {
+      const alreadyCnt = countAssignedSeatsForGuest(g.id);
+      if (alreadyCnt >= Number(g.count)) {
+        state.selId = null; state.customSplitMode = false; render();
+        return;
+      }
+      pushUndo(`${g.name}様の個別1席配置`);
+      curSlot.boats[bIdx][sk][seatIdx] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
+      const afterCnt = alreadyCnt + 1;
+      if (afterCnt >= Number(g.count)) {
+        state.selId = null; state.customSplitMode = false; save(); render();
+        toast(`${g.name}様（全${g.count}名）の座席を確定しました`);
+      } else {
+        save(); render();
+        toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+      }
+      return;
+    }
+
+    // 通常の並び配置（人数分の連続○へまとめて配置）
+    const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
+    if (cnt > currentLen) {
+      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えてください`);
+      return;
+    }
+
+    let st = seatIdx;
+    if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
+
+    // 確保範囲に×（確定客・店取り・荷物）が1つでも含まれていたら配置不可
+    for (let i = st; i < st + cnt; i++) {
+      if (curSlot.boats[bIdx][sk][i] !== null) {
+        toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由配置」にしてください`);
+        return;
+      }
+    }
+
+    const ev = evalPlace(bIdx, sk, st, g);
+    if (!ev.valid) {
+      toast(`配置できません。別の○をタップするか「自由配置」にしてください`);
+      return;
+    }
+
+    const execAssignInPrivacyMode = () => {
+      pushUndo(`${g.name}様の配置`);
+      removeGuest(g.id);
+      const targetArr = curSlot.boats[bIdx][sk];
+      for (let i = st; i < st + cnt; i++) {
+        targetArr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: cnt, note: g.note, autoAssigned: false };
+      }
+      state.selId = null;
+      state.customSplitMode = false;
+      save();
+      render();
+      toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました`);
+    };
+
+    if (!ev.fits) {
+      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignInPrivacyMode);
+      return;
+    }
+
+    execAssignInPrivacyMode();
+    return;
+  }
 
   if (state.markMode) {
     if (cur && cur.type === "ASSIGNED") { toast("確定済みの席です"); return; }
@@ -1819,6 +1934,16 @@ function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
 }
 
 function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
+  // メニュー折りたたみ中（マルバツモード）は確定客・店取り・荷物をすべてマスいっぱいの×、空席を○で表示
+  if (state.menuCollapsed) {
+    if (c) {
+      return `<button type="button" class="mini-seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<span class="mini-seat-num" style="position:relative;z-index:2;">${i + 1}</span><span style="flex:1;"></span></button>`;
+    }
+    let cls = "mini-seat priv-open";
+    if (h) cls += " " + h;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-open-circle" style="flex:1;text-align:center;">○</span></button>`;
+  }
+
   let cls = "mini-seat", txt = "空";
   if (c) {
     if (c.type === "BAG") {
@@ -1853,8 +1978,19 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
 }
 
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
-  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
   const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
+
+  // メニュー折りたたみ中（マルバツモード）は確定客・店取り・荷物をすべてマスいっぱいの×、空席を○で表示
+  if (state.menuCollapsed) {
+    if (c) {
+      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${pos}</div></button>`;
+    }
+    let cls = "seat priv-open";
+    if (h) cls += " " + h;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
+  }
+
+  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
@@ -2025,7 +2161,7 @@ function render() {
   const activeGuests = getActiveGuests(cur);
   updateBottomGuestBarDisplay();
 
-  const selG = !state.menuCollapsed ? activeGuests.find(g => String(g.id) === String(state.selId)) : null;
+  const selG = activeGuests.find(g => String(g.id) === String(state.selId)) || null;
   const selBlk = (!state.menuCollapsed && !selG && state.selShopBlockId) ? findShopBlockById(state.selShopBlockId, cur) : null;
 
   let selBannerHtml = "";
@@ -2109,12 +2245,14 @@ function render() {
     const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
     const remShopNow = Math.max(0, Number(selG.count) - shopNow);
     const showCustomBtn = Number(selG.count) >= 2 && (state.markMode !== "BAG");
-    const isShopMode = state.markMode === "SHOP";
-    const subGuide = state.markMode
-      ? (isShopMode
-          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
-          : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
-      : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ");
+    const isShopMode = !state.menuCollapsed && state.markMode === "SHOP";
+    const subGuide = state.menuCollapsed
+      ? (state.customSplitMode ? "1席ずつ空いている○をタップ（左右・別船に分けて配置できます）" : "空いている○をタップすると人数分が×で確定します")
+      : (state.markMode
+          ? (isShopMode
+              ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
+              : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
+          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ"));
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
     const remBadge = state.customSplitMode
       ? `<span style="font-size:16px; font-weight:400; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
@@ -2166,6 +2304,25 @@ function render() {
   } else if (selG && !state.markMode) {
     if (state.customSplitMode) {
       cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => { b[sk].forEach((c, i) => { if (c === null) hl[`${bi}-${sk}-${i}`] = "fit-ok"; }); }));
+    } else if (state.menuCollapsed) {
+      const cnt = Number(selG.count) || 1;
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i <= b[sk].length - cnt; i++) {
+          let allEmpty = true;
+          for (let k = i; k < i + cnt; k++) {
+            if (b[sk][k] !== null) { allEmpty = false; break; }
+          }
+          if (allEmpty) {
+            const ev = evalPlace(bi, sk, i, selG);
+            if (ev.valid) {
+              for (let k = i; k < i + cnt; k++) {
+                const key = `${bi}-${sk}-${k}`;
+                if (!hl[key] || ev.fits) hl[key] = ev.fits ? "fit-ok" : "fit-warn";
+              }
+            }
+          }
+        }
+      }));
     } else {
       const cnt = Number(selG.count) || 1;
       cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
