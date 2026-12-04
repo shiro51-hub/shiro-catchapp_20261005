@@ -283,6 +283,22 @@ let shopLongPressFired = false;
         border-color: rgba(180, 83, 9, 0.68) !important;
       }
 
+      /* 名前・人数未確定（要確認）行の赤枠・目立つ表示 */
+      .verify-row.is-unconfirmed {
+        border: 1.5px solid #ef4444 !important;
+        background: rgba(127, 29, 29, 0.28) !important;
+      }
+      .unconfirmed-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 400;
+        background: rgba(239, 68, 68, 0.28);
+        color: #fecaca;
+        border: 1px solid rgba(248, 113, 113, 0.85);
+      }
+
       .w-sub,
       .empty-ocr-sub,
       .selected-banner-sub,
@@ -561,6 +577,24 @@ function getActiveGuests(slot) {
   return (s.guests || []).filter(g => !isGuestCancelled(g));
 }
 
+function getBoardGuestCount(g) {
+  if (!g || g.count === null || g.count === undefined || g.count === "") return null;
+  const n = Number(g.count);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function isBoardGuestCountUnknown(g) {
+  if (!g || isGuestCancelled(g)) return false;
+  return getBoardGuestCount(g) === null;
+}
+
+function isBoardGuestNameUnknown(g) {
+  if (!g || isGuestCancelled(g)) return false;
+  if (g.nameUnknown === true) return true;
+  const s = String(g.name || "").trim();
+  return !s || /^(?:不明|未確定|要確認|名前不明|名前未確認|[?？]+)$/.test(s);
+}
+
 function handCircleSvgHtml() {
   return `<svg class="hand-circle-svg" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true"><path d="M10,22 C9,8 34,3 62,4 C92,5 112,11 111,23 C110,35 86,41 58,40 C28,39 11,34 10,22 Z" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" /></svg>`;
 }
@@ -647,11 +681,22 @@ function normalizeGuests(list) {
     let id = String(g.id || "");
     if (!id || seen.has(id)) id = makeUniqueId("g");
     seen.add(id);
+    const parsedCnt = getBoardGuestCount(g);
+    const rawName = String(g.name || "")
+      .replace(/（\s*L\s*）/gi, "（L）")
+      .replace(/\(\s*L\s*\)/gi, "(L)")
+      .trim();
+    const nameUnknown = Boolean(g.nameUnknown) || !rawName || /^(?:不明|未確定|要確認|名前不明|名前未確認|[?？]+)$/.test(rawName);
+    const subText = String(g.subText || "")
+      .replace(/（\s*電車\s*）|\(\s*電車\s*\)|電車/g, "T")
+      .replace(/\s+/g, " ")
+      .trim();
     return {
       id,
-      name: String(g.name || "").trim(),
-      subText: String(g.subText || "").trim(),
-      count: Math.min(15, Math.max(1, parseInt(g.count, 10) || 1)),
+      name: nameUnknown ? "名前未確認" : rawName,
+      nameUnknown,
+      subText,
+      count: parsedCnt,
       note: String(g.note || "").trim(),
       cancelled: Boolean(g.cancelled),
       row: Number.isInteger(g.row) && g.row >= 0 ? g.row : -1,
@@ -792,7 +837,8 @@ function getShopFrameSummary(slot) {
   const unplacedBySize = new Map();
 
   activeGuests.forEach(g => {
-    const cnt = Number(g.count) || 1;
+    const cnt = getBoardGuestCount(g);
+    if (!cnt) return;
     const assigned = countAssignedSeatsForGuest(g.id);
     const namedShopHeld = countShopSeatsForGuest(g.id);
     if (assigned >= cnt) {
@@ -1147,7 +1193,7 @@ function evalPlace(bIdx, sk, start, guest) {
     clone.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
       boat[s].forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === String(g.id)) assigned++; });
     }));
-    const rem = Math.max(0, Number(g.count || 1) - assigned);
+    const rem = Math.max(0, (getBoardGuestCount(g) || 1) - assigned);
     return rem > 0 ? { ...g, count: rem } : null;
   }).filter(Boolean);
 
@@ -1643,11 +1689,12 @@ function autoAssign() {
   const cur = getCur();
   const unplaced = getActiveGuests(cur)
     .map(g => {
+      const cnt = getBoardGuestCount(g) || 0;
       const assigned = countAssignedSeatsForGuest(g.id);
       const shopHeld = countShopSeatsForGuest(g.id);
       return {
         ...g,
-        remNeed: Math.max(0, Number(g.count) - assigned - shopHeld)
+        remNeed: Math.max(0, cnt - assigned - shopHeld)
       };
     })
     .filter(g => g.remNeed > 0)
@@ -1709,7 +1756,10 @@ function autoAssign() {
 
 function getFullyPlacedIds() {
   const cur = getCur(), ids = new Set();
-  getActiveGuests(cur).forEach(g => { if (countAssignedSeatsForGuest(g.id) >= Number(g.count)) ids.add(String(g.id)); });
+  getActiveGuests(cur).forEach(g => {
+    const cnt = getBoardGuestCount(g);
+    if (cnt !== null && countAssignedSeatsForGuest(g.id) >= cnt) ids.add(String(g.id));
+  });
   return ids;
 }
 
@@ -1882,18 +1932,46 @@ function render() {
       return;
     }
 
-    const activeGuests = getActiveGuests(cur), totCnt = activeGuests.reduce((a, g) => a + Number(g.count), 0);
+    const activeGuests = getActiveGuests(cur);
+    const totCnt = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
+    const unconfirmedGuests = activeGuests.filter(g => isBoardGuestNameUnknown(g) || isBoardGuestCountUnknown(g));
+    const hasUnconfirmed = unconfirmedGuests.length > 0;
     const writtenNum = (cur.ocrWrittenTotal !== null && cur.ocrWrittenTotal !== undefined && cur.ocrWrittenTotal !== "" && !isNaN(Number(cur.ocrWrittenTotal))) ? Number(cur.ocrWrittenTotal) : null;
     const writtenInfo = writtenNum !== null ? `（予約表の記載合計：${writtenNum}名）` : "";
     const isMismatch = writtenNum !== null && writtenNum !== totCnt;
     const diffNum = isMismatch ? (totCnt - writtenNum) : 0;
+
+    const unconfirmedBannerHtml = hasUnconfirmed
+      ? `<div style="margin:10px 0 6px; padding:11px 13px; border-radius:10px; background:rgba(239,68,68,0.22); border:1.5px solid rgba(248,113,113,0.85); color:#fecaca; font-size:16px; font-weight:400; line-height:1.55;">⚠ 名前または人数が未確定の予約が ${unconfirmedGuests.length}件 あります。赤枠の行をタップして入力してください。</div>`
+      : "";
+
     const mismatchBannerHtml = isMismatch
-      ? `<div style="margin:10px 0 6px; padding:11px 13px; border-radius:10px; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.6); color:#fde68a; font-size:16px; font-weight:400; line-height:1.55;">⚠ 紙の記載合計（${writtenNum}名）と計算合計（${totCnt}名）が ${Math.abs(diffNum)}名 異なります（${diffNum > 0 ? `+${diffNum}` : diffNum}名）。計算合計を基準に確認・配船します。</div>`
+      ? `<div style="margin:10px 0 6px; padding:11px 13px; border-radius:10px; background:rgba(239,68,68,0.18); border:1px solid rgba(248,113,113,0.72); color:#fecaca; font-size:16px; font-weight:400; line-height:1.55;">⚠ 紙の記載合計（${writtenNum}名）と計算合計（${totCnt}名）が ${Math.abs(diffNum)}名 異なります（${diffNum > 0 ? `+${diffNum}` : diffNum}名）。計算合計を基準に確認・配船します。</div>`
       : "";
 
     const isUnknownFish = cur.fish === "不明" || cur.fish === "乗合";
     const hasOrigImg = Boolean(lastOcrImageDataUrl || state.ocrImage);
-    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正がある行は「編集」から変更してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${mismatchBannerHtml}${cur.guests.map(g => { const isC = isGuestCancelled(g); const cnt = Number(g.count) || 1; const tagsHtml = renderVerifyTagsHtml(g); return `<div class="verify-row" style="${isC ? 'border-color:#b91c1c; background:#1c1014;' : ''}"><div class="verify-info" onclick="openEdit('${g.id}')"><div class="verify-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${isC ? 'text-decoration:line-through; color:#fca5a5;' : ''}"><span>${g.name}</span><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:400; background:${isC ? 'rgba(185,28,28,0.28)' : (cnt >= 2 ? 'rgba(59,130,246,0.28)' : 'rgba(148,163,184,0.2)')}; color:${isC ? '#fca5a5' : (cnt >= 2 ? '#93c5fd' : '#e2e8f0')};">${cnt}名</span></div>${isC ? `<div class="verify-note" style="color:#fca5a5; font-size:15px; font-weight:400;">✕ キャンセル済</div>` : (tagsHtml ? `<div class="verify-note" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">${tagsHtml}</div>` : `<div style="font-size:15px; font-weight:400; color:var(--sub); margin-top:2px;">メモ・記号なし</div>`)}</div><div class="verify-ctrl"><button type="button" style="padding:8px 14px; font-size:16px; font-weight:400;" onclick="openEdit('${g.id}')">編集</button></div></div>`; }).join("")}<button type="button" class="success" style="width:100%; padding:15px; font-size:19px; font-weight:400; margin-top:12px;" onclick="confirmVerifiedGuests()">「${cur.fish}」（計${totCnt}名）を確定して船を選ぶ ▶</button></div>`;
+    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
+      const isC = isGuestCancelled(g);
+      const isUnknownName = !isC && isBoardGuestNameUnknown(g);
+      const isUnknownCnt = !isC && isBoardGuestCountUnknown(g);
+      const isUnconfirmed = isUnknownName || isUnknownCnt;
+      const cntVal = getBoardGuestCount(g);
+      const cntText = isUnknownCnt ? "?名" : `${cntVal || 1}名`;
+      const displayName = isUnknownName ? "名前未確認" : g.name;
+      const tagsHtml = renderVerifyTagsHtml(g);
+      const rowCls = `verify-row ${isUnconfirmed ? "is-unconfirmed" : ""}`;
+      const rowStyle = isC ? "border-color:#b91c1c; background:#1c1014;" : "";
+      const badgeBg = isC
+        ? "rgba(185,28,28,0.28)"
+        : (isUnknownCnt ? "rgba(239,68,68,0.3)" : ((cntVal || 1) >= 2 ? "rgba(59,130,246,0.28)" : "rgba(148,163,184,0.2)"));
+      const badgeColor = isC ? "#fca5a5" : (isUnknownCnt ? "#fecaca" : ((cntVal || 1) >= 2 ? "#93c5fd" : "#e2e8f0"));
+      const badgeBorder = isUnknownCnt ? "border:1px solid rgba(248,113,113,0.85);" : "";
+      const confirmTag = isUnconfirmed
+        ? `<span class="unconfirmed-badge">${[isUnknownName ? "名前要確認" : "", isUnknownCnt ? "人数要確認" : ""].filter(Boolean).join("・")}</span>`
+        : "";
+      return `<div class="${rowCls}" style="${rowStyle}"><div class="verify-info" onclick="openEdit('${g.id}')"><div class="verify-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${isC ? 'text-decoration:line-through; color:#fca5a5;' : (isUnknownName ? 'color:#fecaca;' : '')}"><span>${displayName}</span><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:400; background:${badgeBg}; color:${badgeColor}; ${badgeBorder}">${cntText}</span>${confirmTag}</div>${isC ? `<div class="verify-note" style="color:#fca5a5; font-size:15px; font-weight:400;">✕ キャンセル済</div>` : (tagsHtml ? `<div class="verify-note" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">${tagsHtml}</div>` : `<div style="font-size:15px; font-weight:400; color:var(--sub); margin-top:2px;">メモ・記号なし</div>`)}</div><div class="verify-ctrl"><button type="button" style="padding:8px 14px; font-size:16px; font-weight:400; ${isUnconfirmed ? 'border-color:#ef4444; color:#fecaca;' : ''}" onclick="openEdit('${g.id}')">${isUnconfirmed ? "入力" : "編集"}</button></div></div>`;
+    }).join("")}<button type="button" class="success" style="width:100%; padding:15px; font-size:19px; font-weight:400; margin-top:12px;" ${hasUnconfirmed ? "disabled" : ""} onclick="confirmVerifiedGuests()">${hasUnconfirmed ? `未確定の ${unconfirmedGuests.length}件 を入力してから次へ` : `「${cur.fish}」（計${totCnt}名）を確定して船を選ぶ ▶`}</button></div>`;
     return;
   }
 
@@ -1901,7 +1979,7 @@ function render() {
     topBars.style.display = "none";
     bottomGuestBar.style.display = "none";
     const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
-    const totalGuests = getActiveGuests(cur).reduce((a, g) => a + Number(g.count), 0), diff = totalCap - totalGuests;
+    const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0), diff = totalCap - totalGuests;
 
     let matchClass = "match-box", matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
     if (draftBoats.length === 0) matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 出船する船を選択してください`;
@@ -2102,7 +2180,7 @@ function render() {
   let seatsSectionHtml = "";
   if (cur.view === "overview") {
     const totalAllocatedSeats = cur.boats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
-    const totalBookedGuests = activeGuests.reduce((a, g) => a + Number(g.count), 0);
+    const totalBookedGuests = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
     const adjSeats = totalAllocatedSeats - totalBookedGuests;
     const adjNoteHtml = adjSeats > 0
       ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;"><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:14px; font-weight:400; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.35);">調整用 ${adjSeats}席</span></div>`
