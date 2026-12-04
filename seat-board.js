@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・カスタム確認ダイアログのスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧縦詰め・カスタム確認ダイアログのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -64,6 +64,93 @@ let shopLongPressFired = false;
         background: #1e293b !important;
         color: #f1f5f9 !important;
         border: 1px solid #64748b !important;
+      }
+
+      /* 自動振り分けで確定した席の二重枠線 */
+      .seat.assigned.auto-assigned {
+        border: 1.5px solid #7dd3fc !important;
+        outline: 1.5px solid #7dd3fc !important;
+        outline-offset: -5px !important;
+      }
+      .mini-seat.assigned.auto-assigned {
+        border: 1.5px solid #7dd3fc !important;
+        outline: 1px solid #7dd3fc !important;
+        outline-offset: -3.5px !important;
+      }
+
+      /* 予約一覧モーダル：縦詰め・名前ワンサイズ拡大・上部編集トグルスイッチ */
+      .guest-edit-toggle-btn {
+        padding: 8px 12px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        border-radius: 999px !important;
+        background: #0f172a !important;
+        color: #cbd5e1 !important;
+        border: 1px solid #475569 !important;
+      }
+      .guest-edit-toggle-btn.on {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 1.5px solid #facc15 !important;
+      }
+      .guest-edit-guide {
+        margin: 0 0 8px !important;
+        padding: 7px 10px !important;
+        border-radius: 8px !important;
+        background: rgba(250, 204, 21, 0.14) !important;
+        border: 1px solid rgba(250, 204, 21, 0.55) !important;
+        color: #fef08a !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        text-align: center !important;
+      }
+      #guestListModalBody .g-list-2col {
+        gap: 6px !important;
+      }
+      #guestListModalBody .g-card-2col {
+        padding: 6px 9px !important;
+        min-height: 0 !important;
+        gap: 2px !important;
+      }
+      #guestListModalBody.is-edit-mode .g-card-2col:not(.done) {
+        border-color: rgba(250, 204, 21, 0.65) !important;
+      }
+      #guestListModalBody .g-card-top {
+        align-items: baseline !important;
+        gap: 5px !important;
+        margin: 0 !important;
+        line-height: 1.25 !important;
+      }
+      #guestListModalBody .g-name-txt {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+      }
+      #guestListModalBody .g-cnt {
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+      }
+      #guestListModalBody .g-compact-subline {
+        font-size: 12.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        color: #cbd5e1 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin-top: 1px !important;
+      }
+      #guestListModalBody .g-compact-subline .g-train-inline {
+        color: #fde047 !important;
+      }
+      #guestListModalBody .g-compact-subline .g-status-inline {
+        color: #7dd3fc !important;
+      }
+      #guestListModalBody .g-compact-subline .g-shop-inline {
+        color: #fdba74 !important;
+      }
+      #guestListModalBody .g-compact-subline .g-cancel-inline {
+        color: #fca5a5 !important;
       }
 
       /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時のみ落ち着いたピンク（#f9a8d4）の縁取り */
@@ -373,6 +460,7 @@ let state = {
   selShopBlockId: null,
   customSplitMode: false,
   seatEditMode: false,
+  guestEditMode: false,
   selId: null,
   activeFish: "不明",
   fishList: ["不明"],
@@ -1031,7 +1119,7 @@ function startSeatPress(bIdx, sk, idx) {
     showCustomConfirm(`${g.name} 様の店取り（${targets.length}席分）をまとめて本席確定していいですか？`, () => {
       pushUndo(`${g.name}様の店取り${targets.length}席を一括確定`);
       targets.forEach(t => {
-        curSlot.boats[t.bi][t.sk][t.si] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note };
+        curSlot.boats[t.bi][t.sk][t.si] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
       });
       save(); render();
       toast(`${g.name} 様の席（${targets.length}席）をまとめて確定しました`);
@@ -1325,7 +1413,7 @@ function handleSeatClick(bIdx, sk, idx) {
       if (alreadyCnt >= Number(g.count)) { toast(`${g.name}様はすでに全員分（${g.count}名）配置済みです`); return; }
       const execCustomGuestSeat = () => {
         pushUndo(`${g.name}様の個別1席配置`);
-        curSlot.boats[bIdx][sk][seatIdx] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note };
+        curSlot.boats[bIdx][sk][seatIdx] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
         const afterCnt = alreadyCnt + 1;
         if (afterCnt >= Number(g.count)) {
           state.selId = null; state.customSplitMode = false; save(); render();
@@ -1365,7 +1453,8 @@ function handleSeatClick(bIdx, sk, idx) {
               guestId: String(g.id),
               name: g.name,
               count: cnt,
-              note: g.note
+              note: g.note,
+              autoAssigned: false
             };
           });
           state.selId = null;
@@ -1392,7 +1481,7 @@ function handleSeatClick(bIdx, sk, idx) {
       pushUndo(`${g.name}様の配置`); removeGuest(g.id);
       const targetArr = curSlot.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
-        targetArr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: cnt, note: g.note };
+        targetArr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: cnt, note: g.note, autoAssigned: false };
       }
       state.selId = null; state.customSplitMode = false; save(); render();
       toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
@@ -1525,13 +1614,13 @@ function autoAssign() {
       const cnt = g.remNeed, fit = runs().filter(r => r.len >= cnt).sort((a, b) => a.len - b.len);
       if (fit.length > 0) {
         const t = fit[0], arr = cur.boats[t.bIdx][t.sk];
-        for (let i = t.st; i < t.st + cnt; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note };
+        for (let i = t.st; i < t.st + cnt; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: true };
       } else {
         splits++; let rem = cnt;
         for (const r of runs().sort((a, b) => b.len - a.len)) {
           if (rem <= 0) break;
           const take = Math.min(r.len, rem), arr = cur.boats[r.bIdx][r.sk];
-          for (let i = r.st; i < r.st + take; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: `${g.name}(分)`, count: Number(g.count), note: g.note };
+          for (let i = r.st; i < r.st + take; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: `${g.name}(分)`, count: Number(g.count), note: g.note, autoAssigned: true };
           rem -= take;
         }
       }
@@ -1627,6 +1716,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       }
     } else {
       cls += " assigned";
+      if (c.autoAssigned) cls += " auto-assigned";
       txt = formatAssignedGuestLabel(seatsArr, c, i);
     }
   } else if (h) {
@@ -1662,6 +1752,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       }
     } else {
       cls += " assigned";
+      if (c.autoAssigned) cls += " auto-assigned";
       const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
       const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
       const seatCleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
@@ -1965,159 +2056,3 @@ function render() {
     }
   }
 }
-
-// ステップ2/2の0入力保持＆開始ボタン有効化＆片舷0開始処理
-(function allowZeroInDraftCapsAndStart() {
-  if (typeof window === "undefined") return;
-
-  function syncCapsFromDom() {
-    if (!Array.isArray(draftBoats)) return;
-    draftBoats.forEach((b, i) => {
-      const lEl = document.getElementById(`cap-inp-${i * 2}`);
-      const rEl = document.getElementById(`cap-inp-${i * 2 + 1}`);
-      if (lEl) {
-        const rawL = String(lEl.value || "").replace(/[^0-9]/g, "");
-        b.leftCap = rawL === "" ? 0 : Math.min(15, Math.max(0, parseInt(rawL, 10) || 0));
-      }
-      if (rEl) {
-        const rawR = String(rEl.value || "").replace(/[^0-9]/g, "");
-        b.rightCap = rawR === "" ? 0 : Math.min(15, Math.max(0, parseInt(rawR, 10) || 0));
-      }
-    });
-  }
-
-  function refreshStartBtn() {
-    syncCapsFromDom();
-    const btn = document.getElementById("startWithDraftBtn");
-    if (!btn) return;
-    const ok =
-      Array.isArray(draftBoats) &&
-      draftBoats.length > 0 &&
-      draftBoats.every((b) => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
-    btn.disabled = !ok;
-    btn.removeAttribute("aria-disabled");
-    if (ok) {
-      btn.removeAttribute("disabled");
-      btn.style.opacity = "1";
-      btn.style.pointerEvents = "auto";
-    }
-  }
-
-  window.syncDraftStartButtonState = refreshStartBtn;
-
-  function applyZeroSideFunctionOverrides() {
-    window.onDraftCapLiveInput = function (idx, side, el) {
-      const b = draftBoats[idx];
-      if (!b) return;
-      const raw = String(el.value || "").replace(/[^0-9]/g, "");
-      const num = raw === "" ? 0 : Math.min(15, Math.max(0, parseInt(raw, 10) || 0));
-      if (side === "left") b.leftCap = num;
-      else b.rightCap = num;
-
-      const totEl = document.getElementById(`boat-tot-${idx}`);
-      if (totEl) totEl.textContent = `計 ${(Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)}名枠`;
-
-      const cur = getCur();
-      const totalCap = draftBoats.reduce((a, x) => a + (Number(x.leftCap) || 0) + (Number(x.rightCap) || 0), 0);
-      const totalGuests = getActiveGuests(cur).reduce((a, g) => a + Number(g.count), 0);
-      const diff = totalCap - totalGuests;
-      const matchBox = document.getElementById("draftMatchBox");
-      if (matchBox) {
-        matchBox.className = "match-box";
-        if (totalGuests > 0) {
-          if (diff === 0) {
-            matchBox.className += " ok";
-            matchBox.textContent = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`;
-          } else if (diff > 0) {
-            matchBox.className += " ok";
-            matchBox.textContent = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`;
-          } else {
-            matchBox.className += " warn";
-            matchBox.textContent = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`;
-          }
-        } else {
-          matchBox.textContent = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
-        }
-      }
-      refreshStartBtn();
-    };
-
-    window.changeDraftCap = function (idx, side, d) {
-      const b = draftBoats[idx];
-      if (!b) return;
-      const k = side === "left" ? "leftCap" : "rightCap";
-      const nxt = Math.min(15, Math.max(0, (Number(b[k]) || 0) + d));
-      b[k] = nxt;
-      render();
-    };
-
-    window.startWithDraft = function () {
-      refreshStartBtn();
-      if (!Array.isArray(draftBoats) || draftBoats.length === 0) {
-        toast("出船する船を選択してください");
-        return;
-      }
-      for (const b of draftBoats) {
-        const lc = Math.max(0, Number(b.leftCap) || 0);
-        const rc = Math.max(0, Number(b.rightCap) || 0);
-        if (lc + rc <= 0) {
-          toast(`${b.name}の左舷・右舷の人数を入力してください`);
-          return;
-        }
-      }
-      const cur = getCur();
-      cur.boats = sortBoatsByStandardOrder(
-        draftBoats.map((b) => {
-          const lc = Math.max(0, Number(b.leftCap) || 0);
-          const rc = Math.max(0, Number(b.rightCap) || 0);
-          return {
-            name: b.name,
-            leftCap: lc,
-            rightCap: rc,
-            leftSeats: Array(lc).fill(null),
-            rightSeats: Array(rc).fill(null)
-          };
-        })
-      );
-      cur.step = "seats";
-      cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
-      save();
-      render();
-      toast(`「${cur.fish}」の座席表を開始しました`);
-    };
-  }
-
-  applyZeroSideFunctionOverrides();
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyZeroSideFunctionOverrides);
-  }
-  setTimeout(applyZeroSideFunctionOverrides, 150);
-
-  document.addEventListener("input", (e) => {
-    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
-      refreshStartBtn();
-    }
-  }, true);
-
-  document.addEventListener("change", (e) => {
-    if (e.target && e.target.id && e.target.id.startsWith("cap-inp-")) {
-      refreshStartBtn();
-    }
-  }, true);
-
-  document.addEventListener("click", () => {
-    setTimeout(refreshStartBtn, 0);
-  }, true);
-
-  const origRender = window.render;
-  if (typeof origRender === "function" && !origRender._allowZeroWrapped) {
-    window.render = function (...args) {
-      const res = origRender.apply(this, args);
-      refreshStartBtn();
-      return res;
-    };
-    window.render._allowZeroWrapped = true;
-  }
-
-  setInterval(refreshStartBtn, 300);
-})();

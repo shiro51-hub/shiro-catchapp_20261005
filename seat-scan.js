@@ -21,6 +21,7 @@ function migrateOldSingleFishState(parsed) {
     selShopBlockId: null,
     customSplitMode: false,
     seatEditMode: false,
+    guestEditMode: false,
     selId: null,
     activeFish: fishName,
     fishList: [fishName],
@@ -53,7 +54,7 @@ function init() {
         state.savedDate = today;
         save();
       } else if (isNewFormat) {
-        state = { ...state, ...parsed, savedDate: today, selShopBlockId: null, shopSlotSize: null, activeShopDraftBlockId: null, customSplitMode: false };
+        state = { ...state, ...parsed, savedDate: today, selShopBlockId: null, shopSlotSize: null, activeShopDraftBlockId: null, customSplitMode: false, guestEditMode: false };
         state.fishList.forEach(f => {
           if (state.fishData[f]) {
             state.fishData[f].guests = normalizeGuests(state.fishData[f].guests);
@@ -148,7 +149,7 @@ function switchFish(fishName) {
   if (!state.fishData[fishName]) return;
   state.activeFish = fishName;
   state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-  state.markMode = null; state.shopSlotSize = null; state.customSplitMode = false; state.seatEditMode = false;
+  state.markMode = null; state.shopSlotSize = null; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
   const cur = getCur();
   draftBoats = sortBoatsByStandardOrder(cur.boats || []).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
   save(); render();
@@ -159,7 +160,7 @@ function toggleMenuCollapse() {
   state.menuCollapsed = !state.menuCollapsed;
   if (state.menuCollapsed) {
     state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-    state.markMode = null; state.shopSlotSize = null; state.customSplitMode = false; state.seatEditMode = false;
+    state.markMode = null; state.shopSlotSize = null; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
   }
   save(); render();
 }
@@ -178,6 +179,15 @@ function toggleGuestListModal() {
     closeModal("guestListModal");
   } else {
     openModal("guestListModal");
+  }
+}
+
+function toggleGuestEditMode() {
+  if (state.menuCollapsed) return;
+  state.guestEditMode = !state.guestEditMode;
+  renderGuestListModal();
+  if (state.guestEditMode) {
+    toast("✎ 編集モード：編集したい予約マスをタップしてください");
   }
 }
 
@@ -310,17 +320,21 @@ function updateDraftSummaryDomOnly(idx) {
   }
   const startBtn = document.getElementById("startWithDraftBtn");
   if (startBtn) {
-    startBtn.disabled = !(draftBoats.length > 0 && draftBoats.every(b => (Number(b.leftCap) || 0) > 0 && (Number(b.rightCap) || 0) > 0));
+    const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
+    startBtn.disabled = !canStart;
   }
 }
 
 function onDraftCapLiveInput(idx, side, el) {
   const digits = String(el.value || "").replace(/[^0-9]/g, "");
-  if (el.value !== digits) el.value = digits;
   const key = side === "left" ? "leftCap" : "rightCap";
-  const parsed = parseInt(digits, 10);
-  draftBoats[idx][key] = isNaN(parsed) ? 0 : Math.min(15, Math.max(0, parsed));
-  if (!isNaN(parsed) && parsed > 15) el.value = "15";
+  if (digits === "") {
+    draftBoats[idx][key] = 0;
+  } else {
+    const parsed = Math.min(15, Math.max(0, parseInt(digits, 10) || 0));
+    draftBoats[idx][key] = parsed;
+    if (el.value !== String(parsed)) el.value = String(parsed);
+  }
   updateDraftSummaryDomOnly(idx);
 }
 
@@ -359,13 +373,13 @@ function handleCapEnter(e, idx, side, flatIndex) {
 function startWithDraft() {
   const cur = getCur();
   if (draftBoats.length === 0) { toast("出船する船を1隻以上選んでください"); return; }
-  const invalidBoat = draftBoats.find(b => (Number(b.leftCap) || 0) <= 0 || (Number(b.rightCap) || 0) <= 0);
+  const invalidBoat = draftBoats.find(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) <= 0);
   if (invalidBoat) { toast(`${invalidBoat.name} の左舷・右舷の人数を入力してください`); return; }
 
   const orderedDraft = sortBoatsByStandardOrder(draftBoats);
   const oldMap = new Map(cur.boats.map(b => [b.name, b]));
   cur.boats = orderedDraft.map(b => {
-    const lc = Number(b.leftCap), rc = Number(b.rightCap), old = oldMap.get(b.name);
+    const lc = Math.max(0, Number(b.leftCap) || 0), rc = Math.max(0, Number(b.rightCap) || 0), old = oldMap.get(b.name);
     if (old) {
       const ls = [...old.leftSeats]; while (ls.length < lc) ls.push(null); if (ls.length > lc) ls.length = lc;
       const rs = [...old.rightSeats]; while (rs.length < rc) rs.push(null); if (rs.length > rc) rs.length = rc;
@@ -375,25 +389,31 @@ function startWithDraft() {
   });
 
   cur.step = "seats";
-  cur.view = "overview";
+  cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
   save(); render();
   toast(`「${cur.fish}」の配船を確定し、座席表を開始しました`);
 }
 
 function resetAllNewDay() {
-  if (!confirm("すべての釣り物の予約一覧と座席を消去して、新しい日の画面に戻りますか？")) return;
-  state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;
-  state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false;
-  state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-  state.markMode = null; state.shopSlotSize = null;
-  state.activeFish = "不明"; state.fishList = ["不明"]; state.fishData = { "不明": createEmptyFishSlot("不明") };
-  draftBoats = []; undoStack = []; redoStack = [];
-  closeModal("setupModal"); save(); render();
-  toast("新しい営業日用に初期化しました");
+  showCustomConfirm("すべての釣り物の予約一覧と座席を消去して、新しい日の画面に戻りますか？", () => {
+    state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;
+    state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
+    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
+    state.markMode = null; state.shopSlotSize = null;
+    state.activeFish = "不明"; state.fishList = ["不明"]; state.fishData = { "不明": createEmptyFishSlot("不明") };
+    draftBoats = []; undoStack = []; redoStack = [];
+    closeModal("setupModal"); save(); render();
+    toast("新しい営業日用に初期化しました");
+  });
 }
 
 function selectGuestFromModal(id) {
   const found = findGuestAcrossAllFish(id);
+  if (state.guestEditMode && !state.menuCollapsed) {
+    state.guestEditMode = false;
+    openEdit(id);
+    return;
+  }
   if (found && isGuestCancelled(found.guest)) { openEdit(id); toast("キャンセル済みの予約です（編集画面から解除できます）"); return; }
   if (state.menuCollapsed) { toast("メニューを開くと座席の割り当てができます"); return; }
   const cur = getCur(), targetId = String(id);
@@ -433,6 +453,36 @@ function renderGuestSubCodesHtml(subText) {
   return `<div class="g-sub-row">${trainHtml}${otherHtml}</div>`;
 }
 
+function buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
+  const parts = [];
+  if (isCancel) {
+    parts.push(`<span class="g-cancel-inline">✕ キャンセル</span>`);
+  } else {
+    if (g.subText) {
+      const parsed = parseSubCodes(g.subText);
+      parsed.tokens.forEach(tok => {
+        if (/^T(\d*)$/i.test(tok)) {
+          parts.push(`<span class="g-train-inline">${tok}(電車)</span>`);
+        } else {
+          parts.push(`<span>${tok}</span>`);
+        }
+      });
+    }
+    if (shopNow > 0) {
+      parts.push(`<span class="g-shop-inline">店取${shopNow}/${g.count}</span>`);
+    }
+    if (isP) {
+      parts.push(`<span class="g-status-inline">確定(${boatName})</span>`);
+    } else if (isPartial) {
+      parts.push(`<span class="g-status-inline">分割(${assignedNow}/${g.count}・${boatName})</span>`);
+    } else if (g.note) {
+      parts.push(`<span>${g.note}</span>`);
+    }
+  }
+  if (parts.length === 0) return "";
+  return `<div class="g-compact-subline">${parts.join(" ・ ")}</div>`;
+}
+
 function renderVerifyTagsHtml(g) {
   const tags = [];
   if (g.subText) {
@@ -458,6 +508,9 @@ function renderGuestListModal() {
   document.getElementById("guestModalTitle").textContent = `${cur.fish} 予約一覧`;
   const body = document.getElementById("guestListModalBody"), origBtn = document.getElementById("modalOrigImgBtn");
   origBtn.style.opacity = (lastOcrImageDataUrl || state.ocrImage) ? "1" : "0.45";
+
+  if (state.menuCollapsed) state.guestEditMode = false;
+  body.classList.toggle("is-edit-mode", Boolean(state.guestEditMode));
 
   const activeGuests = getActiveGuests(cur);
   const cancelledGuests = (cur.guests || []).filter(g => isGuestCancelled(g));
@@ -487,24 +540,25 @@ function renderGuestListModal() {
       const isP = !isCancel && assignedNow >= Number(g.count);
       const isPartial = !isCancel && assignedNow > 0 && !isP;
       const isS = !isCancel && String(state.selId) === String(g.id);
-      const hasDot = (g.note || "").includes("前日場所取");
       const boatName = assignedNow > 0 ? getGuestAssignedBoats(g.id) : "";
-      const statusText = isCancel ? "キャンセル（×）" : (isP ? `確定済(${boatName})` : (isPartial ? `分割(${assignedNow}/${g.count}・${boatName})` : (g.note || "")));
       const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span><span class="g-cnt">${g.count}名</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
-      const subCodeHtml = (!isCancel && g.subText) ? renderGuestSubCodesHtml(g.subText) : "";
-      const shopPillHtml = (!isCancel && shopNow > 0) ? `<div class="g-shop-pill">店取り ${shopNow}/${g.count}席</div>` : "";
-      const cancelPillHtml = isCancel ? `<div class="g-cancel-pill">✕ キャンセル済</div>` : "";
-      const editBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="g-edit-mini" onclick="event.stopPropagation(); openEdit('${g.id}')">編集</button>`;
+      const compactSubHtml = buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
 
-      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-top">${nameWrapped}</div>${subCodeHtml}${shopPillHtml}${cancelPillHtml}<div class="g-card-foot"><span class="g-meta ${hasDot ? 'dot-mark' : ''}">${statusText}</span>${editBtnHtml}</div></div>`;
+      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-top">${nameWrapped}</div>${compactSubHtml}</div>`;
     }).join("");
   }
 
-  const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" style="padding:7px 11px; font-size:15px;" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
-  const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
+  const editToggleBtnHtml = state.menuCollapsed
+    ? ""
+    : `<button type="button" class="guest-edit-toggle-btn ${state.guestEditMode ? 'on' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集：ON" : "✎ 編集：off"}</button>`;
+  const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" style="padding:7px 11px; font-size:15px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
+  const editGuideHtml = (!state.menuCollapsed && state.guestEditMode)
+    ? `<div class="guest-edit-guide">✎ 編集モード中：内容を変更したい予約マスをタップしてください</div>`
+    : "";
+  const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${addBtnHtml}</div></div><div class="gs-controls"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "未配置の並び：人数が少ない順 ▲（押して多い順へ）" : "未配置の並び：人数が多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div><div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">${editToggleBtnHtml}${addBtnHtml}</div></div></div>${editGuideHtml}<div class="gs-controls"><button type="button" class="sort-outline-btn" style="font-weight:400;" onclick="toggleSortOrder()">${isAsc ? "未配置の並び：少ない順 ▲（押して多い順へ）" : "未配置の並び：多い順 ▼（押して少ない順へ）"}</button>${state.menuCollapsed ? "" : `<button type="button" style="padding:9px 12px; font-size:15px; font-weight:400;" onclick="clearSel(); renderGuestListModal();">選択解除</button>`}</div><div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
 }
 
 function renderFishTabsBar() {
@@ -553,7 +607,7 @@ function buildParsedSheetAccordionHtml() {
         return `<div class="layout-flex-row"><span class="row-badge-label">${displayRowIdx + 1}段(${rowGuests.length})</span>${cellsHtml}</div>`;
       }).join("");
 
-      bodyHtml = `<div class="accordion-body"><div class="sheet-summary"><div><div style="font-size:13px; color:var(--sub);">【${cur.fish}】段ごと横並び表示（有効${activeGuests.length}組${writtenInfo}）</div><div style="font-size:17px; font-weight:800; color:#fff;">合計 ${totCnt}名 <span style="font-size:14px; color:#6ee7b7;">（確定済 ${placedCnt}名 / 残 ${totCnt - placedCnt}名）</span></div></div><button type="button" class="warning" style="padding:6px 10px; font-size:13px;" onclick="openOrigImage()">元画像</button></div><div class="layout-scroll-wrap">${flexRowsHtml}</div></div>`;
+      bodyHtml = `<div class="accordion-body"><div class="sheet-summary"><div><div style="font-size:13px; color:var(--sub);">【${cur.fish}】段ごと横並び表示（有効${activeGuests.length}組${writtenInfo}）</div><div style="font-size:17px; font-weight:400; color:#fff;">合計 ${totCnt}名 <span style="font-size:14px; color:#6ee7b7;">（確定済 ${placedCnt}名 / 残 ${totCnt - placedCnt}名）</span></div></div><button type="button" class="warning" style="padding:6px 10px; font-size:13px;" onclick="openOrigImage()">元画像</button></div><div class="layout-scroll-wrap">${flexRowsHtml}</div></div>`;
     }
   }
   return `<div class="parsed-sheet-accordion" id="parsedSheetSection"><button type="button" class="accordion-trigger-btn" onclick="toggleParsedSheetAccordion()"><span>解析した予約表【${cur.fish}】（${activeGuests.length}組 / 計${totCnt}名）</span><span class="accordion-trigger-badge">${arrow}</span></button>${bodyHtml}</div>`;
@@ -616,13 +670,18 @@ function toggleCancelGuest() {
   const id = document.getElementById("editId").value, found = findGuestAcrossAllFish(id);
   if (!found) return;
   if (!isGuestCancelled(found.guest)) {
-    if (!confirm(`${found.guest.name} 様（${found.guest.count}名）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・店取りマークは解除され、合計人数から除外されます）`)) return;
-    pushUndo(`${found.guest.name}様をキャンセル（×）`);
-    found.guest.cancelled = true;
-    removeGuestFromSlot(found.slot, id);
-    clearMarksForGuestInSlot(found.slot, id);
-    if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
-    toast(`${found.guest.name} 様に「×」をつけました`);
+    showCustomConfirm(`${found.guest.name} 様（${found.guest.count}名）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・店取りマークは解除され、合計人数から除外されます）`, () => {
+      pushUndo(`${found.guest.name}様をキャンセル（×）`);
+      found.guest.cancelled = true;
+      removeGuestFromSlot(found.slot, id);
+      clearMarksForGuestInSlot(found.slot, id);
+      if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      closeModal("editModal");
+      toast(`${found.guest.name} 様に「×」をつけました`);
+    });
+    return;
   } else {
     pushUndo(`${found.guest.name}様のキャンセル解除`);
     found.guest.cancelled = false;
@@ -673,19 +732,21 @@ function saveEdit() {
 
 function delGuest() {
   const id = document.getElementById("editId").value;
-  if (!confirm("この予約をリストから完全に削除しますか？")) return;
-  removeVerifyGuest(id);
-  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("editModal");
+  showCustomConfirm("この予約をリストから完全に削除しますか？", () => {
+    removeVerifyGuest(id);
+    if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+    closeModal("editModal");
+  });
 }
 
 function resetSeatsOnly() {
   const cur = getCur();
-  if (!confirm(`「${cur.fish}」の全座席を空に戻しますか？`)) return;
-  pushUndo(`${cur.fish} 全座席リセット`);
-  cur.boats.forEach(b => { b.leftSeats = Array(Number(b.leftCap)).fill(null); b.rightSeats = Array(Number(b.rightCap)).fill(null); });
-  state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-  save(); render(); closeModal("setupModal"); toast(`「${cur.fish}」の座席をリセットしました`);
+  showCustomConfirm(`「${cur.fish}」の全座席を空に戻しますか？`, () => {
+    pushUndo(`${cur.fish} 全座席リセット`);
+    cur.boats.forEach(b => { b.leftSeats = Array(Number(b.leftCap)).fill(null); b.rightSeats = Array(Number(b.rightCap)).fill(null); });
+    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
+    save(); render(); closeModal("setupModal"); toast(`「${cur.fish}」の座席をリセットしました`);
+  });
 }
 
 function createCompressedDataUrl(file) {
@@ -942,6 +1003,7 @@ function closeModal(id) {
   const modalEl = document.getElementById(id);
   if (modalEl) modalEl.classList.remove("open");
   if (id === "guestListModal") {
+    state.guestEditMode = false;
     updateBottomGuestBarDisplay();
     forceScrollAllToTop(null);
     requestAnimationFrame(() => forceScrollAllToTop(null));
