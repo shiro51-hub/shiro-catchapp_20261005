@@ -590,7 +590,7 @@ function ensureGuestCardGradientStyles() {
       word-break: break-word !important;
     }
 
-    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、名前の文字と同じ細さ（1px）の赤線を文字の上だけに引く */
+    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、名前の文字と同じ細さ（1.4px）の赤線を文字の上だけに引く */
     #guestListModalBody .g-name-txt.strike-name::before,
     #guestListModalBody .g-name-txt.strike-name::after,
     .strike-name::before,
@@ -603,7 +603,7 @@ function ensureGuestCardGradientStyles() {
       background: none !important;
       text-decoration: line-through !important;
       text-decoration-color: #ef4444 !important;
-      text-decoration-thickness: 1px !important;
+      text-decoration-thickness: 1.4px !important;
       text-decoration-skip-ink: none !important;
     }
 
