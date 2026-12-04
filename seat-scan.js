@@ -590,17 +590,26 @@ function ensureGuestCardGradientStyles() {
       word-break: break-word !important;
     }
 
-    /* 確定済みの横の赤線：名前の文字の上だけに、ひと回り細く引く */
-    #guestListModalBody .g-name-txt.strike-name {
-      text-decoration: none !important;
-      background-image: linear-gradient(transparent calc(50% - 0.85px), #ef4444 calc(50% - 0.85px), #ef4444 calc(50% + 0.85px), transparent calc(50% + 0.85px)) !important;
-      background-repeat: no-repeat !important;
-      background-size: 100% 100% !important;
+    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、文字の上だけに1.5pxの細い赤線を引く */
+    #guestListModalBody .g-name-txt.strike-name::before,
+    #guestListModalBody .g-name-txt.strike-name::after,
+    .strike-name::before,
+    .strike-name::after {
+      content: none !important;
+      display: none !important;
+    }
+    #guestListModalBody .g-name-txt.strike-name,
+    .strike-name {
+      background: none !important;
+      text-decoration: line-through !important;
+      text-decoration-color: #ef4444 !important;
+      text-decoration-thickness: 1.5px !important;
+      text-decoration-skip-ink: none !important;
     }
 
-    /* キャンセルのバッテン線もひと回り細くする */
+    /* キャンセルのバッテン線も細い線にする */
     #guestListModalBody .g-card-2col .cancel-x-svg line {
-      stroke-width: 4.2 !important;
+      stroke-width: 4 !important;
     }
 
     /* 最下段：左下に記号・メモ、右下の角に船番号を固定 */
@@ -649,7 +658,7 @@ function ensureGuestCardGradientStyles() {
       outline-offset: -2px !important;
     }
 
-    /* 人数バッジ配色（1〜3名は維持、4・5名以上は背景色・縁取りともに1段階ずつ明るくする） */
+    /* 人数バッジ配色：1〜5名以上まで同じ青系統のまま、背景色・縁取りともに1段階ずつ明るくする */
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
       color: #e2e8f0 !important;
@@ -666,14 +675,14 @@ function ensureGuestCardGradientStyles() {
       border: 1px solid #60a5fa !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-4 {
-      background: #2563eb !important;
+      background: #3b82f6 !important;
       color: #ffffff !important;
       border: 1px solid #93c5fd !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5plus {
-      background: #0284c7 !important;
-      color: #ffffff !important;
-      border: 1px solid #bae6fd !important;
+      background: #60a5fa !important;
+      color: #082f49 !important;
+      border: 1px solid #dbeafe !important;
     }
 
     /* キャンセル済みの人数バッジのみ控えめなグレー */
