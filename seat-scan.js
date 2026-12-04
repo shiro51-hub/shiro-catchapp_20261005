@@ -590,7 +590,7 @@ function ensureGuestCardGradientStyles() {
       word-break: break-word !important;
     }
 
-    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、文字の上だけに1.5pxの細い赤線を引く */
+    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、名前の文字と同じ細さ（1px）の赤線を文字の上だけに引く */
     #guestListModalBody .g-name-txt.strike-name::before,
     #guestListModalBody .g-name-txt.strike-name::after,
     .strike-name::before,
@@ -603,13 +603,15 @@ function ensureGuestCardGradientStyles() {
       background: none !important;
       text-decoration: line-through !important;
       text-decoration-color: #ef4444 !important;
-      text-decoration-thickness: 1.5px !important;
+      text-decoration-thickness: 1px !important;
       text-decoration-skip-ink: none !important;
     }
 
-    /* キャンセルのバッテン線も細い線にする */
-    #guestListModalBody .g-card-2col .cancel-x-svg line {
-      stroke-width: 4 !important;
+    /* キャンセルのバッテン線も名前の文字と同じ細さにする */
+    #guestListModalBody .g-card-2col .cancel-x-svg line,
+    .cancel-x-svg line {
+      stroke-width: 1.5 !important;
+      vector-effect: non-scaling-stroke !important;
     }
 
     /* 最下段：左下に記号・メモ、右下の角に船番号を固定 */
@@ -658,10 +660,10 @@ function ensureGuestCardGradientStyles() {
       outline-offset: -2px !important;
     }
 
-    /* 人数バッジ配色：1〜5名以上まで同じ青系統のまま、背景色・縁取りともに1段階ずつ明るくする */
+    /* 人数バッジ配色：1〜5名以上まで同じ青系統のまま背景色・縁取りともに1段階ずつ明るくし、文字色はすべて白に統一 */
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
-      color: #e2e8f0 !important;
+      color: #ffffff !important;
       border: 1px solid #475569 !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-2 {
@@ -680,9 +682,9 @@ function ensureGuestCardGradientStyles() {
       border: 1px solid #93c5fd !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5plus {
-      background: #60a5fa !important;
-      color: #082f49 !important;
-      border: 1px solid #dbeafe !important;
+      background: #0284c7 !important;
+      color: #ffffff !important;
+      border: 1px solid #bae6fd !important;
     }
 
     /* キャンセル済みの人数バッジのみ控えめなグレー */
