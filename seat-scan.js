@@ -480,11 +480,41 @@ function getGuestCountToneClass(count) {
   return "cnt-10plus";
 }
 
-function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
+function extractSurnameKey(name) {
+  const raw = String(name || "")
+    .replace(/[様さん君ちゃん殿氏]/g, "")
+    .replace(/[\s\u3000]+/g, " ")
+    .trim();
+  if (!raw) return "";
+  const parts = raw.split(" ");
+  if (parts.length >= 2 && parts[0]) return parts[0];
+  const kanjiMatch = raw.match(/^[\u4e00-\u9fff\u3005]{1,3}/);
+  if (kanjiMatch) return kanjiMatch[0];
+  return raw;
+}
+
+function buildDuplicateSurnameSet(activeGuests) {
+  const counts = new Map();
+  (activeGuests || []).forEach(g => {
+    const key = extractSurnameKey(g && g.name);
+    if (!key) return;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  const dupSet = new Set();
+  counts.forEach((cnt, key) => {
+    if (cnt >= 2) dupSet.add(key);
+  });
+  return dupSet;
+}
+
+function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName, isSameSurname) {
   const leftParts = [];
   if (isCancel) {
     leftParts.push(`<span class="g-cancel-inline">✕ キャンセル</span>`);
   } else {
+    if (isSameSurname) {
+      leftParts.push(`<span class="g-same-surname-badge">同姓</span>`);
+    }
     if (g.subText) {
       const parsed = parseSubCodes(g.subText);
       parsed.tokens.forEach(tok => {
@@ -545,6 +575,25 @@ function ensureGuestCardGradientStyles() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = `
+    /* 人数グループごとに改行し、左端から並べるためのグループラッパー＆1px控えめ点線区切り */
+    #guestListModalBody .g-count-groups-wrap {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0 !important;
+      width: 100% !important;
+    }
+    #guestListModalBody .g-count-group-block {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+      width: 100% !important;
+    }
+    #guestListModalBody .g-count-group-block + .g-count-group-block {
+      margin-top: 8px !important;
+      padding-top: 8px !important;
+      border-top: 1px dashed rgba(148, 163, 184, 0.34) !important;
+    }
+
     /* カード全体の高さ均一化・上下分離レイアウト（上段：左上バッジ＋名前2段分、最下段：左下メモ＋右下船番号） */
     #guestListModalBody .g-card-2col {
       position: relative !important;
@@ -557,6 +606,7 @@ function ensureGuestCardGradientStyles() {
       justify-content: space-between !important;
       overflow: hidden !important;
       box-sizing: border-box !important;
+      border-color: rgba(148, 163, 184, 0.56) !important;
     }
 
     /* 上段：左上角の人数バッジ ＋ 右側の名前 */
@@ -639,6 +689,17 @@ function ensureGuestCardGradientStyles() {
       overflow: hidden !important;
       text-overflow: ellipsis !important;
       text-align: left !important;
+    }
+    #guestListModalBody .g-bottom-memo .g-same-surname-badge {
+      display: inline-block !important;
+      padding: 0 5px !important;
+      border-radius: 5px !important;
+      color: #fda4af !important;
+      background: rgba(244, 63, 94, 0.14) !important;
+      border: 1px solid rgba(251, 113, 133, 0.42) !important;
+      font-size: 11.5px !important;
+      line-height: 1.25 !important;
+      vertical-align: baseline !important;
     }
     #guestListModalBody .g-bottom-memo .g-train-inline {
       color: #fde047 !important;
@@ -738,6 +799,7 @@ function renderGuestListModal() {
 
   const activeGuests = getActiveGuests(cur);
   const cancelledGuests = (cur.guests || []).filter(g => isGuestCancelled(g));
+  const duplicateSurnames = buildDuplicateSurnameSet(activeGuests);
   const placed = getFullyPlacedIds();
   const unplaced = activeGuests.filter(g => !placed.has(String(g.id)));
   const placedList = activeGuests.filter(g => placed.has(String(g.id)));
@@ -754,13 +816,23 @@ function renderGuestListModal() {
       if (diff !== 0) return diff;
       return (Number(a.row) - Number(b.row)) || (Number(a.col) - Number(b.col));
     };
-    const allSorted = [
+    const orderedActive = [
       ...[...unplaced].sort(sortByCountFn),
-      ...[...placedList].sort(sortByCountFn),
-      ...[...cancelledGuests].sort(sortByCountFn)
+      ...[...placedList].sort(sortByCountFn)
     ];
 
-    listHtml = allSorted.map(g => {
+    const groups = [];
+    orderedActive.forEach(g => {
+      const cntVal = Number(g.count) || 1;
+      const lastGroup = groups[groups.length - 1];
+      if (!lastGroup || lastGroup.countVal !== cntVal) {
+        groups.push({ countVal: cntVal, items: [g] });
+      } else {
+        lastGroup.items.push(g);
+      }
+    });
+
+    const renderSingleCardHtml = (g) => {
       const isCancel = isGuestCancelled(g);
       const assignedNow = isCancel ? 0 : countAssignedSeatsForGuest(g.id);
       const shopNow = isCancel ? 0 : countShopSeatsForGuest(g.id);
@@ -768,14 +840,29 @@ function renderGuestListModal() {
       const isPartial = !isCancel && assignedNow > 0 && !isP;
       const isS = !isCancel && String(state.selId) === String(g.id);
       const boatName = assignedNow > 0 ? getGuestAssignedBoats(g.id) : "";
+      const surnameKey = extractSurnameKey(g.name);
+      const isSameSurname = !isCancel && Boolean(surnameKey) && duplicateSurnames.has(surnameKey);
       const cntToneCls = getGuestCountToneClass(g.count);
       const cntBadgeHtml = `<span class="g-cnt-badge ${cntToneCls}">${g.count}名</span>`;
       const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
-      const bottomRowHtml = buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
+      const bottomRowHtml = buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName, isSameSurname);
 
       return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col">${nameWrapped}</div></div>${bottomRowHtml}</div>`;
+    };
+
+    const activeBlocksHtml = groups.map(grp => {
+      const cardsHtml = grp.items.map(renderSingleCardHtml).join("");
+      return `<div class="g-count-group-block" data-count-group="${grp.countVal}">${cardsHtml}</div>`;
     }).join("");
+
+    let cancelledBlockHtml = "";
+    if (cancelledGuests.length > 0) {
+      const sortedCancelled = [...cancelledGuests].sort(sortByCountFn);
+      cancelledBlockHtml = `<div class="g-count-group-block" data-count-group="cancelled">${sortedCancelled.map(renderSingleCardHtml).join("")}</div>`;
+    }
+
+    listHtml = `<div class="g-count-groups-wrap">${activeBlocksHtml}${cancelledBlockHtml}</div>`;
   }
 
   const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
@@ -788,7 +875,7 @@ function renderGuestListModal() {
     : "";
   const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}<div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
 }
 
 function renderFishTabsBar() {
