@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧縦詰め・カスタム確認ダイアログのスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆1列ボタン・カスタム確認ダイアログのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -78,15 +78,47 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-      /* 予約一覧モーダル：縦詰め・名前ワンサイズ拡大・上部編集トグルスイッチ */
+      /* 予約一覧モーダル：1列操作バー・名前2段分高さ・右端編集スイッチ */
+      #guestListModalBody .gs-top-action {
+        margin-bottom: 6px !important;
+      }
+      #guestListModalBody .gs-head {
+        display: block !important;
+        margin-bottom: 6px !important;
+      }
+      #guestListModalBody .gs-action-row {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+      }
+      #guestListModalBody .gs-action-row .sort-outline-btn {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        padding: 9px 10px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+      }
+      #guestListModalBody .gs-action-row .gs-add-btn {
+        flex: 0 0 auto !important;
+        padding: 9px 11px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+      }
       .guest-edit-toggle-btn {
-        padding: 8px 12px !important;
+        flex: 0 0 auto !important;
+        margin-left: auto !important;
+        padding: 9px 12px !important;
         font-size: 15px !important;
         font-weight: 400 !important;
         border-radius: 999px !important;
         background: #0f172a !important;
         color: #cbd5e1 !important;
         border: 1px solid #475569 !important;
+        white-space: nowrap !important;
       }
       .guest-edit-toggle-btn.on {
         background: #1e3a8a !important;
@@ -105,40 +137,47 @@ let shopLongPressFired = false;
         text-align: center !important;
       }
       #guestListModalBody .g-list-2col {
-        gap: 6px !important;
+        gap: 7px !important;
       }
       #guestListModalBody .g-card-2col {
-        padding: 6px 9px !important;
-        min-height: 0 !important;
-        gap: 2px !important;
+        padding: 9px 10px !important;
+        min-height: 66px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        gap: 4px !important;
       }
       #guestListModalBody.is-edit-mode .g-card-2col:not(.done) {
         border-color: rgba(250, 204, 21, 0.65) !important;
       }
       #guestListModalBody .g-card-top {
+        display: flex !important;
+        flex-wrap: wrap !important;
         align-items: baseline !important;
-        gap: 5px !important;
+        gap: 4px 6px !important;
         margin: 0 !important;
-        line-height: 1.25 !important;
+        line-height: 1.3 !important;
       }
       #guestListModalBody .g-name-txt {
         font-size: 19px !important;
         font-weight: 400 !important;
-        line-height: 1.25 !important;
+        line-height: 1.3 !important;
+        word-break: break-word !important;
+        white-space: normal !important;
       }
       #guestListModalBody .g-cnt {
-        font-size: 15.5px !important;
+        font-size: 16px !important;
         font-weight: 400 !important;
+        white-space: nowrap !important;
       }
       #guestListModalBody .g-compact-subline {
-        font-size: 12.5px !important;
+        font-size: 13px !important;
         font-weight: 400 !important;
         line-height: 1.25 !important;
         color: #cbd5e1 !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
-        margin-top: 1px !important;
       }
       #guestListModalBody .g-compact-subline .g-train-inline {
         color: #fde047 !important;
