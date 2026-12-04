@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -24,7 +24,8 @@ let shopLongPressFired = false;
       header h1,
       .header-title,
       .app-title,
-      #appTitle {
+      #appTitle,
+      .h-title-gold {
         font-size: 24px !important;
         font-weight: 400 !important;
         letter-spacing: 0.03em !important;
@@ -319,7 +320,7 @@ let shopLongPressFired = false;
         color: #fca5a5 !important;
       }
 
-      /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時のみ落ち着いたピンク（#f9a8d4）の縁取り */
+      /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時は縁取りピンク（#f9a8d4）＆背景色を31号船座席表の明るめローズピンクと統一 */
       #boatTabs .tab.t-31,
       #boatTabs button[onclick*="31号船"] {
         border-color: #334155 !important;
@@ -328,6 +329,8 @@ let shopLongPressFired = false;
       #boatTabs .tab.t-31[aria-pressed="true"],
       #boatTabs button[onclick*="31号船"].active,
       #boatTabs button[onclick*="31号船"][aria-pressed="true"] {
+        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        color: #ffffff !important;
         border-color: #f9a8d4 !important;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
