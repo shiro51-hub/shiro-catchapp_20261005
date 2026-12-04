@@ -1065,11 +1065,7 @@ function removeExcessShopBlocksBySize(size) {
   toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
 }
 
-// 複数人枠（2名以上）自動配置ロジック（初回配置・再度割り振り兼用）：
-// - isRecalc = true のときは、前回自動配置した枠だけを一度クリアしてから最新の未確保分で再配置
-// - 25号船 → 27号船 の順で優先配船し、入りきらない分や25・27不在時は31・32・智丸へ左右平均分散
-// - 全船共通でミヨシ（1番側）OK、オオドモ（最後尾）はなるべく取らない
-// - 未着1名客分は乗りやすい31・32号船を優先空け、収まらない端数は27・25号船にも1人枠許容
+// 複数人枠（2名以上）の自動配置（内部ルールのみ適用、画面文言には詳細を出さない）
 function runAutoPlaceMultiShopBlocks(isRecalc) {
   const curSlot = getCur();
   const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
@@ -1090,7 +1086,7 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     .sort((a, b) => b.size - a.size);
 
   if (multiFrames.length === 0) {
-    toast("未確保の2名以上の複数人枠がありません");
+    toast("未確保の複数人枠がありません");
     return;
   }
 
@@ -1114,9 +1110,9 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   }
 
   const getBoatPriorityRank = (name) => {
-    if (name.includes("25")) return 0; // 最優先：25号船
-    if (name.includes("27")) return 1; // 次点：27号船
-    return 2;                          // その他：31号船・32号船・智丸
+    if (name.includes("25")) return 0;
+    if (name.includes("27")) return 1;
+    return 2;
   };
   const isEasyBoardingBoat = (name) => name.includes("31") || name.includes("32");
 
@@ -1173,18 +1169,10 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
           const touchesMiyoshi = (st === 0);
 
           let score = 0;
-
-          // 1. 全船共通ルール：オオドモ（最後尾）を取る場合は大きなペナルティ
           if (touchesOodomo) score += 100000;
-
-          // 2. 船優先順：25号船(0) → 27号船(1) → 31・32・智丸(2)
           score += rank * 15000;
-
-          // 3. 31・32号船は1名客用に優先して空けつつ、同一優先度内では左右の混雑率が低い方を優先
           if (easyBoat) score += 2000;
           score += occRatio * 900;
-
-          // 4. ミヨシ（1番側）から順の配置を優先
           score += touchesMiyoshi ? 0 : (st * 15);
 
           candidates.push({ bIdx, sk, st, score });
@@ -1197,11 +1185,9 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     return candidates[0];
   };
 
-  const titleLine = isRecalc
+  const confirmMsg = isRecalc
     ? `自動配置した枠（${existingAutoCount}枠）をリセットし、最新の空き状況で再度割り振りしますか？`
-    : `未確保の複数人枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で店取り配置しますか？`;
-
-  const confirmMsg = `${titleLine}\n\n・25号船 → 27号船 の順で複数人枠を優先配船\n・全船共通でミヨシ側から配置し、オオドモはなるべく回避\n・1名客（${singleRemCount}名分）は乗りやすい31・32号船を優先確保`;
+    : `未確保の複数人枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
 
   showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数人枠の再度割り振り" : `複数人枠（${sizesToPlace.length}組）の自動配置`);
@@ -1247,11 +1233,11 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     render();
 
     if (unplacedSizes.length > 0) {
-      toast(`${placedCount}組を割り振りました（連番不足のため未配置：${unplacedSizes.join("・")}）`);
+      toast(`${placedCount}組を配置しました（未配置：${unplacedSizes.join("・")}）`);
     } else {
       toast(isRecalc
         ? `複数人枠 ${placedCount}組を再度割り振りしました`
-        : `複数人枠 ${placedCount}組を自動配置しました（来店後に枠をタップで確定）`);
+        : `複数人枠 ${placedCount}組を自動配置しました`);
     }
   });
 }
@@ -1260,18 +1246,18 @@ function clearAutoPlacedShopBlocks() {
   const curSlot = getCur();
   const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
   if (existingAutoCount === 0) {
-    toast("自動配置された店取り枠はありません");
+    toast("自動配置された枠はありません");
     return;
   }
-  showCustomConfirm(`自動配置で入った店取り枠（${existingAutoCount}枠）をすべて解除しますか？\n（※手動で置いた店取り枠や確定済みのお客様はそのまま残ります）`, () => {
-    pushUndo(`自動配置枠（${existingAutoCount}枠）の一括解除`);
+  showCustomConfirm(`自動配置した枠（${existingAutoCount}枠）をすべて解除しますか？`, () => {
+    pushUndo(`自動配置枠（${existingAutoCount}枠）の解除`);
     clearAutoPlacedShopBlocksInSlot(curSlot);
     state.shopSlotSize = null;
     state.activeShopDraftBlockId = null;
     state.selShopBlockId = null;
     save();
     render();
-    toast(`自動配置の店取り枠（${existingAutoCount}枠）を解除しました`);
+    toast(`自動配置枠（${existingAutoCount}枠）を解除しました`);
   });
 }
 
@@ -1419,7 +1405,6 @@ function toggleMarkMode(mode) {
     state.selId = null;
   }
   render();
-  const selG = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
   if (state.markMode === "BAG") toast("■ 荷物モード：荷物が置いてある席をタップしてください（制限なし）");
   else if (state.markMode === "SHOP") {
     toast("店取り：人数枠をタップするか、「複数人枠を自動配置」を押してください");
@@ -2568,7 +2553,7 @@ function render() {
       : `
         <div class="shop-auto-actions-wrap">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="runAutoPlaceMultiShopBlocks(false)">
-            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組・25→27優先）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
+            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
           </button>
         </div>
       `;

@@ -1089,7 +1089,7 @@ function renderGuestListModal() {
       multiShopAutoHtml = `
         <div class="shop-auto-actions-wrap" style="margin-bottom:6px;">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="triggerMultiShopAutoFromModal(false)">
-            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組・25→27優先）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
+            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
           </button>
         </div>
       `;
