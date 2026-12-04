@@ -534,37 +534,47 @@ function ensureGuestCardGradientStyles() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = `
-    /* カード全体（名前の後ろまで含む背景）の人数別青系カラー＆5名以上グラデーション */
-    #guestListModalBody .g-card-2col.tone-card-1:not(.done):not(.is-cancelled) {
-      background: linear-gradient(135deg, #101b2e 0%, #15243d 100%) !important;
-      border-color: #334155 !important;
-    }
-    #guestListModalBody .g-card-2col.tone-card-2:not(.done):not(.is-cancelled) {
-      background: linear-gradient(135deg, #102546 0%, #163768 100%) !important;
-      border-color: #2563eb !important;
-    }
-    #guestListModalBody .g-card-2col.tone-card-3:not(.done):not(.is-cancelled) {
-      background: linear-gradient(135deg, #133163 0%, #1d4ed8 100%) !important;
-      border-color: #60a5fa !important;
-    }
-    #guestListModalBody .g-card-2col.tone-card-4:not(.done):not(.is-cancelled) {
-      background: linear-gradient(135deg, #163b7a 0%, #1e40af 100%) !important;
-      border-color: #38bdf8 !important;
-    }
-    #guestListModalBody .g-card-2col.tone-card-5plus:not(.done):not(.is-cancelled) {
-      background: linear-gradient(135deg, #0d2240 0%, #1a3f85 52%, #0d5c75 100%) !important;
-      border-color: #7dd3fc !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-    }
+    /* カード全体の背景は元のダークカラーを維持 */
     #guestListModalBody .g-card-2col.sel:not(.done):not(.is-cancelled) {
       outline: 2px solid #facc15 !important;
       outline-offset: -2px !important;
     }
-    /* 左端の人数バッジもカード背景に調和させつつ視認性を確保 */
-    #guestListModalBody .g-cnt-badge {
-      background: rgba(2, 6, 23, 0.42) !important;
+
+    /* 左端の人数バッジ（1名〜4名の段階的青系カラー ＋ 5名以上の落ち着いたグラデーション） */
+    #guestListModalBody .g-cnt-badge.cnt-1 {
+      background: #1e293b !important;
+      color: #e2e8f0 !important;
+      border: 1px solid #475569 !important;
+    }
+    #guestListModalBody .g-cnt-badge.cnt-2 {
+      background: #173b6c !important;
       color: #ffffff !important;
-      border: 1px solid rgba(148, 163, 184, 0.35) !important;
+      border: 1px solid #3b82f6 !important;
+    }
+    #guestListModalBody .g-cnt-badge.cnt-3 {
+      background: #1d4ed8 !important;
+      color: #ffffff !important;
+      border: 1px solid #60a5fa !important;
+    }
+    #guestListModalBody .g-cnt-badge.cnt-4 {
+      background: #1e3a8a !important;
+      color: #ffffff !important;
+      border: 1.5px solid #38bdf8 !important;
+    }
+    #guestListModalBody .g-cnt-badge.cnt-5plus {
+      background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 52%, #0e7490 100%) !important;
+      color: #ffffff !important;
+      border: 1.5px solid #7dd3fc !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    }
+
+    /* 確定済・キャンセル済みの人数バッジは控えめなグレー */
+    #guestListModalBody .g-card-2col.done .g-cnt-badge,
+    #guestListModalBody .g-card-2col.is-cancelled .g-cnt-badge {
+      background: rgba(30, 41, 59, 0.65) !important;
+      color: #94a3b8 !important;
+      border: 1px solid #334155 !important;
+      box-shadow: none !important;
     }
   `;
 }
