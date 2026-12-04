@@ -589,9 +589,25 @@ function ensureGuestCardGradientStyles() {
       width: 100% !important;
     }
     #guestListModalBody .g-count-group-block + .g-count-group-block {
-      margin-top: 8px !important;
-      padding-top: 8px !important;
-      border-top: 1px dashed rgba(148, 163, 184, 0.34) !important;
+      position: relative !important;
+      margin-top: 12px !important;
+      padding-top: 12px !important;
+      border-top: none !important;
+    }
+    #guestListModalBody .g-count-group-block + .g-count-group-block::before {
+      content: "" !important;
+      position: absolute !important;
+      top: 0 !important;
+      left: 2px !important;
+      right: 2px !important;
+      height: 1.5px !important;
+      background: repeating-linear-gradient(
+        to right,
+        #cbd5e1 0px,
+        #cbd5e1 10px,
+        transparent 10px,
+        transparent 18px
+      ) !important;
     }
 
     /* カード全体の高さ均一化・上下分離レイアウト（上段：左上バッジ＋名前2段分、最下段：左下メモ＋右下船番号） */
