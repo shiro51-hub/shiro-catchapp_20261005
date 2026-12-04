@@ -472,7 +472,12 @@ function getGuestCountToneClass(count) {
   if (n === 2) return "cnt-2";
   if (n === 3) return "cnt-3";
   if (n === 4) return "cnt-4";
-  return "cnt-5plus";
+  if (n === 5) return "cnt-5";
+  if (n === 6) return "cnt-6";
+  if (n === 7) return "cnt-7";
+  if (n === 8) return "cnt-8";
+  if (n === 9) return "cnt-9";
+  return "cnt-10plus";
 }
 
 function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
@@ -607,7 +612,7 @@ function ensureGuestCardGradientStyles() {
       text-decoration-skip-ink: none !important;
     }
 
-    /* キャンセルのバッテン線も名前の文字と同じ細さにする */
+    /* キャンセルのバッテン線も細い線にする */
     #guestListModalBody .g-card-2col .cancel-x-svg line,
     .cancel-x-svg line {
       stroke-width: 1.5 !important;
@@ -660,7 +665,7 @@ function ensureGuestCardGradientStyles() {
       outline-offset: -2px !important;
     }
 
-    /* 人数バッジ配色：1〜5名以上まで同じ青系統のまま背景色・縁取りともに1段階ずつ明るくし、文字色はすべて白に統一 */
+    /* 人数バッジ配色：文字色はすべて白、1〜7名は背景を段階的に明るくし、6名以上は縁取りを黄色系で少しずつ明るくする */
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
       color: #ffffff !important;
@@ -672,19 +677,44 @@ function ensureGuestCardGradientStyles() {
       border: 1px solid #3b82f6 !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-3 {
-      background: #1d4ed8 !important;
+      background: #1a4789 !important;
+      color: #ffffff !important;
+      border: 1px solid #4f8ff7 !important;
+    }
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-4 {
+      background: #1d56b0 !important;
       color: #ffffff !important;
       border: 1px solid #60a5fa !important;
     }
-    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-4 {
-      background: #3b82f6 !important;
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5 {
+      background: #266dd3 !important;
       color: #ffffff !important;
-      border: 1px solid #93c5fd !important;
+      border: 1px solid #7dd3fc !important;
     }
-    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5plus {
-      background: #0284c7 !important;
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-6 {
+      background: #3888e8 !important;
       color: #ffffff !important;
-      border: 1px solid #bae6fd !important;
+      border: 1px solid #eab308 !important;
+    }
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-7 {
+      background: #4ca3f5 !important;
+      color: #ffffff !important;
+      border: 1px solid #facc15 !important;
+    }
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-8 {
+      background: #4ca3f5 !important;
+      color: #ffffff !important;
+      border: 1px solid #fde047 !important;
+    }
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-9 {
+      background: #4ca3f5 !important;
+      color: #ffffff !important;
+      border: 1px solid #fef08a !important;
+    }
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-10plus {
+      background: #4ca3f5 !important;
+      color: #ffffff !important;
+      border: 1.5px solid #ffffff !important;
     }
 
     /* キャンセル済みの人数バッジのみ控えめなグレー */
