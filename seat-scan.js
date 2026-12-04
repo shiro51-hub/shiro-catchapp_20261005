@@ -568,8 +568,12 @@ function ensureGuestCardGradientStyles() {
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
     }
 
-    /* 確定済・キャンセル済みの人数バッジは控えめなグレー */
-    #guestListModalBody .g-card-2col.done .g-cnt-badge,
+    /* 確定済みの人数バッジは少し落ち着いた透明度で青系カラーを維持 */
+    #guestListModalBody .g-card-2col.done .g-cnt-badge {
+      opacity: 0.78 !important;
+    }
+
+    /* キャンセル済みの人数バッジのみ控えめなグレー */
     #guestListModalBody .g-card-2col.is-cancelled .g-cnt-badge {
       background: rgba(30, 41, 59, 0.65) !important;
       color: #94a3b8 !important;
