@@ -562,7 +562,6 @@ function selectGuestFromModal(id) {
 
   const cur = getCur(), targetId = String(id);
 
-  // マルバツモード（メニュー折りたたみ中）は通常割り当てとして選択し、マークモードは解除する
   if (state.menuCollapsed) {
     state.markMode = null;
     state.selShopBlockId = null;
@@ -742,7 +741,6 @@ function ensureGuestCardGradientStyles() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = `
-    /* 人数グループごとに改行し、左端から並べるためのグループラッパー＆中央が明るくなる区切り線 */
     #guestListModalBody .g-count-groups-wrap {
       display: flex !important;
       flex-direction: column !important;
@@ -778,7 +776,6 @@ function ensureGuestCardGradientStyles() {
       ) !important;
     }
 
-    /* カード全体の高さ均一化・上下分離レイアウト（上段：左上バッジ＋名前2段分、最下段：左下メモ＋右下船番号） */
     #guestListModalBody .g-card-2col {
       position: relative !important;
       height: 76px !important;
@@ -797,7 +794,6 @@ function ensureGuestCardGradientStyles() {
       background: rgba(127, 29, 29, 0.28) !important;
     }
 
-    /* 上段：左端に名前、右端に人数バッジを配置 */
     #guestListModalBody .g-card-main-row {
       display: flex !important;
       align-items: flex-start !important;
@@ -837,7 +833,6 @@ function ensureGuestCardGradientStyles() {
       word-break: break-word !important;
     }
 
-    /* 元のCSS側の太い赤線(::after / ::before)を完全に消し、名前の文字と同じ細さ（1.4px）の赤線を文字の上だけに引く */
     #guestListModalBody .g-name-txt.strike-name::before,
     #guestListModalBody .g-name-txt.strike-name::after,
     .strike-name::before,
@@ -854,14 +849,12 @@ function ensureGuestCardGradientStyles() {
       text-decoration-skip-ink: none !important;
     }
 
-    /* キャンセルのバッテン線も細い線にする */
     #guestListModalBody .g-card-2col .cancel-x-svg line,
     .cancel-x-svg line {
       stroke-width: 1.5 !important;
       vector-effect: non-scaling-stroke !important;
     }
 
-    /* 最下段：左下に記号・メモ、右下の角に船番号を固定 */
     #guestListModalBody .g-card-bottom-row {
       display: flex !important;
       align-items: flex-end !important;
@@ -912,13 +905,11 @@ function ensureGuestCardGradientStyles() {
       letter-spacing: 0.01em !important;
     }
 
-    /* 選択枠の強調 */
     #guestListModalBody .g-card-2col.sel:not(.done):not(.is-cancelled) {
       outline: 2px solid #facc15 !important;
       outline-offset: -2px !important;
     }
 
-    /* 人数バッジ配色：文字色はすべて白、1〜7名は背景を段階的に明るくし、6名以上は縁取りを黄色系で少しずつ明るくする */
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
       color: #ffffff !important;
@@ -970,13 +961,17 @@ function ensureGuestCardGradientStyles() {
       border: 1.5px solid #ffffff !important;
     }
 
-    /* キャンセル済みの人数バッジのみ控えめなグレー */
     #guestListModalBody .g-card-2col.is-cancelled .g-cnt-badge {
       background: rgba(30, 41, 59, 0.65) !important;
       color: #94a3b8 !important;
       border: 1px solid #334155 !important;
     }
   `;
+}
+
+function triggerMultiShopAutoFromModal(isRecalc) {
+  closeModal("guestListModal");
+  runAutoPlaceMultiShopBlocks(Boolean(isRecalc));
 }
 
 function renderGuestListModal() {
@@ -1074,9 +1069,36 @@ function renderGuestListModal() {
   const editGuideHtml = (!state.menuCollapsed && state.guestEditMode)
     ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
     : "";
-  const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
+  let multiShopAutoHtml = "";
+  if (!state.menuCollapsed && cur.step === "seats") {
+    const frameSummary = getShopFrameSummary(cur);
+    const remMultiGroups = frameSummary
+      .filter(item => item.size >= 2 && item.remGroups > 0)
+      .reduce((acc, item) => acc + item.remGroups, 0);
+    const existingAutoBlocks = countAutoPlacedShopBlocks(cur);
+
+    if (existingAutoBlocks > 0) {
+      multiShopAutoHtml = `
+        <div class="shop-auto-actions-wrap" style="margin-bottom:6px;">
+          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="triggerMultiShopAutoFromModal(false)">＋ 残り複数人枠（${remMultiGroups}組）を追加配置</button>` : ""}
+          <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">↻ 複数人枠を再度割り振り（やり直し）</button>
+        </div>
+      `;
+    } else {
+      multiShopAutoHtml = `
+        <div class="shop-auto-actions-wrap" style="margin-bottom:6px;">
+          <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="triggerMultiShopAutoFromModal(false)">
+            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組・25→27優先）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
+          </button>
+        </div>
+      `;
+    }
+  }
+
+  const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（名前あり・未配置 ${unpCnt}名）</button>` : "";
+
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}${autoBtnHtml}`;
 }
 
 function renderFishTabsBar() {
