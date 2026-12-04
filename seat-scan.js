@@ -604,8 +604,9 @@ function ensureGuestCardGradientStyles() {
       background: linear-gradient(
         to right,
         transparent 0%,
-        rgba(100, 116, 139, 0.88) 18%,
-        rgba(100, 116, 139, 0.88) 82%,
+        rgba(100, 116, 139, 0.75) 16%,
+        rgba(148, 163, 184, 0.92) 50%,
+        rgba(100, 116, 139, 0.75) 84%,
         transparent 100%
       ) !important;
     }
@@ -625,15 +626,24 @@ function ensureGuestCardGradientStyles() {
       border-color: rgba(148, 163, 184, 0.56) !important;
     }
 
-    /* 上段：左上角の人数バッジ ＋ 右側の名前 */
+   /* 上段：左端に名前、右端に人数バッジを配置 */
     #guestListModalBody .g-card-main-row {
       display: flex !important;
       align-items: flex-start !important;
-      gap: 7px !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
       width: 100% !important;
       min-height: 0 !important;
     }
+    #guestListModalBody .g-name-col {
+      order: 1 !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      display: block !important;
+      text-align: left !important;
+    }
     #guestListModalBody .g-cnt-badge {
+      order: 2 !important;
       margin-top: 0 !important;
       flex: 0 0 44px !important;
       width: 44px !important;
@@ -644,11 +654,6 @@ function ensureGuestCardGradientStyles() {
       font-weight: 400 !important;
       line-height: 1.2 !important;
       white-space: nowrap !important;
-    }
-    #guestListModalBody .g-name-col {
-      flex: 1 1 auto !important;
-      min-width: 0 !important;
-      display: block !important;
     }
     #guestListModalBody .g-name-txt {
       font-size: 19px !important;
