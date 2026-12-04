@@ -475,34 +475,40 @@ function getGuestCountToneClass(count) {
   return "cnt-5plus";
 }
 
-function buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
-  const parts = [];
+function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
+  const leftParts = [];
   if (isCancel) {
-    parts.push(`<span class="g-cancel-inline">✕ キャンセル</span>`);
+    leftParts.push(`<span class="g-cancel-inline">✕ キャンセル</span>`);
   } else {
     if (g.subText) {
       const parsed = parseSubCodes(g.subText);
       parsed.tokens.forEach(tok => {
         if (/^T(\d*)$/i.test(tok)) {
-          parts.push(`<span class="g-train-inline">${tok}(電車)</span>`);
+          leftParts.push(`<span class="g-train-inline">${tok}(電車)</span>`);
         } else {
-          parts.push(`<span>${tok}</span>`);
+          leftParts.push(`<span>${tok}</span>`);
         }
       });
     }
     if (shopNow > 0) {
-      parts.push(`<span class="g-shop-inline">店取${shopNow}/${g.count}</span>`);
+      leftParts.push(`<span class="g-shop-inline">店取${shopNow}/${g.count}</span>`);
     }
-    if (isP) {
-      parts.push(`<span class="g-status-inline">(${boatName})</span>`);
-    } else if (isPartial) {
-      parts.push(`<span class="g-status-inline">分割(${assignedNow}/${g.count}・${boatName})</span>`);
-    } else if (g.note) {
-      parts.push(`<span>${g.note}</span>`);
+    if (g.note) {
+      leftParts.push(`<span>${g.note}</span>`);
     }
   }
-  if (parts.length === 0) return "";
-  return `<div class="g-compact-subline">${parts.join(" ・ ")}</div>`;
+
+  let rightBoatHtml = "";
+  if (!isCancel) {
+    if (isP && boatName) {
+      rightBoatHtml = `<span class="g-boat-corner">${boatName}</span>`;
+    } else if (isPartial && boatName) {
+      rightBoatHtml = `<span class="g-boat-corner is-partial">${boatName}(${assignedNow}/${g.count})</span>`;
+    }
+  }
+
+  if (leftParts.length === 0 && !rightBoatHtml) return "";
+  return `<div class="g-card-bottom-row"><div class="g-bottom-memo">${leftParts.join(" ・ ")}</div>${rightBoatHtml}</div>`;
 }
 
 function renderVerifyTagsHtml(g) {
@@ -534,34 +540,36 @@ function ensureGuestCardGradientStyles() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = `
-    /* カードの高さを「名前2段＋メモ1行」分で全枠均一に固定し、上揃えにする */
+    /* カード全体の高さ均一化・上下分離レイアウト（上段：左上バッジ＋名前2段分、最下段：左下メモ＋右下船番号） */
     #guestListModalBody .g-card-2col {
+      position: relative !important;
       height: 76px !important;
       min-height: 76px !important;
       max-height: 76px !important;
-      padding: 8px 9px !important;
+      padding: 6px 8px 5px !important;
       display: flex !important;
       flex-direction: column !important;
-      justify-content: flex-start !important;
+      justify-content: space-between !important;
       overflow: hidden !important;
       box-sizing: border-box !important;
     }
 
-    /* 人数バッジを左上の角にピタッと固定 */
+    /* 上段：左上角の人数バッジ ＋ 右側の名前 */
     #guestListModalBody .g-card-main-row {
       display: flex !important;
       align-items: flex-start !important;
-      gap: 8px !important;
+      gap: 7px !important;
       width: 100% !important;
+      min-height: 0 !important;
     }
     #guestListModalBody .g-cnt-badge {
-      margin-top: 1px !important;
-      flex: 0 0 46px !important;
-      width: 46px !important;
+      margin-top: 0 !important;
+      flex: 0 0 44px !important;
+      width: 44px !important;
       text-align: center !important;
-      padding: 4px 2px !important;
-      border-radius: 8px !important;
-      font-size: 16px !important;
+      padding: 3px 2px !important;
+      border-radius: 7px !important;
+      font-size: 15.5px !important;
       font-weight: 400 !important;
       line-height: 1.2 !important;
       white-space: nowrap !important;
@@ -569,19 +577,70 @@ function ensureGuestCardGradientStyles() {
     #guestListModalBody .g-name-col {
       flex: 1 1 auto !important;
       min-width: 0 !important;
-      display: flex !important;
-      flex-direction: column !important;
-      justify-content: flex-start !important;
+      display: block !important;
     }
     #guestListModalBody .g-name-txt {
       font-size: 19px !important;
       font-weight: 400 !important;
-      line-height: 1.25 !important;
+      line-height: 1.22 !important;
       display: -webkit-box !important;
       -webkit-line-clamp: 2 !important;
       -webkit-box-orient: vertical !important;
       overflow: hidden !important;
       word-break: break-word !important;
+    }
+
+    /* 確定済みの横の赤線：名前の文字の上だけに、ひと回り細く引く */
+    #guestListModalBody .g-name-txt.strike-name {
+      text-decoration: none !important;
+      background-image: linear-gradient(transparent calc(50% - 0.85px), #ef4444 calc(50% - 0.85px), #ef4444 calc(50% + 0.85px), transparent calc(50% + 0.85px)) !important;
+      background-repeat: no-repeat !important;
+      background-size: 100% 100% !important;
+    }
+
+    /* キャンセルのバッテン線もひと回り細くする */
+    #guestListModalBody .g-card-2col .cancel-x-svg line {
+      stroke-width: 4.2 !important;
+    }
+
+    /* 最下段：左下に記号・メモ、右下の角に船番号を固定 */
+    #guestListModalBody .g-card-bottom-row {
+      display: flex !important;
+      align-items: flex-end !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      width: 100% !important;
+      margin-top: auto !important;
+      line-height: 1.15 !important;
+    }
+    #guestListModalBody .g-bottom-memo {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      font-size: 12.5px !important;
+      font-weight: 400 !important;
+      color: #cbd5e1 !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      text-align: left !important;
+    }
+    #guestListModalBody .g-bottom-memo .g-train-inline {
+      color: #fde047 !important;
+    }
+    #guestListModalBody .g-bottom-memo .g-shop-inline {
+      color: #fdba74 !important;
+    }
+    #guestListModalBody .g-bottom-memo .g-cancel-inline {
+      color: #fca5a5 !important;
+    }
+    #guestListModalBody .g-boat-corner {
+      flex: 0 0 auto !important;
+      font-size: 13px !important;
+      font-weight: 400 !important;
+      color: #7dd3fc !important;
+      white-space: nowrap !important;
+      text-align: right !important;
+      letter-spacing: 0.01em !important;
     }
 
     /* 選択枠の強調 */
@@ -590,7 +649,7 @@ function ensureGuestCardGradientStyles() {
       outline-offset: -2px !important;
     }
 
-    /* 左上人数バッジの背景色：1〜4名は段階的青系、5名以上は落ち着いたグラデーション（確定済みでも常に青系を表示） */
+    /* 人数バッジ配色（1〜3名は維持、4・5名以上は背景色・縁取りともに1段階ずつ明るくする） */
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
       color: #e2e8f0 !important;
@@ -607,15 +666,14 @@ function ensureGuestCardGradientStyles() {
       border: 1px solid #60a5fa !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-4 {
-      background: #1e3a8a !important;
+      background: #2563eb !important;
       color: #ffffff !important;
-      border: 1.5px solid #38bdf8 !important;
+      border: 1px solid #93c5fd !important;
     }
     #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5plus {
-      background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 52%, #0e7490 100%) !important;
+      background: #0284c7 !important;
       color: #ffffff !important;
-      border: 1.5px solid #7dd3fc !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+      border: 1px solid #bae6fd !important;
     }
 
     /* キャンセル済みの人数バッジのみ控えめなグレー */
@@ -623,7 +681,6 @@ function ensureGuestCardGradientStyles() {
       background: rgba(30, 41, 59, 0.65) !important;
       color: #94a3b8 !important;
       border: 1px solid #334155 !important;
-      box-shadow: none !important;
     }
   `;
 }
@@ -674,9 +731,9 @@ function renderGuestListModal() {
       const cntBadgeHtml = `<span class="g-cnt-badge ${cntToneCls}">${g.count}名</span>`;
       const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
-      const compactSubHtml = buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
+      const bottomRowHtml = buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
 
-      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
+      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col">${nameWrapped}</div></div>${bottomRowHtml}</div>`;
     }).join("");
   }
 
