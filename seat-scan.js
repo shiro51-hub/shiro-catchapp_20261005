@@ -534,43 +534,88 @@ function ensureGuestCardGradientStyles() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = `
-    /* カード全体の背景は元のダークカラーを維持 */
+    /* カードの高さを「名前2段＋メモ1行」分で全枠均一に固定し、上揃えにする */
+    #guestListModalBody .g-card-2col {
+      height: 76px !important;
+      min-height: 76px !important;
+      max-height: 76px !important;
+      padding: 8px 9px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: flex-start !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
+    }
+
+    /* 人数バッジを左上の角にピタッと固定 */
+    #guestListModalBody .g-card-main-row {
+      display: flex !important;
+      align-items: flex-start !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+    #guestListModalBody .g-cnt-badge {
+      margin-top: 1px !important;
+      flex: 0 0 46px !important;
+      width: 46px !important;
+      text-align: center !important;
+      padding: 4px 2px !important;
+      border-radius: 8px !important;
+      font-size: 16px !important;
+      font-weight: 400 !important;
+      line-height: 1.2 !important;
+      white-space: nowrap !important;
+    }
+    #guestListModalBody .g-name-col {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: flex-start !important;
+    }
+    #guestListModalBody .g-name-txt {
+      font-size: 19px !important;
+      font-weight: 400 !important;
+      line-height: 1.25 !important;
+      display: -webkit-box !important;
+      -webkit-line-clamp: 2 !important;
+      -webkit-box-orient: vertical !important;
+      overflow: hidden !important;
+      word-break: break-word !important;
+    }
+
+    /* 選択枠の強調 */
     #guestListModalBody .g-card-2col.sel:not(.done):not(.is-cancelled) {
       outline: 2px solid #facc15 !important;
       outline-offset: -2px !important;
     }
 
-    /* 左端の人数バッジ（1名〜4名の段階的青系カラー ＋ 5名以上の落ち着いたグラデーション） */
-    #guestListModalBody .g-cnt-badge.cnt-1 {
+    /* 左上人数バッジの背景色：1〜4名は段階的青系、5名以上は落ち着いたグラデーション（確定済みでも常に青系を表示） */
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-1 {
       background: #1e293b !important;
       color: #e2e8f0 !important;
       border: 1px solid #475569 !important;
     }
-    #guestListModalBody .g-cnt-badge.cnt-2 {
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-2 {
       background: #173b6c !important;
       color: #ffffff !important;
       border: 1px solid #3b82f6 !important;
     }
-    #guestListModalBody .g-cnt-badge.cnt-3 {
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-3 {
       background: #1d4ed8 !important;
       color: #ffffff !important;
       border: 1px solid #60a5fa !important;
     }
-    #guestListModalBody .g-cnt-badge.cnt-4 {
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-4 {
       background: #1e3a8a !important;
       color: #ffffff !important;
       border: 1.5px solid #38bdf8 !important;
     }
-    #guestListModalBody .g-cnt-badge.cnt-5plus {
+    #guestListModalBody .g-card-2col:not(.is-cancelled) .g-cnt-badge.cnt-5plus {
       background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 52%, #0e7490 100%) !important;
       color: #ffffff !important;
       border: 1.5px solid #7dd3fc !important;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
-    }
-
-    /* 確定済みの人数バッジは少し落ち着いた透明度で青系カラーを維持 */
-    #guestListModalBody .g-card-2col.done .g-cnt-badge {
-      opacity: 0.78 !important;
     }
 
     /* キャンセル済みの人数バッジのみ控えめなグレー */
@@ -626,13 +671,12 @@ function renderGuestListModal() {
       const isS = !isCancel && String(state.selId) === String(g.id);
       const boatName = assignedNow > 0 ? getGuestAssignedBoats(g.id) : "";
       const cntToneCls = getGuestCountToneClass(g.count);
-      const cardToneCls = cntToneCls.replace("cnt-", "tone-card-");
       const cntBadgeHtml = `<span class="g-cnt-badge ${cntToneCls}">${g.count}名</span>`;
       const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
       const compactSubHtml = buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
 
-      return `<div class="g-card-2col ${cardToneCls} ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
+      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
     }).join("");
   }
 
