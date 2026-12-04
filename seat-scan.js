@@ -281,8 +281,12 @@ function switchFish(fishName) {
 function toggleMenuCollapse() {
   state.menuCollapsed = !state.menuCollapsed;
   if (state.menuCollapsed) {
-    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-    state.markMode = null; state.shopSlotSize = null; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.markMode = null;
+    state.shopSlotSize = null;
+    state.seatEditMode = false;
+    state.guestEditMode = false;
   }
   save(); render();
 }
@@ -555,8 +559,39 @@ function selectGuestFromModal(id) {
     toast(`${missingItems}が未確定です。内容を入力して確定してください`);
     return;
   }
-  if (state.menuCollapsed) { toast("メニューを開くと座席の割り当てができます"); return; }
+
   const cur = getCur(), targetId = String(id);
+
+  // マルバツモード（メニュー折りたたみ中）は通常割り当てとして選択し、マークモードは解除する
+  if (state.menuCollapsed) {
+    state.markMode = null;
+    state.selShopBlockId = null;
+    state.shopSlotSize = null;
+    state.activeShopDraftBlockId = null;
+
+    const gObj = getActiveGuests(cur).find(x => String(x.id) === targetId);
+    const curAssigned = gObj ? countAssignedSeatsForGuest(gObj.id) : 0;
+    if (gObj && curAssigned >= Number(gObj.count)) {
+      toast(`${gObj.name}様（${gObj.count}名）はすでに座席確定済みです（変更はメニューを開いて行ってください）`);
+      return;
+    }
+
+    if (String(state.selId) === targetId) {
+      state.selId = null;
+      state.customSplitMode = false;
+    } else {
+      state.selId = targetId;
+      state.customSplitMode = !!(gObj && curAssigned > 0 && curAssigned < Number(gObj.count));
+    }
+    closeModal("guestListModal");
+    render();
+    if (state.selId && gObj) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      toast(`${gObj.name}様(${gObj.count}名)を選択：○の空席をタップしてください`);
+    }
+    return;
+  }
+
   state.selShopBlockId = null;
   state.shopSlotSize = null;
   state.activeShopDraftBlockId = null;
