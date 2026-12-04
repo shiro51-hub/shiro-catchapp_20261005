@@ -187,7 +187,7 @@ function toggleGuestEditMode() {
   state.guestEditMode = !state.guestEditMode;
   renderGuestListModal();
   if (state.guestEditMode) {
-    toast("✎ 編集モード：編集したい予約マスをタップしてください");
+    toast("✎ 編集中：内容を変更したい予約マスをタップしてください");
   }
 }
 
@@ -453,6 +453,15 @@ function renderGuestSubCodesHtml(subText) {
   return `<div class="g-sub-row">${trainHtml}${otherHtml}</div>`;
 }
 
+function getGuestCountToneClass(count) {
+  const n = Number(count) || 1;
+  if (n <= 1) return "cnt-1";
+  if (n === 2) return "cnt-2";
+  if (n === 3) return "cnt-3";
+  if (n === 4) return "cnt-4";
+  return "cnt-5plus";
+}
+
 function buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName) {
   const parts = [];
   if (isCancel) {
@@ -541,24 +550,27 @@ function renderGuestListModal() {
       const isPartial = !isCancel && assignedNow > 0 && !isP;
       const isS = !isCancel && String(state.selId) === String(g.id);
       const boatName = assignedNow > 0 ? getGuestAssignedBoats(g.id) : "";
-      const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span><span class="g-cnt">${g.count}名</span>`;
+      const cntToneCls = getGuestCountToneClass(g.count);
+      const cntBadgeHtml = `<span class="g-cnt-badge ${cntToneCls}">${g.count}名</span>`;
+      const nameCore = `<span class="g-name-txt ${isP ? 'strike-name' : ''}">${g.name}</span>`;
       const nameWrapped = (!isCancel && shopNow > 0) ? `<span class="hand-circle-wrap">${handCircleSvgHtml()}${nameCore}</span>` : nameCore;
       const compactSubHtml = buildCompactGuestSubLineHtml(g, isCancel, isP, isPartial, assignedNow, shopNow, boatName);
 
-      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-top">${nameWrapped}</div>${compactSubHtml}</div>`;
+      return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col"><div>${nameWrapped}</div>${compactSubHtml}</div></div></div>`;
     }).join("");
   }
 
-  const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="gs-add-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
+  const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
   const editToggleBtnHtml = state.menuCollapsed
     ? ""
-    : `<button type="button" class="guest-edit-toggle-btn ${state.guestEditMode ? 'on' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集：ON" : "✎ 編集：off"}</button>`;
+    : `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
+  const sortBtnHtml = `<button type="button" class="gs-uniform-btn" onclick="toggleSortOrder()">${isAsc ? "少ない順 ▲" : "多い順 ▼"}</button>`;
   const editGuideHtml = (!state.menuCollapsed && state.guestEditMode)
-    ? `<div class="guest-edit-guide">✎ 編集モード中：内容を変更したい予約マスをタップしてください</div>`
+    ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
     : "";
   const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（未配置 ${unpCnt}名）</button>` : "";
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row"><button type="button" class="sort-outline-btn" onclick="toggleSortOrder()">${isAsc ? "少ない順 ▲" : "多い順 ▼"}</button>${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}<div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}<div class="g-list-2col">${listHtml}</div>${buildParsedSheetAccordionHtml()}${autoBtnHtml}`;
 }
 
 function renderFishTabsBar() {

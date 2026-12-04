@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆1列ボタン・カスタム確認ダイアログのスタイルを自動注入
+// 画面内の説明文章・上部メニュー細文字＆微拡大・店取り色調統一・31号船タブ縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -78,52 +78,41 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-      /* 予約一覧モーダル：1列操作バー・名前2段分高さ・右端編集スイッチ */
+      /* 予約一覧モーダル：均等3分割グレー統一バー・左端固定人数バッジ・右隣名前2段高さ */
       #guestListModalBody .gs-top-action {
         margin-bottom: 6px !important;
       }
       #guestListModalBody .gs-head {
         display: block !important;
-        margin-bottom: 6px !important;
+        margin-bottom: 7px !important;
       }
       #guestListModalBody .gs-action-row {
-        display: flex !important;
-        align-items: center !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
         gap: 6px !important;
         width: 100% !important;
         margin-bottom: 8px !important;
       }
-      #guestListModalBody .gs-action-row .sort-outline-btn {
-        flex: 1 1 auto !important;
+      #guestListModalBody .gs-uniform-btn {
+        width: 100% !important;
         min-width: 0 !important;
-        padding: 9px 10px !important;
-        font-size: 15px !important;
+        padding: 9px 6px !important;
+        font-size: 15.5px !important;
         font-weight: 400 !important;
-        white-space: nowrap !important;
-      }
-      #guestListModalBody .gs-action-row .gs-add-btn {
-        flex: 0 0 auto !important;
-        padding: 9px 11px !important;
-        font-size: 15px !important;
-        font-weight: 400 !important;
-        white-space: nowrap !important;
-      }
-      .guest-edit-toggle-btn {
-        flex: 0 0 auto !important;
-        margin-left: auto !important;
-        padding: 9px 12px !important;
-        font-size: 15px !important;
-        font-weight: 400 !important;
-        border-radius: 999px !important;
-        background: #0f172a !important;
-        color: #cbd5e1 !important;
+        line-height: 1.25 !important;
+        border-radius: 10px !important;
+        background: #1e293b !important;
+        color: #f1f5f9 !important;
         border: 1px solid #475569 !important;
+        text-align: center !important;
         white-space: nowrap !important;
+        cursor: pointer !important;
       }
-      .guest-edit-toggle-btn.on {
+      #guestListModalBody .gs-uniform-btn.is-active-edit {
         background: #1e3a8a !important;
         color: #ffffff !important;
         border: 1.5px solid #facc15 !important;
+        box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
       }
       .guest-edit-guide {
         margin: 0 0 8px !important;
@@ -140,23 +129,74 @@ let shopLongPressFired = false;
         gap: 7px !important;
       }
       #guestListModalBody .g-card-2col {
-        padding: 9px 10px !important;
+        padding: 8px 9px !important;
         min-height: 66px !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: center !important;
-        gap: 4px !important;
+        gap: 3px !important;
       }
       #guestListModalBody.is-edit-mode .g-card-2col:not(.done) {
         border-color: rgba(250, 204, 21, 0.65) !important;
       }
-      #guestListModalBody .g-card-top {
+      #guestListModalBody .g-card-main-row {
         display: flex !important;
-        flex-wrap: wrap !important;
-        align-items: baseline !important;
-        gap: 4px 6px !important;
-        margin: 0 !important;
-        line-height: 1.3 !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      #guestListModalBody .g-cnt-badge {
+        flex: 0 0 48px !important;
+        width: 48px !important;
+        text-align: center !important;
+        padding: 4px 2px !important;
+        border-radius: 8px !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.01em !important;
+        white-space: nowrap !important;
+      }
+      /* 1名〜4名の段階的青系カラー ＋ 5名以上の落ち着いたグラデーション */
+      #guestListModalBody .g-cnt-badge.cnt-1 {
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1px solid #475569 !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-2 {
+        background: #17335c !important;
+        color: #e0f2fe !important;
+        border: 1px solid #2563eb !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-3 {
+        background: #1d4ed8 !important;
+        color: #ffffff !important;
+        border: 1px solid #60a5fa !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-4 {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 1.5px solid #38bdf8 !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-5plus {
+        background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 52%, #0e7490 100%) !important;
+        color: #ffffff !important;
+        border: 1.5px solid #7dd3fc !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+      }
+      #guestListModalBody .g-card-2col.done .g-cnt-badge,
+      #guestListModalBody .g-card-2col.is-cancelled .g-cnt-badge {
+        background: rgba(30, 41, 59, 0.65) !important;
+        color: #94a3b8 !important;
+        border: 1px solid #334155 !important;
+        box-shadow: none !important;
+      }
+      #guestListModalBody .g-name-col {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
       }
       #guestListModalBody .g-name-txt {
         font-size: 19px !important;
@@ -164,11 +204,6 @@ let shopLongPressFired = false;
         line-height: 1.3 !important;
         word-break: break-word !important;
         white-space: normal !important;
-      }
-      #guestListModalBody .g-cnt {
-        font-size: 16px !important;
-        font-weight: 400 !important;
-        white-space: nowrap !important;
       }
       #guestListModalBody .g-compact-subline {
         font-size: 13px !important;
@@ -178,6 +213,7 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
+        margin-top: 2px !important;
       }
       #guestListModalBody .g-compact-subline .g-train-inline {
         color: #fde047 !important;
