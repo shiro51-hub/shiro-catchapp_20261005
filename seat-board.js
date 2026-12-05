@@ -894,22 +894,30 @@ function installShopAutoOffHooks() {
 }
 installShopAutoOffHooks();
 
-function countAssignedSeatsForGuest(guestId) {
-  const cur = getCur(), targetId = String(guestId);
+function countAssignedSeatsForGuestInSlot(slot, guestId) {
+  const s = slot || getCur(), targetId = String(guestId);
   let cnt = 0;
-  cur.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    b[sk].forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === targetId) cnt++; });
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === targetId) cnt++; });
   }));
   return cnt;
 }
 
-function countShopSeatsForGuest(guestId) {
-  const cur = getCur(), targetId = String(guestId);
+function countShopSeatsForGuestInSlot(slot, guestId) {
+  const s = slot || getCur(), targetId = String(guestId);
   let cnt = 0;
-  cur.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    b[sk].forEach(c => { if (isShopSeat(c) && String(c.holderId) === targetId) cnt++; });
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => { if (isShopSeat(c) && String(c.holderId) === targetId) cnt++; });
   }));
   return cnt;
+}
+
+function countAssignedSeatsForGuest(guestId) {
+  return countAssignedSeatsForGuestInSlot(getCur(), guestId);
+}
+
+function countShopSeatsForGuest(guestId) {
+  return countShopSeatsForGuestInSlot(getCur(), guestId);
 }
 
 function clearMarksForGuestInSlot(slot, guestId) {
@@ -979,6 +987,17 @@ function clearAutoPlacedShopBlocksInSlot(slot) {
   return removedSeats;
 }
 
+function countUnnamedBagSeatsInSlot(slot) {
+  const s = slot || getCur();
+  let cnt = 0;
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => {
+      if (c && c.type === "BAG" && !c.holderId && !c.holderName) cnt++;
+    });
+  }));
+  return cnt;
+}
+
 function findShopBlockById(blockId, slot) {
   if (!blockId) return null;
   return getPlacedShopBlocks(slot).find(x => String(x.blockId) === String(blockId)) || null;
@@ -1005,8 +1024,8 @@ function getShopFrameSummary(slot) {
   activeGuests.forEach(g => {
     const cnt = getBoardGuestCount(g);
     if (!cnt) return;
-    const assigned = countAssignedSeatsForGuest(g.id);
-    const namedShopHeld = countShopSeatsForGuest(g.id);
+    const assigned = countAssignedSeatsForGuestInSlot(s, g.id);
+    const namedShopHeld = countShopSeatsForGuestInSlot(s, g.id);
     if (assigned >= cnt) {
       arrivedBySize.set(cnt, (arrivedBySize.get(cnt) || 0) + 1);
     } else if ((assigned + namedShopHeld) < cnt) {
@@ -1065,49 +1084,31 @@ function removeExcessShopBlocksBySize(size) {
   toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
 }
 
-// 複数人枠（2名以上）の自動配置（内部ルールのみ適用、画面文言には詳細を出さない）
-function runAutoPlaceMultiShopBlocks(isRecalc) {
-  const curSlot = getCur();
-  const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
+// 任意の slot クローン上で複数人枠（2名以上）を自動再計算する共通エンジン
+// ・持ち主不明の「■ 荷物」は「未着1名分の消化」として差し引きつつ、席自体は固定保護
+// ・25号船 → 27号船 の順で優先配船し、全船共通でミヨシOK・オオドモ回避
+function computeMultiShopPlacementOnSlot(targetSlot) {
+  clearAutoPlacedShopBlocksInSlot(targetSlot);
 
-  if (isRecalc && existingAutoCount === 0) {
-    toast("やり直し対象の自動配置枠がありません");
-    return;
-  }
-
-  const simSlot = JSON.parse(JSON.stringify(curSlot));
-  if (isRecalc) {
-    clearAutoPlacedShopBlocksInSlot(simSlot);
-  }
-
-  const frameSummary = getShopFrameSummary(simSlot);
+  const frameSummary = getShopFrameSummary(targetSlot);
   const multiFrames = frameSummary
     .filter(item => item.size >= 2 && item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
-
-  if (multiFrames.length === 0) {
-    toast("未確保の複数人枠がありません");
-    return;
-  }
 
   const sizesToPlace = [];
   multiFrames.forEach(item => {
     for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
   });
 
-  const singleItem = frameSummary.find(item => item.size === 1);
-  const singleRemCount = singleItem ? singleItem.remGroups : 0;
-  const totalSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
-
-  let totalEmptyInSim = 0;
-  simSlot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    b[sk].forEach(c => { if (c === null) totalEmptyInSim++; });
-  }));
-
-  if (totalEmptyInSim < totalSlotsNeeded) {
-    toast(`空き席（${totalEmptyInSim}席）が複数人枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
-    return;
+  if (sizesToPlace.length === 0) {
+    return { ok: true, placedCount: 0, unplacedSizes: [] };
   }
+
+  const singleItem = frameSummary.find(item => item.size === 1);
+  const rawSingleRem = singleItem ? singleItem.remGroups : 0;
+  // 持ち主不明の「■ 荷物」は、未着の1名様がすでに席を取っているとみなして差し引く
+  const unnamedBags = countUnnamedBagSeatsInSlot(targetSlot);
+  const effectiveSingleReserve = Math.max(0, rawSingleRem - unnamedBags);
 
   const getBoatPriorityRank = (name) => {
     if (name.includes("25")) return 0;
@@ -1185,6 +1186,84 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     return candidates[0];
   };
 
+  let placedCount = 0;
+  const unplacedSizes = [];
+
+  for (const sz of sizesToPlace) {
+    let best = findBestCandidateForSize(targetSlot.boats, sz, effectiveSingleReserve);
+    if (!best) {
+      best = findBestCandidateForSize(targetSlot.boats, sz, 0);
+    }
+
+    if (best) {
+      const newBlockId = makeUniqueId("sblk");
+      const targetArr = targetSlot.boats[best.bIdx][best.sk];
+      for (let i = best.st; i < best.st + sz; i++) {
+        targetArr[i] = {
+          type: "SHOP",
+          blockId: newBlockId,
+          blockSize: sz,
+          blockPos: i - best.st + 1,
+          autoPlaced: true,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
+        };
+      }
+      placedCount++;
+    } else {
+      unplacedSizes.push(`${sz}名枠`);
+    }
+  }
+
+  return {
+    ok: unplacedSizes.length === 0,
+    placedCount,
+    unplacedSizes
+  };
+}
+
+// 複数人枠（2名以上）の自動配置（手動ボタン押下時）
+function runAutoPlaceMultiShopBlocks(isRecalc) {
+  const curSlot = getCur();
+  const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
+
+  if (isRecalc && existingAutoCount === 0) {
+    toast("やり直し対象の自動配置枠がありません");
+    return;
+  }
+
+  const simSlot = JSON.parse(JSON.stringify(curSlot));
+  if (isRecalc) {
+    clearAutoPlacedShopBlocksInSlot(simSlot);
+  }
+
+  const frameSummary = getShopFrameSummary(simSlot);
+  const multiFrames = frameSummary
+    .filter(item => item.size >= 2 && item.remGroups > 0)
+    .sort((a, b) => b.size - a.size);
+
+  if (multiFrames.length === 0) {
+    toast("未確保の複数人枠がありません");
+    return;
+  }
+
+  const sizesToPlace = [];
+  multiFrames.forEach(item => {
+    for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
+  });
+  const totalSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
+
+  let totalEmptyInSim = 0;
+  simSlot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    b[sk].forEach(c => { if (c === null) totalEmptyInSim++; });
+  }));
+
+  if (totalEmptyInSim < totalSlotsNeeded) {
+    toast(`空き席（${totalEmptyInSim}席）が複数人枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
+    return;
+  }
+
   const confirmMsg = isRecalc
     ? `自動配置した枠（${existingAutoCount}枠）をリセットし、最新の空き状況で再度割り振りしますか？`
     : `未確保の複数人枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
@@ -1192,39 +1271,7 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数人枠の再度割り振り" : `複数人枠（${sizesToPlace.length}組）の自動配置`);
 
-    if (isRecalc) {
-      clearAutoPlacedShopBlocksInSlot(curSlot);
-    }
-
-    let placedCount = 0;
-    const unplacedSizes = [];
-
-    for (const sz of sizesToPlace) {
-      let best = findBestCandidateForSize(curSlot.boats, sz, singleRemCount);
-      if (!best) {
-        best = findBestCandidateForSize(curSlot.boats, sz, 0);
-      }
-
-      if (best) {
-        const newBlockId = makeUniqueId("sblk");
-        const targetArr = curSlot.boats[best.bIdx][best.sk];
-        for (let i = best.st; i < best.st + sz; i++) {
-          targetArr[i] = {
-            type: "SHOP",
-            blockId: newBlockId,
-            blockSize: sz,
-            blockPos: i - best.st + 1,
-            autoPlaced: true,
-            holderId: "",
-            holderName: "",
-            holderCount: 0
-          };
-        }
-        placedCount++;
-      } else {
-        unplacedSizes.push(`${sz}名枠`);
-      }
-    }
+    const res = computeMultiShopPlacementOnSlot(curSlot);
 
     state.shopSlotSize = null;
     state.activeShopDraftBlockId = null;
@@ -1232,12 +1279,12 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     save();
     render();
 
-    if (unplacedSizes.length > 0) {
-      toast(`${placedCount}組を配置しました（未配置：${unplacedSizes.join("・")}）`);
+    if (!res.ok) {
+      toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
     } else {
       toast(isRecalc
-        ? `複数人枠 ${placedCount}組を再度割り振りしました`
-        : `複数人枠 ${placedCount}組を自動配置しました`);
+        ? `複数人枠 ${res.placedCount}組を再度割り振りしました`
+        : `複数人枠 ${res.placedCount}組を自動配置しました`);
     }
   });
 }
@@ -1395,7 +1442,6 @@ function toast(msg) {
 }
 
 function toggleMarkMode(mode) {
-  const cur = getCur();
   state.markMode = (state.markMode === mode) ? null : mode;
   state.selShopBlockId = null;
   state.activeShopDraftBlockId = null;
@@ -1577,6 +1623,24 @@ function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId, ignoreHolderI
     if (isMarkSeat(c)) return false;
   }
   return true;
+}
+
+// 自動配置枠が存在する状態で「人数が合わない場所・自動枠以外の場所」へ配置した際、
+// 残りの自動配置枠を裏側で再計算できるか事前チェックし、実行用のヘルパーを提供
+function simulatePlacementWithAutoRebalance(curSlot, applyMutationFn) {
+  const hasAutoBlocksBefore = countAutoPlacedShopBlocks(curSlot) > 0;
+  if (!hasAutoBlocksBefore) {
+    return { active: false, canRebalance: true, unplacedSizes: [], placedCount: 0 };
+  }
+  const simSlot = JSON.parse(JSON.stringify(curSlot));
+  applyMutationFn(simSlot);
+  const res = computeMultiShopPlacementOnSlot(simSlot);
+  return {
+    active: true,
+    canRebalance: res.ok,
+    unplacedSizes: res.unplacedSizes,
+    placedCount: res.placedCount
+  };
 }
 
 function startSeatPress(bIdx, sk, idx) {
@@ -1973,23 +2037,64 @@ function handleSeatClick(bIdx, sk, idx) {
       if (cur && cur.type === "ASSIGNED") { toast(`${cur.name}様が確定済みの席です`); return; }
       const alreadyCnt = countAssignedSeatsForGuest(g.id);
       if (alreadyCnt >= Number(g.count)) { toast(`${g.name}様はすでに全員分（${g.count}名）配置済みです`); return; }
-      const execCustomGuestSeat = () => {
+
+      const applyCustomSingleSeat = (slotObj) => {
+        slotObj.boats[bIdx][sk][seatIdx] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: Number(g.count),
+          note: g.note,
+          autoAssigned: false
+        };
+      };
+
+      const afterCnt = alreadyCnt + 1;
+      const execCustomGuestSeat = (shouldRebalance) => {
         pushUndo(`${g.name}様の個別1席配置`);
-        curSlot.boats[bIdx][sk][seatIdx] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
-        const afterCnt = alreadyCnt + 1;
+        applyCustomSingleSeat(curSlot);
+        let rebalRes = null;
+        if (shouldRebalance) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
         if (afterCnt >= Number(g.count)) {
-          state.selId = null; state.customSplitMode = false; save(); render();
-          toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
+          state.selId = null;
+          state.customSplitMode = false;
+          save();
+          render();
+          if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数人枠を再配置しました`);
+          } else {
+            toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
+          }
         } else {
-          save(); render();
+          save();
+          render();
           toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
         }
       };
-      if (isMarkSeat(cur)) {
-        showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」を上書きして ${g.name}様（1名分）を配置しますか？`, execCustomGuestSeat);
+
+      // 最後の1席を確定するタイミングで自動配置枠があれば再振り分け可否を事前確認
+      const simCheck = (afterCnt >= Number(g.count))
+        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomSingleSeat)
+        : { active: false, canRebalance: true, unplacedSizes: [] };
+
+      if (simCheck.active && !simCheck.canRebalance) {
+        showCustomConfirm(
+          `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+          () => execCustomGuestSeat(true)
+        );
         return;
       }
-      execCustomGuestSeat();
+
+      if (isMarkSeat(cur)) {
+        showCustomConfirm(
+          `${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」に ${g.name}様（1名分）をそのまま確定しますか？`,
+          () => execCustomGuestSeat(simCheck.active)
+        );
+        return;
+      }
+      execCustomGuestSeat(simCheck.active);
       return;
     }
 
@@ -2003,6 +2108,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
 
+    // 1. 人数がぴったり一致する店取り枠への本席確定（この場合は残りの自動枠の再振り分け不要）
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
       if (blk && blk.actualLen === cnt) {
@@ -2039,27 +2145,80 @@ function handleSeatClick(bIdx, sk, idx) {
       toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由配置」に切り替えてください`); return;
     }
 
-    const execAssignGuestGroup = () => {
-      pushUndo(`${g.name}様の配置`); removeGuest(g.id);
-      const targetArr = curSlot.boats[bIdx][sk];
+    const applyGroupPlacementToSlot = (slotObj) => {
+      removeGuestFromSlot(slotObj, g.id);
+      const targetArr = slotObj.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
-        targetArr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: cnt, note: g.note, autoAssigned: false };
+        targetArr[i] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: cnt,
+          note: g.note,
+          autoAssigned: false
+        };
       }
-      state.selId = null; state.customSplitMode = false; save(); render();
-      toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
     };
 
-    let overlappingMarks = 0;
-    for (let i = st; i < st + cnt; i++) if (isMarkSeat(curSlot.boats[bIdx][sk][i])) overlappingMarks++;
+    // 人数が合わない枠や空席・荷物席に配置するとき、自動配置枠があれば裏側で再振り分けを事前シミュレーション
+    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyGroupPlacementToSlot);
+
+    const execAssignGuestGroup = () => {
+      pushUndo(`${g.name}様の配置`);
+      applyGroupPlacementToSlot(curSlot);
+      let rebalRes = null;
+      if (simCheck.active) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      }
+      state.selId = null;
+      state.customSplitMode = false;
+      save();
+      render();
+      if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数人枠を再配置しました`);
+      } else {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
+      }
+    };
+
+    // 範囲内の「■ 荷物」と「店取り枠」をチェック
+    let bagCount = 0;
+    let shopCount = 0;
+    for (let i = st; i < st + cnt; i++) {
+      const cell = curSlot.boats[bIdx][sk][i];
+      if (!isMarkSeat(cell)) continue;
+      if (cell.type === "BAG") bagCount++;
+      else shopCount++;
+    }
+
+    // 自動再振り分けが成り立たない場合は最優先で警告表示
+    if (simCheck.active && !simCheck.canRebalance) {
+      showCustomConfirm(
+        `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
+        execAssignGuestGroup
+      );
+      return;
+    }
 
     if (!ev.fits) {
       showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignGuestGroup);
       return;
     }
-    if (overlappingMarks > 0) {
-      showCustomConfirm(`この場所には「荷物」または「店取り」が${overlappingMarks}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+
+    // 持ち主不明の「■ 荷物」のみの席をタップした場合はワンタップでそのまま上書き確定
+    if (bagCount > 0 && shopCount === 0) {
+      const bagLabel = cnt === 1
+        ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
+        : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
+      showCustomConfirm(bagLabel, execAssignGuestGroup);
       return;
     }
+
+    if (bagCount + shopCount > 0) {
+      showCustomConfirm(`この場所には「荷物」または「店取り」が${bagCount + shopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+      return;
+    }
+
     execAssignGuestGroup();
     return;
   }
