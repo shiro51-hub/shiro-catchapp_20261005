@@ -4,8 +4,6 @@
 
 // 画像キャプチャ用のライブラリを動的に読み込む機能
 
-const DEFAULT_GAS_BACKUP_URL = 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
-
 const loadHtml2Canvas = () => {
     return new Promise((resolve, reject) => {
         if (window.html2canvas) {
@@ -619,16 +617,8 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
         });
     };
 
-    const handleFileChange = async (e) => {
-        const fileList = e.target.files;
-        if (!fileList || fileList.length === 0) return;
-
-        const files = Array.from(fileList);
-        const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || DEFAULT_GAS_BACKUP_URL;
-        if (!endpoint || !endpoint.trim()) {
-            setUploadError('受取URLが未設定です。設定画面の「システム」でGASのURLを登録してください。');
-            return;
-        }
+    const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
+     const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || fallbackGasUrl;
 
         setIsUploading(true);
         setUploadError('');
@@ -1071,10 +1061,7 @@ function App() {
         const list = window.getAiModelList ? window.getAiModelList() : [];
         return list.length > 0 ? list[0].value : '';
     });
-    const [toastMessage, setToastMessage] = React.useState('');
-
-    const [gasBackupUrl, setGasBackupUrl] = React.useState(() => localStorage.getItem('fishing_gas_backup_url') || DEFAULT_GAS_BACKUP_URL);
-    const [cloudSavingId, setCloudSavingId] = React.useState(null);
+    const [gasBackupUrl, setGasBackupUrl] = React.useState(() => localStorage.getItem('fishing_gas_backup_url') || (typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec'));
 
     const getAllStoredRecords = () => {
         try {
