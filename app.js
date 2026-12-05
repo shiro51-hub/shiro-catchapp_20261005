@@ -1070,13 +1070,7 @@ function App() {
         const list = window.getAiModelList ? window.getAiModelList() : [];
         return list.length > 0 ? list[0].value : '';
     });
-   const [selectedAiModel, setSelectedAiModel] = React.useState(() => {
-        const saved = localStorage.getItem('fishing_ai_model');
-        if (saved) return saved;
-        const list = window.getAiModelList ? window.getAiModelList() : [];
-        return list.length > 0 ? list[0].value : '';
-    });
-    const [toastMessage, setToastMessage] = React.useState('');
+       const [toastMessage, setToastMessage] = React.useState('');
     const [gasBackupUrl, setGasBackupUrl] = React.useState(() => localStorage.getItem('fishing_gas_backup_url') || (typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec'));
     const [cloudSavingId, setCloudSavingId] = React.useState(null);
 
