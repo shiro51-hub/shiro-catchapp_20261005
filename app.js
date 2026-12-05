@@ -1126,6 +1126,43 @@ function App() {
         }
     };
 
+    // AI日報・AIカルテ完了時の裏側自動クラウド保存
+    const autoBackupToCloudSilently = async (targetRecordId, latestRecordsList) => {
+        const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
+        const targetUrl = (gasBackupUrl || fallbackGasUrl).trim();
+        if (!targetUrl || !Array.isArray(latestRecordsList) || latestRecordsList.length === 0) return;
+
+        try {
+            const now = new Date();
+            const timeStr = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const updatedList = latestRecordsList.map(item =>
+                item.id === targetRecordId ? { ...item, cloudSavedAt: timeStr } : item
+            );
+
+            const exportPayload = {
+                app: "yamashitamaru",
+                version: "2.0",
+                exportedAt: now.toISOString(),
+                records: updatedList
+            };
+
+            await fetch(targetUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(exportPayload)
+            });
+
+            localStorage.setItem('fishing_records', JSON.stringify(updatedList));
+            localStorage.setItem('fishing_last_gas_sync_time', timeStr);
+            localStorage.setItem('fishing_is_gas_saved', 'true');
+            setRecords(prev => prev.map(item => item.id === targetRecordId ? { ...item, cloudSavedAt: timeStr } : item));
+        } catch (err) {
+            console.warn('自動クラウド保存スキップ（オフライン等）:', err);
+        }
+    };
+
     const [isBottomNavVisible, setIsBottomNavVisible] = React.useState(true);
 
     const [date, setDate] = React.useState(getTodayString());
@@ -1703,12 +1740,12 @@ function App() {
 
                 setAiGeneratedPatterns(newPatterns);
                 setAiGeneratedText(newText);
-                setRecords(prev => {
-                    const updated = prev.map(r => r.id === record.id ? { ...r, aiGeneratedPatterns: newPatterns, aiGeneratedText: newText } : r);
-                    localStorage.setItem('fishing_records', JSON.stringify(updated));
-                    return updated;
-                });
+                const allStored = getAllStoredRecords();
+                const updatedAll = allStored.map(r => r.id === record.id ? { ...r, aiGeneratedPatterns: newPatterns, aiGeneratedText: newText } : r);
+                localStorage.setItem('fishing_records', JSON.stringify(updatedAll));
+                setRecords(prev => prev.map(r => r.id === record.id ? { ...r, aiGeneratedPatterns: newPatterns, aiGeneratedText: newText } : r));
                 setShowAiModal(true);
+                autoBackupToCloudSilently(record.id, updatedAll);
             }
         } catch (e) {
             console.error("AI Generation Error:", e);
@@ -1988,12 +2025,12 @@ function App() {
             setToastMessage('');
 
             setCurrentAnalysis({ record, data: analysisData });
-            setRecords(prev => {
-                const next = prev.map(r => r.id === record.id ? { ...r, aiAnalysisResult: analysisData } : r);
-                localStorage.setItem('fishing_records', JSON.stringify(next));
-                return next;
-            });
+            const allStored = getAllStoredRecords();
+            const updatedAll = allStored.map(r => r.id === record.id ? { ...r, aiAnalysisResult: analysisData } : r);
+            localStorage.setItem('fishing_records', JSON.stringify(updatedAll));
+            setRecords(prev => prev.map(r => r.id === record.id ? { ...r, aiAnalysisResult: analysisData } : r));
             setShowAnalysisModal(true);
+            autoBackupToCloudSilently(record.id, updatedAll);
         } catch (e) {
             console.error("AI Analysis Error:", e);
             const msg = (e && e.message) ? e.message : String(e);
