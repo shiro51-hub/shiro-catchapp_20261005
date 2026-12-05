@@ -617,8 +617,17 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
         });
     };
 
-    const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
-     const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || fallbackGasUrl;
+    const handleFileChange = async (e) => {
+        const fileList = e.target.files;
+        if (!fileList || fileList.length === 0) return;
+
+        const files = Array.from(fileList);
+        const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
+        const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || fallbackGasUrl;
+        if (!endpoint || !endpoint.trim()) {
+            setUploadError('受取URLが未設定です。設定画面の「システム」でGASのURLを登録してください。');
+            return;
+        }
 
         setIsUploading(true);
         setUploadError('');
@@ -1061,7 +1070,15 @@ function App() {
         const list = window.getAiModelList ? window.getAiModelList() : [];
         return list.length > 0 ? list[0].value : '';
     });
+   const [selectedAiModel, setSelectedAiModel] = React.useState(() => {
+        const saved = localStorage.getItem('fishing_ai_model');
+        if (saved) return saved;
+        const list = window.getAiModelList ? window.getAiModelList() : [];
+        return list.length > 0 ? list[0].value : '';
+    });
+    const [toastMessage, setToastMessage] = React.useState('');
     const [gasBackupUrl, setGasBackupUrl] = React.useState(() => localStorage.getItem('fishing_gas_backup_url') || (typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec'));
+    const [cloudSavingId, setCloudSavingId] = React.useState(null);
 
     const getAllStoredRecords = () => {
         try {
