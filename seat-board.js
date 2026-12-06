@@ -74,7 +74,7 @@ let shopLongPressFired = false;
         color: #7dd3fc !important;
       }
 
-      /* 荷物スイッチ（.bag-btn.on）の配色イメージに揃えた最前列上部固定表示 */
+/* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
       #bagFixedTopBanner,
       .bag-mode-fixed-top-banner {
         position: fixed !important;
@@ -87,24 +87,38 @@ let shopLongPressFired = false;
         align-items: center !important;
         justify-content: center !important;
         gap: 2px !important;
-        padding: 8px 14px !important;
+        padding: 9px 14px !important;
         border-radius: 12px !important;
-        background: #0c4a6e !important;
-        border: 1.5px solid #38bdf8 !important;
+        background: var(--bag, #0c4a6e) !important;
+        border: 2.5px solid var(--bag-bd, #38bdf8) !important;
         box-shadow: 0 8px 22px rgba(2, 6, 23, 0.78) !important;
-        color: #f8fafc !important;
+        color: #ffffff !important;
         cursor: pointer !important;
         text-align: center !important;
         line-height: 1.28 !important;
       }
       .bag-mode-fixed-line1 {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
         font-size: 18px !important;
         font-weight: 400 !important;
-        color: #f8fafc !important;
+        color: #ffffff !important;
         letter-spacing: 0.03em !important;
       }
+      .bag-mode-sq-mark {
+        color: var(--bag-tx, #7dd3fc) !important;
+        font-size: 17px !important;
+        font-weight: 400 !important;
+        line-height: 1 !important;
+      }
+      .bag-mode-label-white {
+        color: #ffffff !important;
+        font-weight: 400 !important;
+      }
       .bag-mode-on-chars {
-        color: #7dd3fc !important;
+        color: #fde047 !important;
         font-weight: 400 !important;
       }
       .bag-mode-fixed-line2 {
@@ -112,8 +126,7 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         color: #94a3b8 !important;
         letter-spacing: 0.02em !important;
-      }
-      body.has-bag-fixed-banner #main {
+      }      body.has-bag-fixed-banner #main {
         padding-top: 72px !important;
       }
 
@@ -587,7 +600,7 @@ let shopLongPressFired = false;
   }
 })();
 
-// 最前列上部に固定表示する荷物モード解除帯の同期（スクロールしても消えず、タップでオフ）
+// 最上部に固定表示する荷物モード解除帯の同期（元の荷物オンボタン風・太枠・四角マーク・タップでオフ）
 function syncBagFixedTopBanner() {
   if (typeof document === "undefined") return;
   const cur = getCur();
@@ -605,13 +618,12 @@ function syncBagFixedTopBanner() {
     banner.type = "button";
     banner.id = "bagFixedTopBanner";
     banner.className = "bag-mode-fixed-top-banner";
-    banner.innerHTML = `<span class="bag-mode-fixed-line1">荷物モード<span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
+    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
     banner.onclick = () => turnOffBagModeFromBanner();
     document.body.appendChild(banner);
   }
   document.body.classList.add("has-bag-fixed-banner");
 }
-
 // 見出しなし・黒めの濃紺・大きめの細字カスタム確認ダイアログ
 function showCustomConfirm(message, onOk) {
   let backdrop = document.getElementById("ymConfirmBackdrop");
