@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタン高さ拡大・予約一覧レイアウト強化のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタン高さ拡大・予約一覧レイアウト強化のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -31,7 +31,29 @@ let shopLongPressFired = false;
         letter-spacing: 0.03em !important;
       }
 
-      /* 「メニュー ▲ ○/×」ボタン：明るめの白っぽい枠線 */
+      /* 上部メニュー全体の細文字化 */
+      #staffHeaderBtns,
+      #staffHeaderBtns button,
+      #staffModeBar,
+      #staffModeBar button,
+      #boatTabs,
+      #boatTabs .tab,
+      #boatTabs .tab span,
+      .menu-toggle-btn {
+        font-weight: 400 !important;
+      }
+
+      /* 「読込」「設定」ボタン：元のメニュー枠の色と太さに統一 */
+      #staffHeaderBtns button[onclick*="ocrModal"],
+      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
+      #staffHeaderBtns button[onclick*="settingModal"],
+      #staffHeaderBtns button[onclick*="openModal('settingModal')"],
+      #staffHeaderBtns button {
+        border: 1px solid #334155 !important;
+        box-shadow: none !important;
+      }
+
+      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形＆明るめの白っぽい枠線 */
       #menuToggleBtn,
       .menu-toggle-btn {
         display: inline-flex !important;
@@ -45,30 +67,6 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
-      }
-
-      /* 「読込」「設定」ボタン：元のメニュー枠の色と太さに統一 */
-      #staffHeaderBtns button[onclick*="ocrModal"],
-      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
-      #staffHeaderBtns button[onclick*="settingModal"],
-      #staffHeaderBtns button[onclick*="openModal('settingModal')"],
-      #staffHeaderBtns button {
-        border: 1px solid #334155 !important;
-        box-shadow: none !important;
-      }
-
-      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形 */
-      #menuToggleBtn,
-      .menu-toggle-btn {
-        display: inline-flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 2px !important;
-        padding: 7px 14px !important;
-        min-height: 52px !important;
-        line-height: 1.15 !important;
-        font-weight: 400 !important;
       }
       .menu-toggle-main {
         font-size: 19px !important;
@@ -308,17 +306,16 @@ let shopLongPressFired = false;
         display: block !important;
         margin-bottom: 7px !important;
       }
-      /* 予約一覧上部バー：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り */
-      #guestListModalBody .gs-action-row,
-      #guestListModalBody .gs-action-row.ym-reordered-bar {
+      #guestListModalBody .gs-action-row {
         display: grid !important;
-        grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) !important;
+        grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) !important;
         gap: 6px !important;
         width: 100% !important;
         margin-bottom: 8px !important;
       }
       #guestListModalBody .gs-action-row button,
-      #guestListModalBody .gs-action-row.ym-reordered-bar button {
+      #guestListModalBody .gs-uniform-btn {
+        width: 100% !important;
         min-width: 0 !important;
         padding: 9px 6px !important;
         font-size: 15.5px !important;
@@ -332,12 +329,12 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
         cursor: pointer !important;
       }
-      #guestListModalBody .gs-action-row .ym-sort-tri-btn {
+      #guestListModalBody .gs-action-row button.ym-sort-tri-btn {
         padding: 9px 4px !important;
         font-size: 15px !important;
         letter-spacing: 0.04em !important;
       }
-      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-edit-half-btn.is-active-edit,
+      #guestListModalBody .gs-action-row button.is-active-edit,
       #guestListModalBody .gs-uniform-btn.is-active-edit {
         background: #1e3a8a !important;
         color: #ffffff !important;
@@ -668,38 +665,11 @@ function syncBagFixedTopBanner() {
   document.body.classList.add("has-bag-fixed-banner");
 }
 
-// 予約一覧モーダル：左▲／▼、中「＋ 追加」、右「編集」の並び替え＆人数境目の太めグラデーション区切り線
+// 予約一覧モーダル：ボタンのDOMやテキストを壊さず、人数境目の太めグラデーション区切り線のみ安全に描画
 function enhanceGuestListModalLayout() {
   if (typeof document === "undefined") return;
   const body = document.getElementById("guestListModalBody");
   if (!body) return;
-
-  const actionRow = body.querySelector(".gs-action-row");
-  if (actionRow) {
-    const buttons = [...actionRow.querySelectorAll("button")];
-    const sortBtn = buttons.find(b => /多い順|少ない順|▲|▼/.test(b.textContent || ""));
-    const addBtn = buttons.find(b => /追加/.test(b.textContent || ""));
-    const editBtn = buttons.find(b => /編集/.test(b.textContent || ""));
-
-    if (sortBtn && addBtn && editBtn) {
-      actionRow.classList.add("ym-reordered-bar");
-      sortBtn.classList.add("ym-sort-tri-btn");
-      addBtn.classList.add("ym-add-half-btn");
-      editBtn.classList.add("ym-edit-half-btn");
-
-      const isAsc = /少ない順|▼/.test(sortBtn.textContent || "");
-      sortBtn.textContent = isAsc ? "▼" : "▲";
-      sortBtn.setAttribute("aria-label", isAsc ? "少ない順（現在▼）" : "多い順（現在▲）");
-
-      if (addBtn.textContent && !addBtn.textContent.includes("追加")) {
-        addBtn.textContent = `＋ ${addBtn.textContent.trim()}`;
-      }
-
-      actionRow.appendChild(sortBtn);
-      actionRow.appendChild(addBtn);
-      actionRow.appendChild(editBtn);
-    }
-  }
 
   const listEl = body.querySelector(".g-list-2col");
   if (listEl) {
