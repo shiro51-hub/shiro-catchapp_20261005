@@ -789,23 +789,24 @@ function ensureGuestCardGradientStyles() {
     }
     #guestListModalBody .g-count-group-block + .g-count-group-block {
       position: relative !important;
-      margin-top: 12px !important;
-      padding-top: 12px !important;
+      margin-top: 13px !important;
+      padding-top: 13px !important;
       border-top: none !important;
     }
     #guestListModalBody .g-count-group-block + .g-count-group-block::before {
       content: "" !important;
       position: absolute !important;
       top: 0 !important;
-      left: 4px !important;
-      right: 4px !important;
-      height: 1.5px !important;
+      left: 2px !important;
+      right: 2px !important;
+      height: 3px !important;
+      border-radius: 999px !important;
       background: linear-gradient(
         to right,
         transparent 0%,
-        rgba(100, 116, 139, 0.72) 18%,
+        rgba(56, 189, 248, 0.45) 16%,
         rgba(226, 232, 240, 0.98) 50%,
-        rgba(100, 116, 139, 0.72) 82%,
+        rgba(56, 189, 248, 0.45) 84%,
         transparent 100%
       ) !important;
     }
@@ -1095,11 +1096,12 @@ function renderGuestListModal() {
     listHtml = `<div class="g-count-groups-wrap">${activeBlocksHtml}${cancelledBlockHtml}</div>`;
   }
 
+  const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()">${isAsc ? "▼" : "▲"}</button>`;
   const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
   const editToggleBtnHtml = state.menuCollapsed
     ? ""
     : `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
-  const sortBtnHtml = `<button type="button" class="gs-uniform-btn" onclick="toggleSortOrder()">${isAsc ? "少ない順 ▲" : "多い順 ▼"}</button>`;
+  const actionRowCls = state.menuCollapsed ? "gs-action-row is-collapsed-single" : "gs-action-row";
   const editGuideHtml = (!state.menuCollapsed && state.guestEditMode)
     ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
     : "";
@@ -1132,7 +1134,7 @@ function renderGuestListModal() {
 
   const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（名前あり・未配置 ${unpCnt}名）</button>` : "";
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="gs-action-row">${addBtnHtml}${editToggleBtnHtml}${sortBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}${autoBtnHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}${autoBtnHtml}`;
 }
 
 function renderFishTabsBar() {

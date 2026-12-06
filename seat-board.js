@@ -43,13 +43,10 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-      /* 「読込」「設定」ボタン：元のメニュー枠の色と太さに統一 */
+      /* 「読込」「設定」ボタン：メニューの白枠より控えめで、輪郭がはっきりわかる暗めのグレー */
       #staffHeaderBtns button[onclick*="ocrModal"],
-      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
-      #staffHeaderBtns button[onclick*="settingModal"],
-      #staffHeaderBtns button[onclick*="openModal('settingModal')"],
-      #staffHeaderBtns button {
-        border: 1px solid #334155 !important;
+      #staffHeaderBtns button[onclick*="setupModal"] {
+        border: 1.5px solid #64748b !important;
         box-shadow: none !important;
       }
 
@@ -221,8 +218,8 @@ let shopLongPressFired = false;
         cursor: not-allowed !important;
       }
 
-      /* 上部メニューのフォントサイズ微拡大（「読み込み」「設定」とヘッダータイトルは据え置き） */
-      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('settingModal')"]),
+      /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
+      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]),
       #staffModeBar button {
         font-size: 16.5px !important;
       }
@@ -308,10 +305,13 @@ let shopLongPressFired = false;
       }
       #guestListModalBody .gs-action-row {
         display: grid !important;
-        grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) !important;
+        grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) !important;
         gap: 6px !important;
         width: 100% !important;
         margin-bottom: 8px !important;
+      }
+      #guestListModalBody .gs-action-row.is-collapsed-single {
+        grid-template-columns: 1fr !important;
       }
       #guestListModalBody .gs-action-row button,
       #guestListModalBody .gs-uniform-btn {
@@ -340,14 +340,6 @@ let shopLongPressFired = false;
         color: #ffffff !important;
         border: 2px solid #facc15 !important;
         box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
-      }
-      .ym-group-divider-line {
-        grid-column: 1 / -1 !important;
-        height: 3px !important;
-        margin: 6px 2px !important;
-        border-radius: 999px !important;
-        background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(125, 211, 252, 0.92) 50%, rgba(56, 189, 248, 0.15) 100%) !important;
-        pointer-events: none !important;
       }
       .guest-edit-guide {
         margin: 0 0 8px !important;
@@ -665,36 +657,8 @@ function syncBagFixedTopBanner() {
   document.body.classList.add("has-bag-fixed-banner");
 }
 
-// 予約一覧モーダル：ボタンのDOMやテキストを壊さず、人数境目の太めグラデーション区切り線のみ安全に描画
 function enhanceGuestListModalLayout() {
-  if (typeof document === "undefined") return;
-  const body = document.getElementById("guestListModalBody");
-  if (!body) return;
-
-  const listEl = body.querySelector(".g-list-2col");
-  if (listEl) {
-    listEl.querySelectorAll(".ym-group-divider-line").forEach(el => el.remove());
-
-    const cards = [...listEl.querySelectorAll(".g-card-2col")];
-    let prevCountKey = null;
-
-    cards.forEach(card => {
-      const badge = card.querySelector(".g-cnt-badge");
-      const rawBadgeText = badge ? String(badge.textContent || "").trim() : "";
-      const numMatch = rawBadgeText.match(/\d+/);
-      const groupKey = card.classList.contains("is-cancelled")
-        ? "cancelled"
-        : (numMatch ? `cnt-${numMatch[0]}` : "other");
-
-      if (prevCountKey !== null && prevCountKey !== groupKey) {
-        const divider = document.createElement("div");
-        divider.className = "ym-group-divider-line";
-        divider.setAttribute("aria-hidden", "true");
-        listEl.insertBefore(divider, card);
-      }
-      prevCountKey = groupKey;
-    });
-  }
+  // 予約一覧の描画と区切り線は seat-scan.js の renderGuestListModal() で一元管理
 }
 window.enhanceGuestListModalLayout = enhanceGuestListModalLayout;
 
@@ -1100,9 +1064,6 @@ function installModeAutoOffHooks() {
         if (hadShop) resetShopModeState();
         if (hadBag) deactivateBagMode();
         if (hadShop || hadBag) render();
-      }
-      if (isOpen) {
-        enhanceGuestListModalLayout();
       }
       wasOpen = isOpen;
     });
@@ -2834,7 +2795,6 @@ function render() {
     syncBagFixedTopBanner();
     if (!state.ocrLoaded && cur.guests.length === 0) {
       main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約表の読込</div><div class="empty-ocr-box"><div class="empty-ocr-msg">予約表を読み込んでください</div><div class="empty-ocr-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">手書きの予約表を撮影・選択すると、書かれている釣り物（カワハギ・アジ・アマダイ等、「皮」一文字はカワハギ）と人数・名前・下の記号（C1/T/BY/JK等）をAIが自動で振り分けます。</div><button type="button" class="primary" style="width:100%; padding:15px; font-size:18px; font-weight:400;" onclick="openModal('ocrModal')">予約表の画像から追加する</button></div><button type="button" style="width:100%; padding:13px; font-size:17px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 写真を使わず手入力で1組ずつ追加する</button></div>`;
-      enhanceGuestListModalLayout();
       return;
     }
 
@@ -2878,7 +2838,6 @@ function render() {
         : "";
       return `<div class="${rowCls}" style="${rowStyle}"><div class="verify-info" onclick="openEdit('${g.id}')"><div class="verify-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${isC ? 'text-decoration:line-through; color:#fca5a5;' : (isUnknownName ? 'color:#fecaca;' : '')}"><span>${displayName}</span><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:400; background:${badgeBg}; color:${badgeColor}; ${badgeBorder}">${cntText}</span>${confirmTag}</div>${isC ? `<div class="verify-note" style="color:#fca5a5; font-size:15px; font-weight:400;">✕ キャンセル済</div>` : (tagsHtml ? `<div class="verify-note" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">${tagsHtml}</div>` : `<div style="font-size:15px; font-weight:400; color:var(--sub); margin-top:2px;">メモ・記号なし</div>`)}</div><div class="verify-ctrl"><button type="button" style="padding:8px 14px; font-size:16px; font-weight:400; ${isUnconfirmed ? 'border-color:#ef4444; color:#fecaca;' : ''}" onclick="openEdit('${g.id}')">${isUnconfirmed ? "入力" : "編集"}</button></div></div>`;
     }).join("")}<button type="button" class="success" style="width:100%; padding:15px; font-size:19px; font-weight:400; margin-top:12px;" ${hasUnconfirmed ? "disabled" : ""} onclick="confirmVerifiedGuests()">${hasUnconfirmed ? `未確定の ${unconfirmedGuests.length}件 を入力してから次へ` : `「${cur.fish}」（計${totCnt}名）を確定して船を選ぶ ▶`}</button></div>`;
-    enhanceGuestListModalLayout();
     return;
   }
 
@@ -2907,7 +2866,6 @@ function render() {
     const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
 
     main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（0も入力でき、片舷寄せにできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
-    enhanceGuestListModalLayout();
     return;
   }
 
@@ -3156,7 +3114,6 @@ function render() {
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
-  enhanceGuestListModalLayout();
 
   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
