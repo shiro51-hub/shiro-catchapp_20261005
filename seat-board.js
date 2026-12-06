@@ -2126,12 +2126,12 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
+    const tappedBagDirectly = Boolean(cur && cur.type === "BAG");
 
     // 1. 店取り枠（身代わり枠）のどのマスをタップした場合でも、その枠全体（blockId）を基準に処理する
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
       if (blk) {
-        // 人数がぴったり一致する場合は、どのマス（先頭でも後ろ側でも）を押してもその枠の席だけを正確に本席確定する
         if (blk.actualLen === cnt) {
           const execConfirmExactShopBlock = () => {
             pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
@@ -2158,7 +2158,6 @@ function handleSeatClick(bIdx, sk, idx) {
           }
           return;
         }
-        // 店取り枠の人数より少ない人数（例：6名枠に4名様）を入れる場合は、枠の先頭（ミヨシ側）から詰めて後ろの荷物を巻き込まないようにする
         if (!blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
           seatIdx = blk.indices[0];
         }
@@ -2169,24 +2168,44 @@ function handleSeatClick(bIdx, sk, idx) {
       toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えて左右に分けてください`); return;
     }
 
+    // 連続した「■ 荷物」をタップした場合、つながっている荷物の先頭から人数分を対象にする
+    if (tappedBagDirectly) {
+      let bagStart = seatIdx;
+      while (bagStart > 0 && curSlot.boats[bIdx][sk][bagStart - 1] && curSlot.boats[bIdx][sk][bagStart - 1].type === "BAG") {
+        bagStart--;
+      }
+      let bagEnd = seatIdx;
+      while (bagEnd < currentLen - 1 && curSlot.boats[bIdx][sk][bagEnd + 1] && curSlot.boats[bIdx][sk][bagEnd + 1].type === "BAG") {
+        bagEnd++;
+      }
+      const bagRunLen = bagEnd - bagStart + 1;
+      if (bagRunLen >= cnt) {
+        seatIdx = bagStart;
+      } else if (bagStart + cnt <= currentLen) {
+        seatIdx = bagStart;
+      }
+    }
+
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-    // 後ろ側（オオドモ側）に「■ 荷物」や手動の「店取り」があって突き破る場合は、手前（ミヨシ側）の空席へ自動スライドして荷物を保護する
-    const hasObstacleInRange = (startPos) => {
-      for (let i = startPos; i < startPos + cnt; i++) {
-        const cell = curSlot.boats[bIdx][sk][i];
-        if (!cell) continue;
-        if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
-        if (isMarkSeat(cell) && !cell.autoPlaced) return true;
-      }
-      return false;
-    };
-    if (hasObstacleInRange(st)) {
-      for (let trySt = st - 1; trySt >= 0; trySt--) {
-        if (!hasObstacleInRange(trySt)) {
-          st = trySt;
-          break;
+    // 「■ 荷物」を直接タップした場合は上の空席へスライドせず、その荷物の位置にそのまま確定する
+    if (!tappedBagDirectly) {
+      const hasObstacleInRange = (startPos) => {
+        for (let i = startPos; i < startPos + cnt; i++) {
+          const cell = curSlot.boats[bIdx][sk][i];
+          if (!cell) continue;
+          if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
+          if (isMarkSeat(cell) && !cell.autoPlaced) return true;
+        }
+        return false;
+      };
+      if (hasObstacleInRange(st)) {
+        for (let trySt = st - 1; trySt >= 0; trySt--) {
+          if (!hasObstacleInRange(trySt)) {
+            st = trySt;
+            break;
+          }
         }
       }
     }
@@ -2240,7 +2259,6 @@ function handleSeatClick(bIdx, sk, idx) {
       else if (!cell.autoPlaced) manualShopCount++;
     }
 
-    // 自動再振り分けが成り立たない場合は警告ダイアログを出す
     if (simCheck.active && !simCheck.canRebalance) {
       showCustomConfirm(
         `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
@@ -2267,7 +2285,6 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 再配置可能な自動配置枠や空席への配置は確認ダイアログなしで即確定＆自動再配置を実行
     execAssignGuestGroup();
     return;
   }
