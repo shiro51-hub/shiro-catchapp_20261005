@@ -31,25 +31,30 @@ let shopLongPressFired = false;
         letter-spacing: 0.03em !important;
       }
 
-      /* 上部メニュー全体の細文字化 */
-      #staffHeaderBtns,
-      #staffHeaderBtns button,
-      #staffModeBar,
-      #staffModeBar button,
-      #boatTabs,
-      #boatTabs .tab,
-      #boatTabs .tab span,
+      /* 「メニュー ▲ ○/×」ボタン：明るめの白っぽい枠線 */
+      #menuToggleBtn,
       .menu-toggle-btn {
+        display: inline-flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 7px 14px !important;
+        min-height: 52px !important;
+        line-height: 1.15 !important;
         font-weight: 400 !important;
+        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
       }
 
-      /* 「読み込み」「設定」ボタンの明るめの白っぽい縁取り */
+      /* 「読込」「設定」ボタン：元のメニュー枠の色と太さに統一 */
       #staffHeaderBtns button[onclick*="ocrModal"],
       #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
       #staffHeaderBtns button[onclick*="settingModal"],
-      #staffHeaderBtns button[onclick*="openModal('settingModal')"] {
-        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+      #staffHeaderBtns button[onclick*="openModal('settingModal')"],
+      #staffHeaderBtns button {
+        border: 1px solid #334155 !important;
+        box-shadow: none !important;
       }
 
       /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形 */
@@ -303,18 +308,17 @@ let shopLongPressFired = false;
         display: block !important;
         margin-bottom: 7px !important;
       }
+      /* 予約一覧上部バー：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り */
       #guestListModalBody .gs-action-row,
       #guestListModalBody .gs-action-row.ym-reordered-bar {
         display: grid !important;
-        grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) !important;
+        grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) !important;
         gap: 6px !important;
         width: 100% !important;
         margin-bottom: 8px !important;
       }
-      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-sort-tri-btn,
-      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-add-half-btn,
-      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-edit-half-btn,
-      #guestListModalBody .gs-uniform-btn {
+      #guestListModalBody .gs-action-row button,
+      #guestListModalBody .gs-action-row.ym-reordered-bar button {
         min-width: 0 !important;
         padding: 9px 6px !important;
         font-size: 15.5px !important;
@@ -323,12 +327,12 @@ let shopLongPressFired = false;
         border-radius: 10px !important;
         background: #1e293b !important;
         color: #f8fafc !important;
-        border: 1.5px solid rgba(226, 232, 240, 0.78) !important;
+        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
         text-align: center !important;
         white-space: nowrap !important;
         cursor: pointer !important;
       }
-      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-sort-tri-btn {
+      #guestListModalBody .gs-action-row .ym-sort-tri-btn {
         padding: 9px 4px !important;
         font-size: 15px !important;
         letter-spacing: 0.04em !important;
