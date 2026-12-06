@@ -524,7 +524,6 @@ function startWithDraft() {
   const orderedDraft = sortBoatsByStandardOrder(draftBoats);
   const oldMap = new Map(cur.boats.map(b => [b.name, b]));
 
-  // 外された船に確定済み・店取り・荷物が残っていないか確認
   for (const [oldName, oldBoat] of oldMap.entries()) {
     if (!orderedDraft.some(d => d.name === oldName)) {
       const hasOccupied = [...(oldBoat.leftSeats || []), ...(oldBoat.rightSeats || [])].some(c => c !== null);
@@ -1314,7 +1313,7 @@ function saveEdit() {
   if (!found) return;
 
   pushUndo(`${name}様の予約修正`);
-  removeGuestFromSlot(found.slot, id);
+  const targetId = String(id);
 
   if (found.fish === nextFish) {
     found.guest.name = name;
@@ -1322,9 +1321,49 @@ function saveEdit() {
     found.guest.subText = subText;
     found.guest.count = count;
     found.guest.note = note;
+
+    // すでに座席表に入っている席の位置は消さずに維持し、名前・人数・メモだけをそのまま更新する
+    const orderedBoats = sortBoatsByStandardOrder(found.slot.boats || []);
+    const assignedLocs = [];
+    const shopLocs = [];
+    orderedBoats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+      (b[sk] || []).forEach((c, idx) => {
+        if (!c) return;
+        if (c.type === "ASSIGNED" && String(c.guestId) === targetId) {
+          assignedLocs.push({ seats: b[sk], idx, cell: c });
+        } else if (isShopSeat(c) && String(c.holderId) === targetId) {
+          shopLocs.push({ seats: b[sk], idx, cell: c });
+        }
+      });
+    }));
+
+    // 人数を減らした場合は後ろ側（オオドモ側）の余分な席だけを空席に戻し、残りの席は維持する
+    if (assignedLocs.length > count) {
+      const toRemove = assignedLocs.slice(count);
+      toRemove.forEach(loc => { loc.seats[loc.idx] = null; });
+    }
+    const keptAssigned = assignedLocs.slice(0, count);
+    keptAssigned.forEach(loc => {
+      const hadSplitSuffix = /\(分\)$/.test(String(loc.cell.name || ""));
+      loc.cell.name = hadSplitSuffix ? `${name}(分)` : name;
+      loc.cell.count = count;
+      loc.cell.note = note;
+    });
+
+    // 名前付き店取り枠が入っていた場合も同様に名前・人数を更新し、余分な後ろ側だけを解除する
+    if (shopLocs.length > count) {
+      const toRemoveShop = shopLocs.slice(count);
+      toRemoveShop.forEach(loc => { loc.seats[loc.idx] = null; });
+    }
+    const keptShop = shopLocs.slice(0, count);
+    keptShop.forEach(loc => {
+      loc.cell.holderName = name;
+      loc.cell.holderCount = count;
+    });
   } else {
+    removeGuestFromSlot(found.slot, id);
     clearMarksForGuestInSlot(found.slot, id);
-    found.slot.guests = found.slot.guests.filter(x => String(x.id) !== String(id));
+    found.slot.guests = found.slot.guests.filter(x => String(x.id) !== targetId);
     if (!state.fishData[nextFish]) {
       state.fishData[nextFish] = createEmptyFishSlot(nextFish);
       if (!state.fishList.includes(nextFish)) state.fishList.push(nextFish);
