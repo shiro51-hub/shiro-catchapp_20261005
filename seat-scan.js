@@ -309,7 +309,6 @@ function toggleGuestListModal() {
 }
 
 function toggleGuestEditMode() {
-  if (state.menuCollapsed) return;
   state.guestEditMode = !state.guestEditMode;
   renderGuestListModal();
   if (state.guestEditMode) {
@@ -1024,7 +1023,6 @@ function renderGuestListModal() {
   const body = document.getElementById("guestListModalBody"), origBtn = document.getElementById("modalOrigImgBtn");
   origBtn.style.opacity = (lastOcrImageDataUrl || state.ocrImage) ? "1" : "0.45";
 
-  if (state.menuCollapsed) state.guestEditMode = false;
   body.classList.toggle("is-edit-mode", Boolean(state.guestEditMode));
 
   const activeGuests = getActiveGuests(cur);
@@ -1105,12 +1103,10 @@ function renderGuestListModal() {
   }
 
   const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()">${isAsc ? "▼" : "▲"}</button>`;
-  const addBtnHtml = state.menuCollapsed ? "" : `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
-  const editToggleBtnHtml = state.menuCollapsed
-    ? ""
-    : `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
-  const actionRowCls = state.menuCollapsed ? "gs-action-row is-collapsed-single" : "gs-action-row";
-  const editGuideHtml = (!state.menuCollapsed && state.guestEditMode)
+  const addBtnHtml = `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
+  const editToggleBtnHtml = `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
+  const actionRowCls = "gs-action-row";
+  const editGuideHtml = state.guestEditMode
     ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
     : "";
 
