@@ -2126,29 +2126,36 @@ function handleSeatClick(bIdx, sk, idx) {
 
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
 
-    // 1. 人数がぴったり一致する店取り枠への本席確定
+    // 1. 店取り枠（身代わり枠）のどのマスをタップした場合でも、その枠全体（blockId）を基準に処理する
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
-      if (blk && blk.actualLen === cnt) {
-        showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, () => {
-          pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
-          removeGuest(g.id);
-          blk.locs.forEach(loc => {
-            curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
-              type: "ASSIGNED",
-              guestId: String(g.id),
-              name: g.name,
-              count: cnt,
-              note: g.note,
-              autoAssigned: false
-            };
+      if (blk) {
+        // 人数がぴったり一致する場合は、どのマス（先頭でも後ろ側でも）を押してもその枠の席だけを正確に本席確定する
+        if (blk.actualLen === cnt) {
+          showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, () => {
+            pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
+            removeGuest(g.id);
+            blk.locs.forEach(loc => {
+              curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+                type: "ASSIGNED",
+                guestId: String(g.id),
+                name: g.name,
+                count: cnt,
+                note: g.note,
+                autoAssigned: false
+              };
+            });
+            state.selId = null;
+            state.customSplitMode = false;
+            save(); render();
+            toast(`${g.name}様(${cnt}名)を本席確定しました`);
           });
-          state.selId = null;
-          state.customSplitMode = false;
-          save(); render();
-          toast(`${g.name}様(${cnt}名)を本席確定しました`);
-        });
-        return;
+          return;
+        }
+        // 店取り枠の人数より少ない人数（例：5名枠に2名様）を入れる場合は、枠の先頭（ミヨシ側）から詰めて後ろの荷物を巻き込まないようにする
+        if (!blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
+          seatIdx = blk.indices[0];
+        }
       }
     }
 
@@ -2158,6 +2165,26 @@ function handleSeatClick(bIdx, sk, idx) {
 
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
+
+    // 後ろ側（オオドモ側）に「■ 荷物」や他人の「店取り」があって突き破る場合は、手前（ミヨシ側）の空席へ自動スライドして荷物を保護する
+    const hasObstacleInRange = (startPos) => {
+      for (let i = startPos; i < startPos + cnt; i++) {
+        const cell = curSlot.boats[bIdx][sk][i];
+        if (!cell) continue;
+        if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
+        if (isMarkSeat(cell)) return true;
+      }
+      return false;
+    };
+    if (hasObstacleInRange(st)) {
+      for (let trySt = st - 1; trySt >= 0; trySt--) {
+        if (!hasObstacleInRange(trySt)) {
+          st = trySt;
+          break;
+        }
+      }
+    }
+
     const ev = evalPlace(bIdx, sk, st, g);
     if (!ev.valid) {
       toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由配置」に切り替えてください`); return;
