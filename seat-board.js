@@ -856,6 +856,30 @@ function normalizeGuests(list) {
 function isMarkSeat(c) { return c && (c.type === "BAG" || c.type === "SHOP" || c.type === "HOLD"); }
 function isShopSeat(c) { return c && (c.type === "SHOP" || c.type === "HOLD"); }
 
+// 確定済みのお客様（オオドモ含む）・店取り・荷物を一切削除せず、途中の純粋な空席（null）だけを後ろ側から間引いて定員を減らす
+function shrinkSeatsPreservingOccupied(seatsArr, targetLen) {
+  const arr = [...(seatsArr || [])];
+  const needRemove = arr.length - Number(targetLen);
+  if (needRemove <= 0) {
+    while (arr.length < targetLen) arr.push(null);
+    return { ok: true, seats: arr };
+  }
+  const emptyIndices = [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i] === null) {
+      emptyIndices.push(i);
+      if (emptyIndices.length === needRemove) break;
+    }
+  }
+  if (emptyIndices.length < needRemove) {
+    const occupiedCount = arr.filter(c => c !== null).length;
+    return { ok: false, occupiedCount, emptyCount: emptyIndices.length };
+  }
+  const removeSet = new Set(emptyIndices);
+  const nextSeats = arr.filter((_, idx) => !removeSet.has(idx));
+  return { ok: true, seats: nextSeats };
+}
+
 function resetShopModeState() {
   if (state.markMode === "SHOP") state.markMode = null;
   state.shopSlotSize = null;
@@ -1085,8 +1109,6 @@ function removeExcessShopBlocksBySize(size) {
 }
 
 // 任意の slot クローン上で複数人枠（2名以上）を自動再計算する共通エンジン
-// ・持ち主不明の「■ 荷物」は「未着1名分の消化」として差し引きつつ、席自体は固定保護
-// ・25号船 → 27号船 の順で優先配船し、全船共通でミヨシOK・オオドモ回避
 function computeMultiShopPlacementOnSlot(targetSlot) {
   clearAutoPlacedShopBlocksInSlot(targetSlot);
 
@@ -1106,7 +1128,6 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
   const singleItem = frameSummary.find(item => item.size === 1);
   const rawSingleRem = singleItem ? singleItem.remGroups : 0;
-  // 持ち主不明の「■ 荷物」は、未着の1名様がすでに席を取っているとみなして差し引く
   const unnamedBags = countUnnamedBagSeatsInSlot(targetSlot);
   const effectiveSingleReserve = Math.max(0, rawSingleRem - unnamedBags);
 
@@ -1532,10 +1553,8 @@ function deleteSeatAt(bIdx, sk, index) {
   if (b[sk].length <= 1) { toast("最低1席は必要です"); return; }
   const target = b[sk][index];
   if (target && target.type === "ASSIGNED") { toast(`${index + 1}番には ${target.name}様 が座っているため削除できません（先に移動か解除してください）`); return; }
-  const msg = isMarkSeat(target)
-    ? `${b.name} ${sideLabel}${index + 1}番には「${formatMarkLabel(target)}」が入っています。この席ごと削除して後ろを詰めますか？`
-    : `${b.name} ${sideLabel}${index + 1}番の席を削除して、後ろの席を1つずつ前へ詰めますか？`;
-  showCustomConfirm(msg, () => {
+  if (isMarkSeat(target)) { toast(`${index + 1}番には「${formatMarkLabel(target)}」が入っているため削除できません（先に解除してください）`); return; }
+  showCustomConfirm(`${b.name} ${sideLabel}${index + 1}番の空席を削除して、後ろの席を1つずつ前へ詰めますか？`, () => {
     pushUndo(`${b.name} ${sideLabel}${index + 1}番を削除`);
     b[sk].splice(index, 1); b[capKey] = b[sk].length; save(); render();
     toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
@@ -2074,7 +2093,6 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       };
 
-      // 最後の1席を確定するタイミングで自動配置枠があれば再振り分け可否を事前確認
       const simCheck = (afterCnt >= Number(g.count))
         ? simulatePlacementWithAutoRebalance(curSlot, applyCustomSingleSeat)
         : { active: false, canRebalance: true, unplacedSizes: [] };
@@ -2108,7 +2126,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
 
-    // 1. 人数がぴったり一致する店取り枠への本席確定（この場合は残りの自動枠の再振り分け不要）
+    // 1. 人数がぴったり一致する店取り枠への本席確定
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
       if (blk && blk.actualLen === cnt) {
@@ -2160,7 +2178,6 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    // 人数が合わない枠や空席・荷物席に配置するとき、自動配置枠があれば裏側で再振り分けを事前シミュレーション
     const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyGroupPlacementToSlot);
 
     const execAssignGuestGroup = () => {
@@ -2181,7 +2198,6 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    // 範囲内の「■ 荷物」と「店取り枠」をチェック
     let bagCount = 0;
     let shopCount = 0;
     for (let i = st; i < st + cnt; i++) {
@@ -2191,7 +2207,6 @@ function handleSeatClick(bIdx, sk, idx) {
       else shopCount++;
     }
 
-    // 自動再振り分けが成り立たない場合は最優先で警告表示
     if (simCheck.active && !simCheck.canRebalance) {
       showCustomConfirm(
         `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
@@ -2205,7 +2220,6 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 持ち主不明の「■ 荷物」のみの席をタップした場合はワンタップでそのまま上書き確定
     if (bagCount > 0 && shopCount === 0) {
       const bagLabel = cnt === 1
         ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
@@ -2375,6 +2389,7 @@ function getGuestAssignedBoats(guestId) {
 
 function changeCap(bIdx, side, d) {
   const cur = getCur(), b = cur.boats[bIdx], k = side === "left" ? "leftCap" : "rightCap", sk = side === "left" ? "leftSeats" : "rightSeats";
+  const sideLabel = side === "left" ? "左舷" : "右舷";
   const nxt = Number(b[k]) + d;
   if (nxt < 0 || nxt > 15) return;
   if (nxt === 0) {
@@ -2382,24 +2397,38 @@ function changeCap(bIdx, side, d) {
     if (otherCap <= 0) { toast("左右の両方を0にはできません"); return; }
   }
   if (d < 0) {
-    const lastSeat = b[sk][b[sk].length - 1];
-    if (lastSeat && lastSeat.type === "ASSIGNED") { toast(`一番後ろに ${lastSeat.name}様 が座っているため減らせません`); return; }
+    const shrinkRes = shrinkSeatsPreservingOccupied(b[sk], nxt);
+    if (!shrinkRes.ok) {
+      toast(`${b.name} ${sideLabel}には確定済み・店取り・荷物が${shrinkRes.occupiedCount}席入っているため減らせません`);
+      return;
+    }
+    pushUndo(`${b.name}の人数変更`);
+    b[k] = nxt;
+    b[sk] = shrinkRes.seats;
+    save(); render();
+    return;
   }
   pushUndo(`${b.name}の人数変更`);
   b[k] = nxt;
   while (b[sk].length < nxt) b[sk].push(null);
-  if (b[sk].length > nxt) b[sk].length = nxt;
   save(); render();
 }
 
 function swapCaps(bIdx) {
-  const cur = getCur(), b = cur.boats[bIdx], tmp = Number(b.leftCap);
+  const cur = getCur(), b = cur.boats[bIdx];
+  const nextLeftCap = Number(b.rightCap);
+  const nextRightCap = Number(b.leftCap);
+  const leftRes = shrinkSeatsPreservingOccupied(b.leftSeats, nextLeftCap);
+  const rightRes = shrinkSeatsPreservingOccupied(b.rightSeats, nextRightCap);
+  if (!leftRes.ok || !rightRes.ok) {
+    toast("確定済み・店取り・荷物の席数が移動先の定員を超えるため入れ替えできません");
+    return;
+  }
   pushUndo(`${b.name}の左右入替`);
-  b.leftCap = Number(b.rightCap); b.rightCap = tmp;
-  while (b.leftSeats.length < b.leftCap) b.leftSeats.push(null);
-  b.leftSeats.length = b.leftCap;
-  while (b.rightSeats.length < b.rightCap) b.rightSeats.push(null);
-  b.rightSeats.length = b.rightCap;
+  b.leftCap = nextLeftCap;
+  b.rightCap = nextRightCap;
+  b.leftSeats = leftRes.seats;
+  b.rightSeats = rightRes.seats;
   save(); render(); toast("左右の定員を入れ替えました");
 }
 

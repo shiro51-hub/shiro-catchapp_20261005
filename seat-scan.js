@@ -406,8 +406,18 @@ function confirmVerifiedGuests() {
 
 function toggleDraftBoat(name) {
   const idx = draftBoats.findIndex(b => b.name === name);
-  if (idx >= 0) draftBoats.splice(idx, 1);
-  else {
+  if (idx >= 0) {
+    const cur = getCur();
+    const existingBoat = (cur.boats || []).find(b => b.name === name);
+    if (existingBoat) {
+      const hasOccupied = [...(existingBoat.leftSeats || []), ...(existingBoat.rightSeats || [])].some(c => c !== null);
+      if (hasOccupied) {
+        toast(`${name} には確定済み・店取り・荷物が残っているため外せません（先に座席を空にしてください）`);
+        return;
+      }
+    }
+    draftBoats.splice(idx, 1);
+  } else {
     draftBoats.push({ name, leftCap: 0, rightCap: 0 });
     draftBoats = sortBoatsByStandardOrder(draftBoats);
   }
@@ -513,16 +523,41 @@ function startWithDraft() {
 
   const orderedDraft = sortBoatsByStandardOrder(draftBoats);
   const oldMap = new Map(cur.boats.map(b => [b.name, b]));
-  cur.boats = orderedDraft.map(b => {
-    const lc = Math.max(0, Number(b.leftCap) || 0), rc = Math.max(0, Number(b.rightCap) || 0), old = oldMap.get(b.name);
-    if (old) {
-      const ls = [...old.leftSeats]; while (ls.length < lc) ls.push(null); if (ls.length > lc) ls.length = lc;
-      const rs = [...old.rightSeats]; while (rs.length < rc) rs.push(null); if (rs.length > rc) rs.length = rc;
-      return { name: b.name, leftCap: lc, rightCap: rc, leftSeats: ls, rightSeats: rs };
-    }
-    return { name: b.name, leftCap: lc, rightCap: rc, leftSeats: Array(lc).fill(null), rightSeats: Array(rc).fill(null) };
-  });
 
+  // 外された船に確定済み・店取り・荷物が残っていないか確認
+  for (const [oldName, oldBoat] of oldMap.entries()) {
+    if (!orderedDraft.some(d => d.name === oldName)) {
+      const hasOccupied = [...(oldBoat.leftSeats || []), ...(oldBoat.rightSeats || [])].some(c => c !== null);
+      if (hasOccupied) {
+        toast(`${oldName} には確定済み・店取り・荷物が残っているため外せません`);
+        return;
+      }
+    }
+  }
+
+  const nextBoats = [];
+  for (const b of orderedDraft) {
+    const lc = Math.max(0, Number(b.leftCap) || 0);
+    const rc = Math.max(0, Number(b.rightCap) || 0);
+    const old = oldMap.get(b.name);
+    if (old) {
+      const leftRes = shrinkSeatsPreservingOccupied(old.leftSeats, lc);
+      if (!leftRes.ok) {
+        toast(`${b.name} 左舷には確定済み・店取り・荷物が${leftRes.occupiedCount}席入っているため ${lc}席 に減らせません`);
+        return;
+      }
+      const rightRes = shrinkSeatsPreservingOccupied(old.rightSeats, rc);
+      if (!rightRes.ok) {
+        toast(`${b.name} 右舷には確定済み・店取り・荷物が${rightRes.occupiedCount}席入っているため ${rc}席 に減らせません`);
+        return;
+      }
+      nextBoats.push({ name: b.name, leftCap: lc, rightCap: rc, leftSeats: leftRes.seats, rightSeats: rightRes.seats });
+    } else {
+      nextBoats.push({ name: b.name, leftCap: lc, rightCap: rc, leftSeats: Array(lc).fill(null), rightSeats: Array(rc).fill(null) });
+    }
+  }
+
+  cur.boats = nextBoats;
   cur.step = "seats";
   cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
   save(); render();
