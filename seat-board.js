@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -81,6 +81,47 @@ let shopLongPressFired = false;
       }
       #menuToggleBtn.collapsed .menu-toggle-sub {
         color: #7dd3fc !important;
+      }
+
+      /* 画面最下部「予約一覧 （釣り物）」「座席管理 （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
+      #quickGuestBtn,
+      .quick-guest-btn,
+      .quick-guest-btn.is-open {
+        background: #0c1e3e !important;
+        border: 2px solid #facc15 !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
+      }
+      #quickGuestBtn .qg-row-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        width: 100% !important;
+      }
+      #quickGuestBtn .qg-nav-ico {
+        width: 23px !important;
+        height: 23px !important;
+        flex-shrink: 0 !important;
+        color: #fde047 !important;
+      }
+      #quickGuestBtn .qg-main-label {
+        font-size: 21px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.08em !important;
+        color: #ffffff !important;
+        line-height: 1.2 !important;
+      }
+      #quickGuestBtn .qg-fish-paren {
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.02em !important;
+        color: #cbd5e1 !important;
+        line-height: 1.2 !important;
+        margin-left: -3px !important;
+      }
+      #quickGuestToggleState {
+        display: none !important;
       }
 
       /* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */

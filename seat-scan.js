@@ -322,12 +322,20 @@ function updateBottomGuestBarDisplay() {
   const m = document.getElementById("guestListModal");
   const isOpen = m && m.classList.contains("open");
   const btn = document.getElementById("quickGuestBtn");
-  const titleEl = document.getElementById("quickGuestBtnText");
-  const stateEl = document.getElementById("quickGuestToggleState");
+  if (!btn) return;
 
-  if (titleEl) titleEl.textContent = `予約一覧 ${cur.fish}`;
-  if (stateEl) stateEl.textContent = isOpen ? "非表示" : "表示";
-  if (btn) btn.classList.toggle("is-open", Boolean(isOpen));
+  btn.classList.toggle("is-open", Boolean(isOpen));
+  const rowTop = btn.querySelector(".qg-row-top");
+  if (!rowTop) return;
+
+  const listIconSvg = `<svg class="ico qg-nav-ico" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>`;
+  const boatIconSvg = `<svg class="ico qg-nav-ico" viewBox="0 0 24 24"><path d="M2 20c2-1 4-1 6 0s4 1 6 0 4-1 6 0" /><path d="M4 15h16l-2-5H6l-2 5z" /><path d="M12 10V4l4 3-4 3" /></svg>`;
+
+  if (isOpen) {
+    rowTop.innerHTML = `${boatIconSvg}<span class="qg-main-label">座席管理</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
+  } else {
+    rowTop.innerHTML = `${listIconSvg}<span class="qg-main-label">予約一覧</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
+  }
 }
 
 function goStep(stepName) {
