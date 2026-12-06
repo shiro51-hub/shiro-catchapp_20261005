@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタン高さ拡大・予約一覧レイアウト強化のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -41,6 +41,15 @@ let shopLongPressFired = false;
       #boatTabs .tab span,
       .menu-toggle-btn {
         font-weight: 400 !important;
+      }
+
+      /* 「読み込み」「設定」ボタンの明るめの白っぽい縁取り */
+      #staffHeaderBtns button[onclick*="ocrModal"],
+      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
+      #staffHeaderBtns button[onclick*="settingModal"],
+      #staffHeaderBtns button[onclick*="openModal('settingModal')"] {
+        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
       }
 
       /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形 */
@@ -74,7 +83,7 @@ let shopLongPressFired = false;
         color: #7dd3fc !important;
       }
 
-/* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
+      /* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
       #bagFixedTopBanner,
       .bag-mode-fixed-top-banner {
         position: fixed !important;
@@ -126,7 +135,8 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         color: #94a3b8 !important;
         letter-spacing: 0.02em !important;
-      }      body.has-bag-fixed-banner #main {
+      }
+      body.has-bag-fixed-banner #main {
         padding-top: 72px !important;
       }
 
@@ -149,29 +159,35 @@ let shopLongPressFired = false;
         border: 2px solid #facc15 !important;
       }
 
-      /* 店取りパネル・予約一覧内の複数人枠自動配置・再度割り振り・自動枠解除ボタン */
+      /* 店取りパネル・予約一覧内の複数人枠自動配置・再度割り振り・自動枠解除ボタン（高さ拡大版） */
       .shop-auto-actions-wrap {
         display: flex !important;
         flex-direction: column !important;
-        gap: 7px !important;
-        margin-top: 8px !important;
+        gap: 9px !important;
+        margin-top: 10px !important;
       }
       .shop-auto-actions-row {
         display: grid !important;
         grid-template-columns: 1.35fr 1fr !important;
-        gap: 7px !important;
+        gap: 8px !important;
       }
       .shop-auto-place-btn {
         width: 100% !important;
-        padding: 12px 12px !important;
-        font-size: 17px !important;
+        min-height: 54px !important;
+        padding: 15px 14px !important;
+        font-size: 17.5px !important;
         font-weight: 400 !important;
+        line-height: 1.3 !important;
         letter-spacing: 0.02em !important;
         color: #ffffff !important;
         background: #0f254e !important;
         border: 1.5px solid #38bdf8 !important;
-        border-radius: 12px !important;
+        border-radius: 13px !important;
         cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
       }
       .shop-auto-place-btn.is-recalc {
         background: #172554 !important;
@@ -180,15 +196,21 @@ let shopLongPressFired = false;
       }
       .shop-auto-clear-btn {
         width: 100% !important;
-        padding: 12px 10px !important;
-        font-size: 16px !important;
+        min-height: 54px !important;
+        padding: 15px 12px !important;
+        font-size: 16.5px !important;
         font-weight: 400 !important;
+        line-height: 1.3 !important;
         letter-spacing: 0.02em !important;
         color: #e2e8f0 !important;
         background: rgba(15, 23, 42, 0.85) !important;
         border: 1px solid #64748b !important;
-        border-radius: 12px !important;
+        border-radius: 13px !important;
         cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
       }
       .shop-auto-place-btn:disabled,
       .shop-auto-clear-btn:disabled {
@@ -273,7 +295,7 @@ let shopLongPressFired = false;
         pointer-events: none !important;
       }
 
-      /* 予約一覧モーダル：均等3分割グレー統一バー・左端固定人数バッジ・右隣名前2段高さ */
+      /* 予約一覧モーダル：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り・左端固定人数バッジ・右隣名前2段高さ */
       #guestListModalBody .gs-top-action {
         margin-bottom: 6px !important;
       }
@@ -281,16 +303,7 @@ let shopLongPressFired = false;
         display: block !important;
         margin-bottom: 7px !important;
       }
-      /* 「読み込み」「設定」ボタンの明るめの白っぽい縁取り */
-      #staffHeaderBtns button[onclick*="ocrModal"],
-      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
-      #staffHeaderBtns button[onclick*="settingModal"],
-      #staffHeaderBtns button[onclick*="openModal('settingModal')"] {
-        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
-      }
-
-      /* 予約一覧上部バー：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り */
+      #guestListModalBody .gs-action-row,
       #guestListModalBody .gs-action-row.ym-reordered-bar {
         display: grid !important;
         grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) !important;
@@ -327,8 +340,6 @@ let shopLongPressFired = false;
         border: 2px solid #facc15 !important;
         box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
       }
-
-      /* 予約一覧の人数ごとの境にあるグラデーション実線（少し太め） */
       .ym-group-divider-line {
         grid-column: 1 / -1 !important;
         height: 3px !important;
@@ -336,12 +347,6 @@ let shopLongPressFired = false;
         border-radius: 999px !important;
         background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(125, 211, 252, 0.92) 50%, rgba(56, 189, 248, 0.15) 100%) !important;
         pointer-events: none !important;
-      }
-      #guestListModalBody .gs-uniform-btn.is-active-edit {
-        background: #1e3a8a !important;
-        color: #ffffff !important;
-        border: 1.5px solid #facc15 !important;
-        box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
       }
       .guest-edit-guide {
         margin: 0 0 8px !important;
@@ -658,6 +663,67 @@ function syncBagFixedTopBanner() {
   }
   document.body.classList.add("has-bag-fixed-banner");
 }
+
+// 予約一覧モーダル：左▲／▼、中「＋ 追加」、右「編集」の並び替え＆人数境目の太めグラデーション区切り線
+function enhanceGuestListModalLayout() {
+  if (typeof document === "undefined") return;
+  const body = document.getElementById("guestListModalBody");
+  if (!body) return;
+
+  const actionRow = body.querySelector(".gs-action-row");
+  if (actionRow) {
+    const buttons = [...actionRow.querySelectorAll("button")];
+    const sortBtn = buttons.find(b => /多い順|少ない順|▲|▼/.test(b.textContent || ""));
+    const addBtn = buttons.find(b => /追加/.test(b.textContent || ""));
+    const editBtn = buttons.find(b => /編集/.test(b.textContent || ""));
+
+    if (sortBtn && addBtn && editBtn) {
+      actionRow.classList.add("ym-reordered-bar");
+      sortBtn.classList.add("ym-sort-tri-btn");
+      addBtn.classList.add("ym-add-half-btn");
+      editBtn.classList.add("ym-edit-half-btn");
+
+      const isAsc = /少ない順|▼/.test(sortBtn.textContent || "");
+      sortBtn.textContent = isAsc ? "▼" : "▲";
+      sortBtn.setAttribute("aria-label", isAsc ? "少ない順（現在▼）" : "多い順（現在▲）");
+
+      if (addBtn.textContent && !addBtn.textContent.includes("追加")) {
+        addBtn.textContent = `＋ ${addBtn.textContent.trim()}`;
+      }
+
+      actionRow.appendChild(sortBtn);
+      actionRow.appendChild(addBtn);
+      actionRow.appendChild(editBtn);
+    }
+  }
+
+  const listEl = body.querySelector(".g-list-2col");
+  if (listEl) {
+    listEl.querySelectorAll(".ym-group-divider-line").forEach(el => el.remove());
+
+    const cards = [...listEl.querySelectorAll(".g-card-2col")];
+    let prevCountKey = null;
+
+    cards.forEach(card => {
+      const badge = card.querySelector(".g-cnt-badge");
+      const rawBadgeText = badge ? String(badge.textContent || "").trim() : "";
+      const numMatch = rawBadgeText.match(/\d+/);
+      const groupKey = card.classList.contains("is-cancelled")
+        ? "cancelled"
+        : (numMatch ? `cnt-${numMatch[0]}` : "other");
+
+      if (prevCountKey !== null && prevCountKey !== groupKey) {
+        const divider = document.createElement("div");
+        divider.className = "ym-group-divider-line";
+        divider.setAttribute("aria-hidden", "true");
+        listEl.insertBefore(divider, card);
+      }
+      prevCountKey = groupKey;
+    });
+  }
+}
+window.enhanceGuestListModalLayout = enhanceGuestListModalLayout;
+
 // 見出しなし・黒めの濃紺・大きめの細字カスタム確認ダイアログ
 function showCustomConfirm(message, onOk) {
   let backdrop = document.getElementById("ymConfirmBackdrop");
@@ -996,7 +1062,7 @@ function shrinkSeatsPreservingOccupied(seatsArr, targetLen) {
   return { ok: true, seats: nextSeats };
 }
 
-// 荷物モードをOFFにする共通ヘルパー（最前列固定帯も同時に消える）
+// 荷物モードをOFFにする共通ヘルパー（最上部固定帯も同時に消える）
 function deactivateBagMode() {
   if (state.markMode === "BAG") {
     state.markMode = null;
@@ -1060,6 +1126,9 @@ function installModeAutoOffHooks() {
         if (hadShop) resetShopModeState();
         if (hadBag) deactivateBagMode();
         if (hadShop || hadBag) render();
+      }
+      if (isOpen) {
+        enhanceGuestListModalLayout();
       }
       wasOpen = isOpen;
     });
@@ -2791,6 +2860,7 @@ function render() {
     syncBagFixedTopBanner();
     if (!state.ocrLoaded && cur.guests.length === 0) {
       main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約表の読込</div><div class="empty-ocr-box"><div class="empty-ocr-msg">予約表を読み込んでください</div><div class="empty-ocr-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">手書きの予約表を撮影・選択すると、書かれている釣り物（カワハギ・アジ・アマダイ等、「皮」一文字はカワハギ）と人数・名前・下の記号（C1/T/BY/JK等）をAIが自動で振り分けます。</div><button type="button" class="primary" style="width:100%; padding:15px; font-size:18px; font-weight:400;" onclick="openModal('ocrModal')">予約表の画像から追加する</button></div><button type="button" style="width:100%; padding:13px; font-size:17px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 写真を使わず手入力で1組ずつ追加する</button></div>`;
+      enhanceGuestListModalLayout();
       return;
     }
 
@@ -2834,6 +2904,7 @@ function render() {
         : "";
       return `<div class="${rowCls}" style="${rowStyle}"><div class="verify-info" onclick="openEdit('${g.id}')"><div class="verify-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${isC ? 'text-decoration:line-through; color:#fca5a5;' : (isUnknownName ? 'color:#fecaca;' : '')}"><span>${displayName}</span><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:400; background:${badgeBg}; color:${badgeColor}; ${badgeBorder}">${cntText}</span>${confirmTag}</div>${isC ? `<div class="verify-note" style="color:#fca5a5; font-size:15px; font-weight:400;">✕ キャンセル済</div>` : (tagsHtml ? `<div class="verify-note" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">${tagsHtml}</div>` : `<div style="font-size:15px; font-weight:400; color:var(--sub); margin-top:2px;">メモ・記号なし</div>`)}</div><div class="verify-ctrl"><button type="button" style="padding:8px 14px; font-size:16px; font-weight:400; ${isUnconfirmed ? 'border-color:#ef4444; color:#fecaca;' : ''}" onclick="openEdit('${g.id}')">${isUnconfirmed ? "入力" : "編集"}</button></div></div>`;
     }).join("")}<button type="button" class="success" style="width:100%; padding:15px; font-size:19px; font-weight:400; margin-top:12px;" ${hasUnconfirmed ? "disabled" : ""} onclick="confirmVerifiedGuests()">${hasUnconfirmed ? `未確定の ${unconfirmedGuests.length}件 を入力してから次へ` : `「${cur.fish}」（計${totCnt}名）を確定して船を選ぶ ▶`}</button></div>`;
+    enhanceGuestListModalLayout();
     return;
   }
 
@@ -2862,6 +2933,7 @@ function render() {
     const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
 
     main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（0も入力でき、片舷寄せにできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+    enhanceGuestListModalLayout();
     return;
   }
 
