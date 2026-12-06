@@ -281,15 +281,27 @@ let shopLongPressFired = false;
         display: block !important;
         margin-bottom: 7px !important;
       }
-      #guestListModalBody .gs-action-row {
+      /* 「読み込み」「設定」ボタンの明るめの白っぽい縁取り */
+      #staffHeaderBtns button[onclick*="ocrModal"],
+      #staffHeaderBtns button[onclick*="openModal('ocrModal')"],
+      #staffHeaderBtns button[onclick*="settingModal"],
+      #staffHeaderBtns button[onclick*="openModal('settingModal')"] {
+        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+      }
+
+      /* 予約一覧上部バー：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り */
+      #guestListModalBody .gs-action-row.ym-reordered-bar {
         display: grid !important;
-        grid-template-columns: repeat(3, 1fr) !important;
+        grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) !important;
         gap: 6px !important;
         width: 100% !important;
         margin-bottom: 8px !important;
       }
+      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-sort-tri-btn,
+      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-add-half-btn,
+      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-edit-half-btn,
       #guestListModalBody .gs-uniform-btn {
-        width: 100% !important;
         min-width: 0 !important;
         padding: 9px 6px !important;
         font-size: 15.5px !important;
@@ -297,11 +309,33 @@ let shopLongPressFired = false;
         line-height: 1.25 !important;
         border-radius: 10px !important;
         background: #1e293b !important;
-        color: #f1f5f9 !important;
-        border: 1px solid #475569 !important;
+        color: #f8fafc !important;
+        border: 1.5px solid rgba(226, 232, 240, 0.78) !important;
         text-align: center !important;
         white-space: nowrap !important;
         cursor: pointer !important;
+      }
+      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-sort-tri-btn {
+        padding: 9px 4px !important;
+        font-size: 15px !important;
+        letter-spacing: 0.04em !important;
+      }
+      #guestListModalBody .gs-action-row.ym-reordered-bar .ym-edit-half-btn.is-active-edit,
+      #guestListModalBody .gs-uniform-btn.is-active-edit {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 2px solid #facc15 !important;
+        box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
+      }
+
+      /* 予約一覧の人数ごとの境にあるグラデーション実線（少し太め） */
+      .ym-group-divider-line {
+        grid-column: 1 / -1 !important;
+        height: 3px !important;
+        margin: 6px 2px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(125, 211, 252, 0.92) 50%, rgba(56, 189, 248, 0.15) 100%) !important;
+        pointer-events: none !important;
       }
       #guestListModalBody .gs-uniform-btn.is-active-edit {
         background: #1e3a8a !important;
@@ -3076,6 +3110,7 @@ function render() {
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
+  enhanceGuestListModalLayout();
 
   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
