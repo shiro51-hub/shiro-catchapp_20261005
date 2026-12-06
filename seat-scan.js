@@ -585,7 +585,7 @@ function resetAllNewDay() {
 
 function selectGuestFromModal(id) {
   const found = findGuestAcrossAllFish(id);
-  if (state.guestEditMode && !state.menuCollapsed) {
+  if (state.guestEditMode) {
     state.guestEditMode = false;
     openEdit(id);
     return;
