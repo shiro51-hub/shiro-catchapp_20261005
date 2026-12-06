@@ -3256,7 +3256,7 @@ function render() {
     const totalBookedGuests = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
     const adjSeats = totalAllocatedSeats - totalBookedGuests;
     const adjNoteHtml = adjSeats > 0
-      ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;"><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:14px; font-weight:400; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.35);">調整用 ${adjSeats}席</span></div>`
+      ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;"><span style="display:inline-block; padding:4px 12px; border-radius:999px; font-size:16.5px; font-weight:400; background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(203,213,225,0.45);">調整用 ${adjSeats}席</span></div>`
       : "";
 
     seatsSectionHtml = adjNoteHtml + cur.boats.map((b, bi) => {
