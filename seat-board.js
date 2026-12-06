@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタン高さ拡大・予約一覧レイアウト強化のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -159,63 +159,92 @@ let shopLongPressFired = false;
         border: 2px solid #facc15 !important;
       }
 
-      /* 店取りパネル・予約一覧内の複数人枠自動配置・再度割り振り・自動枠解除ボタン（高さ拡大版） */
+      /* 店取りパネル・予約一覧内の複数人枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
       .shop-auto-actions-wrap {
         display: flex !important;
         flex-direction: column !important;
-        gap: 9px !important;
-        margin-top: 10px !important;
+        gap: 10px !important;
+        margin-top: 12px !important;
       }
       .shop-auto-actions-row {
         display: grid !important;
-        grid-template-columns: 1.35fr 1fr !important;
+        grid-template-columns: 1.45fr 1fr !important;
         gap: 8px !important;
       }
       .shop-auto-place-btn {
         width: 100% !important;
-        min-height: 54px !important;
-        padding: 15px 14px !important;
-        font-size: 17.5px !important;
+        min-height: 58px !important;
+        padding: 10px 20px !important;
         font-weight: 400 !important;
-        line-height: 1.3 !important;
-        letter-spacing: 0.02em !important;
         color: #ffffff !important;
-        background: #0f254e !important;
-        border: 1.5px solid #38bdf8 !important;
-        border-radius: 13px !important;
+        background: linear-gradient(180deg, #065f46 0%, #064e3b 100%) !important;
+        border: 1.5px solid #34d399 !important;
+        border-radius: 999px !important;
+        box-shadow: 0 4px 12px rgba(2, 6, 23, 0.42) !important;
         cursor: pointer !important;
-        display: inline-flex !important;
+        display: flex !important;
+        flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
+        gap: 2px !important;
         text-align: center !important;
       }
       .shop-auto-place-btn.is-recalc {
-        background: #172554 !important;
-        border-color: #facc15 !important;
-        color: #fef9c3 !important;
+        background: linear-gradient(180deg, #115e59 0%, #134e4a 100%) !important;
+        border-color: #5eead4 !important;
+        color: #f0fdfa !important;
       }
       .shop-auto-clear-btn {
         width: 100% !important;
-        min-height: 54px !important;
-        padding: 15px 12px !important;
-        font-size: 16.5px !important;
+        min-height: 58px !important;
+        padding: 10px 14px !important;
         font-weight: 400 !important;
-        line-height: 1.3 !important;
-        letter-spacing: 0.02em !important;
         color: #e2e8f0 !important;
-        background: rgba(15, 23, 42, 0.85) !important;
-        border: 1px solid #64748b !important;
-        border-radius: 13px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        border: 1.5px solid #64748b !important;
+        border-radius: 999px !important;
         cursor: pointer !important;
-        display: inline-flex !important;
+        display: flex !important;
+        flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
+        gap: 2px !important;
         text-align: center !important;
+      }
+      .shop-auto-btn-main {
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        letter-spacing: 0.04em !important;
+        color: #ffffff !important;
+        white-space: nowrap !important;
+      }
+      .shop-auto-place-btn.is-recalc .shop-auto-btn-main {
+        color: #f0fdfa !important;
+      }
+      .shop-auto-clear-btn .shop-auto-btn-main {
+        font-size: 16px !important;
+        color: #f1f5f9 !important;
+      }
+      .shop-auto-btn-sub {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.02em !important;
+        color: #a7f3d0 !important;
+        white-space: nowrap !important;
+      }
+      .shop-auto-place-btn.is-recalc .shop-auto-btn-sub {
+        color: #99f6e4 !important;
+      }
+      .shop-auto-clear-btn .shop-auto-btn-sub {
+        color: #94a3b8 !important;
       }
       .shop-auto-place-btn:disabled,
       .shop-auto-clear-btn:disabled {
         opacity: 0.45 !important;
         cursor: not-allowed !important;
+        box-shadow: none !important;
       }
 
       /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
@@ -2516,76 +2545,6 @@ function removeGuestFromSlot(slot, id) {
 }
 function removeGuest(id) { removeGuestFromSlot(getCur(), id); }
 
-function autoAssign() {
-  const cur = getCur();
-  const unplaced = getActiveGuests(cur)
-    .map(g => {
-      const cnt = getBoardGuestCount(g) || 0;
-      const assigned = countAssignedSeatsForGuest(g.id);
-      const shopHeld = countShopSeatsForGuest(g.id);
-      return {
-        ...g,
-        remNeed: Math.max(0, cnt - assigned - shopHeld)
-      };
-    })
-    .filter(g => g.remNeed > 0)
-    .sort((a, b) => b.remNeed - a.remNeed);
-  if (unplaced.length === 0) { toast("全員すでに確定または店取り済みです"); return; }
-
-  let pureEmptyTotal = 0, protectedMarks = 0;
-  cur.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    b[sk].forEach(c => { if (c === null) pureEmptyTotal++; else if (isMarkSeat(c)) protectedMarks++; });
-  }));
-
-  const totalNeed = unplaced.reduce((a, g) => a + g.remNeed, 0);
-  if (pureEmptyTotal < totalNeed) {
-    if (protectedMarks > 0) {
-      alert(`空き席が足りません。\n\n未配置の残り人数：${totalNeed}名\n空いている席：${pureEmptyTotal}席\n保護中の「■荷物・店取り」：${protectedMarks}席\n\n荷物・店取りの席は勝手に消さない設定になっています。先に荷物・店取りの席へお客様を割り当てるか、解除してから再度押してください。`);
-    } else {
-      alert(`船の空き席（${pureEmptyTotal}席）が未配置の人数（${totalNeed}名）より不足しています。座席数を増やすか調整してください。`);
-    }
-    return;
-  }
-
-  showCustomConfirm(`「${cur.fish}」の未配置残り${unplaced.length}組（計${totalNeed}名）を、空いている席へ自動振り分けしますか？\n（※「■ 荷物」「店取り」の席はそのまま保護されます）`, () => {
-    pushUndo(`${cur.fish} 残り自動振り分け`);
-    const runs = () => {
-      const r = [];
-      cur.boats.forEach((b, bIdx) => ["leftSeats", "rightSeats"].forEach(sk => {
-        let st = -1;
-        b[sk].forEach((c, i) => {
-          if (c === null) { if (st === -1) st = i; }
-          else { if (st !== -1) { r.push({ bIdx, sk, st, len: i - st }); st = -1; } }
-        });
-        if (st !== -1) r.push({ bIdx, sk, st, len: b[sk].length - st });
-      }));
-      return r;
-    };
-
-    let splits = 0;
-    for (const g of unplaced) {
-      const cnt = g.remNeed, fit = runs().filter(r => r.len >= cnt).sort((a, b) => a.len - b.len);
-      if (fit.length > 0) {
-        const t = fit[0], arr = cur.boats[t.bIdx][t.sk];
-        for (let i = t.st; i < t.st + cnt; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: true };
-      } else {
-        splits++; let rem = cnt;
-        for (const r of runs().sort((a, b) => b.len - a.len)) {
-          if (rem <= 0) break;
-          const take = Math.min(r.len, rem), arr = cur.boats[r.bIdx][r.sk];
-          for (let i = r.st; i < r.st + take; i++) arr[i] = { type: "ASSIGNED", guestId: String(g.id), name: `${g.name}(分)`, count: Number(g.count), note: g.note, autoAssigned: true };
-          rem -= take;
-        }
-      }
-    }
-
-    selectGuestForSeatAssignment(null);
-    state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-    closeModal("guestListModal"); save(); render();
-    toast(splits > 0 ? `連番空き不足のため${splits}組が分かれて確定しました` : "残り全員の座席を確定しました");
-  });
-}
-
 function getFullyPlacedIds() {
   const cur = getCur(), ids = new Set();
   getActiveGuests(cur).forEach(g => {
@@ -2950,17 +2909,24 @@ function render() {
     const autoActionButtonsHtml = existingAutoBlocks > 0
       ? `
         <div class="shop-auto-actions-wrap">
-          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)">＋ 残り複数人枠（${remMultiGroups}組）を追加配置</button>` : ""}
+          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数人枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
           <div class="shop-auto-actions-row">
-            <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">↻ 再度割り振り（やり直し）</button>
-            <button type="button" class="shop-auto-clear-btn" onclick="clearAutoPlacedShopBlocks()">✕ 自動枠を解除（${existingAutoBlocks}枠）</button>
+            <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">
+              <span class="shop-auto-btn-main">複数人枠を再配置</span>
+              <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
+            </button>
+            <button type="button" class="shop-auto-clear-btn" onclick="clearAutoPlacedShopBlocks()">
+              <span class="shop-auto-btn-main">自動枠を解除</span>
+              <span class="shop-auto-btn-sub">${existingAutoBlocks}枠</span>
+            </button>
           </div>
         </div>
       `
       : `
         <div class="shop-auto-actions-wrap">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="runAutoPlaceMultiShopBlocks(false)">
-            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
+            <span class="shop-auto-btn-main">複数人枠を自動配置</span>
+            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数人枠なし"}</span>
           </button>
         </div>
       `;

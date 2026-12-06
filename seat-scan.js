@@ -1116,25 +1116,27 @@ function renderGuestListModal() {
 
     if (existingAutoBlocks > 0) {
       multiShopAutoHtml = `
-        <div class="shop-auto-actions-wrap" style="margin-bottom:6px;">
-          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="triggerMultiShopAutoFromModal(false)">＋ 残り複数人枠（${remMultiGroups}組）を追加配置</button>` : ""}
-          <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">↻ 複数人枠を再度割り振り（やり直し）</button>
+        <div class="shop-auto-actions-wrap" style="margin-top:12px; margin-bottom:4px;">
+          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="triggerMultiShopAutoFromModal(false)"><span class="shop-auto-btn-main">複数人枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
+          <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">
+            <span class="shop-auto-btn-main">複数人枠を再配置</span>
+            <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
+          </button>
         </div>
       `;
     } else {
       multiShopAutoHtml = `
-        <div class="shop-auto-actions-wrap" style="margin-bottom:6px;">
+        <div class="shop-auto-actions-wrap" style="margin-top:12px; margin-bottom:4px;">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="triggerMultiShopAutoFromModal(false)">
-            ${remMultiGroups > 0 ? `複数人枠を自動配置（残り${remMultiGroups}組）` : "複数人枠を自動配置（未確保の複数人枠なし）"}
+            <span class="shop-auto-btn-main">複数人枠を自動配置</span>
+            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数人枠なし"}</span>
           </button>
         </div>
       `;
     }
   }
 
-  const autoBtnHtml = (!state.menuCollapsed && cur.step === "seats") ? `<button type="button" class="success modal-bottom-auto-btn" style="font-weight:400;" onclick="autoAssign()" ${unpCnt === 0 ? "disabled" : ""}>残り自動振り分け（名前あり・未配置 ${unpCnt}名）</button>` : "";
-
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}${autoBtnHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}`;
 }
 
 function renderFishTabsBar() {
