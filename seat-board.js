@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示・荷物モード2行帯のスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ＆均等3ボタン・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯のスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -74,39 +74,47 @@ let shopLongPressFired = false;
         color: #7dd3fc !important;
       }
 
-      /* 荷物モードON時の2行帯（1行目：荷物モード＋「オン」2文字色変え、2行目：タップしてオフ通常表示） */
-      .bag-mode-off-banner {
-        width: 100% !important;
+      /* 荷物スイッチ（.bag-btn.on）の配色イメージに揃えた最前列上部固定表示 */
+      #bagFixedTopBanner,
+      .bag-mode-fixed-top-banner {
+        position: fixed !important;
+        top: 6px !important;
+        left: 10px !important;
+        right: 10px !important;
+        z-index: 9990 !important;
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
         gap: 2px !important;
-        margin-bottom: 8px !important;
-        padding: 9px 14px !important;
+        padding: 8px 14px !important;
         border-radius: 12px !important;
-        background: #0f254e !important;
+        background: #0c4a6e !important;
         border: 1.5px solid #38bdf8 !important;
+        box-shadow: 0 8px 22px rgba(2, 6, 23, 0.78) !important;
         color: #f8fafc !important;
         cursor: pointer !important;
         text-align: center !important;
-        line-height: 1.3 !important;
+        line-height: 1.28 !important;
       }
-      .bag-mode-off-line1 {
+      .bag-mode-fixed-line1 {
         font-size: 18px !important;
         font-weight: 400 !important;
         color: #f8fafc !important;
         letter-spacing: 0.03em !important;
       }
       .bag-mode-on-chars {
-        color: #38bdf8 !important;
+        color: #7dd3fc !important;
         font-weight: 400 !important;
       }
-      .bag-mode-off-line2 {
-        font-size: 14.5px !important;
+      .bag-mode-fixed-line2 {
+        font-size: 13.5px !important;
         font-weight: 400 !important;
-        color: #cbd5e1 !important;
+        color: #94a3b8 !important;
         letter-spacing: 0.02em !important;
+      }
+      body.has-bag-fixed-banner #main {
+        padding-top: 72px !important;
       }
 
       /* 各船詳細画面の大きめ「釣り座 ＋ / −」ボタン */
@@ -579,6 +587,31 @@ let shopLongPressFired = false;
   }
 })();
 
+// 最前列上部に固定表示する荷物モード解除帯の同期（スクロールしても消えず、タップでオフ）
+function syncBagFixedTopBanner() {
+  if (typeof document === "undefined") return;
+  const cur = getCur();
+  const shouldShow = Boolean(cur && cur.step === "seats" && state.markMode === "BAG");
+  let banner = document.getElementById("bagFixedTopBanner");
+
+  if (!shouldShow) {
+    if (banner) banner.remove();
+    document.body.classList.remove("has-bag-fixed-banner");
+    return;
+  }
+
+  if (!banner) {
+    banner = document.createElement("button");
+    banner.type = "button";
+    banner.id = "bagFixedTopBanner";
+    banner.className = "bag-mode-fixed-top-banner";
+    banner.innerHTML = `<span class="bag-mode-fixed-line1">荷物モード<span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
+    banner.onclick = () => turnOffBagModeFromBanner();
+    document.body.appendChild(banner);
+  }
+  document.body.classList.add("has-bag-fixed-banner");
+}
+
 // 見出しなし・黒めの濃紺・大きめの細字カスタム確認ダイアログ
 function showCustomConfirm(message, onOk) {
   let backdrop = document.getElementById("ymConfirmBackdrop");
@@ -784,7 +817,9 @@ function privacyFullCrossSvgHtml() {
 }
 
 function applyBoatBodyTheme() {
+  const prevBagFixed = document.body.classList.contains("has-bag-fixed-banner");
   document.body.className = "";
+  if (prevBagFixed) document.body.classList.add("has-bag-fixed-banner");
   const cur = getCur();
   if (cur.step === "seats") {
     document.body.classList.add("has-bottom-bar");
@@ -915,7 +950,7 @@ function shrinkSeatsPreservingOccupied(seatsArr, targetLen) {
   return { ok: true, seats: nextSeats };
 }
 
-// 荷物モードをOFFにする共通ヘルパー（帯表示も同時に消える）
+// 荷物モードをOFFにする共通ヘルパー（最前列固定帯も同時に消える）
 function deactivateBagMode() {
   if (state.markMode === "BAG") {
     state.markMode = null;
@@ -2707,6 +2742,7 @@ function render() {
   if (cur.step === "verify") {
     topBars.style.display = "none";
     bottomGuestBar.style.display = "none";
+    syncBagFixedTopBanner();
     if (!state.ocrLoaded && cur.guests.length === 0) {
       main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約表の読込</div><div class="empty-ocr-box"><div class="empty-ocr-msg">予約表を読み込んでください</div><div class="empty-ocr-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">手書きの予約表を撮影・選択すると、書かれている釣り物（カワハギ・アジ・アマダイ等、「皮」一文字はカワハギ）と人数・名前・下の記号（C1/T/BY/JK等）をAIが自動で振り分けます。</div><button type="button" class="primary" style="width:100%; padding:15px; font-size:18px; font-weight:400;" onclick="openModal('ocrModal')">予約表の画像から追加する</button></div><button type="button" style="width:100%; padding:13px; font-size:17px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 写真を使わず手入力で1組ずつ追加する</button></div>`;
       return;
@@ -2758,6 +2794,7 @@ function render() {
   if (cur.step === "boats") {
     topBars.style.display = "none";
     bottomGuestBar.style.display = "none";
+    syncBagFixedTopBanner();
     const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
     const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0), diff = totalCap - totalGuests;
 
@@ -2807,10 +2844,6 @@ function render() {
 
   const selG = activeGuests.find(g => String(g.id) === String(state.selId)) || null;
   const selBlk = (!state.menuCollapsed && !selG && state.selShopBlockId) ? findShopBlockById(state.selShopBlockId, cur) : null;
-
-  const bagOffBannerHtml = (!state.menuCollapsed && state.markMode === "BAG")
-    ? `<button type="button" class="bag-mode-off-banner" onclick="turnOffBagModeFromBanner()"><span class="bag-mode-off-line1">荷物モード<span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-off-line2">タップしてオフ</span></button>`
-    : "";
 
   let selBannerHtml = "";
   if (!state.menuCollapsed && state.markMode === "SHOP" && !selG) {
@@ -2920,8 +2953,10 @@ function render() {
     const isShopMode = !state.menuCollapsed && state.markMode === "SHOP";
     const subGuide = state.menuCollapsed
       ? (state.customSplitMode ? "1席ずつ空いている○をタップ（左右・別船に分けて配置できます）" : "空いている○をタップすると人数分が×で確定します")
-      : (isShopMode
-          ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
+      : (state.markMode
+          ? (isShopMode
+              ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
+              : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
           : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ"));
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
     const remBadge = state.customSplitMode
@@ -3027,7 +3062,8 @@ function render() {
     seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
   }
 
-  main.innerHTML = `${bagOffBannerHtml}${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
+  main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
+  syncBagFixedTopBanner();
 
   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
