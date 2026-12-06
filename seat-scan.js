@@ -332,9 +332,9 @@ function updateBottomGuestBarDisplay() {
   const boatIconSvg = `<svg class="ico qg-nav-ico" viewBox="0 0 24 24"><path d="M2 20c2-1 4-1 6 0s4 1 6 0 4-1 6 0" /><path d="M4 15h16l-2-5H6l-2 5z" /><path d="M12 10V4l4 3-4 3" /></svg>`;
 
   if (isOpen) {
-    rowTop.innerHTML = `${boatIconSvg}<span class="qg-main-label">座席管理</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
+    rowTop.innerHTML = `${boatIconSvg}<span class="qg-main-label">座席管理へ</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
   } else {
-    rowTop.innerHTML = `${listIconSvg}<span class="qg-main-label">予約一覧</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
+    rowTop.innerHTML = `${listIconSvg}<span class="qg-main-label">予約一覧へ</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
   }
 }
 
