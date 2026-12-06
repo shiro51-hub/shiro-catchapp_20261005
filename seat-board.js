@@ -12,7 +12,7 @@ let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
 
-// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数人枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
   const applyStyles = () => {
@@ -50,7 +50,7 @@ let shopLongPressFired = false;
         box-shadow: none !important;
       }
 
-      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形＆明るめの白っぽい枠線 */
+      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形＆落ち着いたグレー枠線 */
       #menuToggleBtn,
       .menu-toggle-btn {
         display: inline-flex !important;
@@ -62,8 +62,8 @@ let shopLongPressFired = false;
         min-height: 52px !important;
         line-height: 1.15 !important;
         font-weight: 400 !important;
-        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+        border: 1.5px solid #94a3b8 !important;
+        box-shadow: none !important;
       }
       .menu-toggle-main {
         font-size: 19px !important;
@@ -200,7 +200,7 @@ let shopLongPressFired = false;
         border: 2px solid #facc15 !important;
       }
 
-      /* 店取りパネル・予約一覧内の複数人枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
+      /* 店取りパネル・予約一覧内の複数枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
       .shop-auto-actions-wrap {
         display: flex !important;
         flex-direction: column !important;
@@ -334,11 +334,16 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-      /* プライバシー○×表示（メニュー折りたたみ連動） */
+      /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○） */
       .seat.priv-open,
       .mini-seat.priv-open {
         background: rgba(15, 23, 42, 0.72) !important;
         border-color: rgba(148, 163, 184, 0.55) !important;
+      }
+      .seat.priv-auto-slot,
+      .mini-seat.priv-auto-slot {
+        background: rgba(15, 45, 58, 0.78) !important;
+        border-color: rgba(52, 211, 153, 0.65) !important;
       }
       .seat.priv-closed,
       .mini-seat.priv-closed {
@@ -356,6 +361,40 @@ let shopLongPressFired = false;
       }
       .mini-seat .priv-open-circle {
         font-size: 18px !important;
+      }
+      .priv-auto-wrap {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        line-height: 1.15 !important;
+      }
+      .priv-auto-circle {
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        color: #6ee7b7 !important;
+        line-height: 1 !important;
+      }
+      .priv-auto-label {
+        font-size: 13.5px !important;
+        font-weight: 400 !important;
+        color: #a7f3d0 !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+      }
+      .mini-seat .priv-auto-inline {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        color: #a7f3d0 !important;
+        white-space: nowrap !important;
+      }
+      .mini-seat .priv-auto-circle {
+        font-size: 15px !important;
       }
       .priv-full-x-svg {
         position: absolute !important;
@@ -1046,6 +1085,20 @@ function normalizeGuests(list) {
 function isMarkSeat(c) { return c && (c.type === "BAG" || c.type === "SHOP" || c.type === "HOLD"); }
 function isShopSeat(c) { return c && (c.type === "SHOP" || c.type === "HOLD"); }
 
+// 仮で自動配置された複数枠かどうか判定
+function isAutoPlacedShopSeat(c) {
+  return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced);
+}
+
+// プライバシーモード（メニュー折りたたみ中）で「お客さんが選べる席（○）」かどうか判定
+// ・確定済みの席、名前付きの店取り枠、■ 荷物 ＝ ×（選択不可・名前非表示）
+// ・それ以外の空いている席（空席 null、名前なし店取り枠）＝ ○（選択可）
+function isSelectableInPrivacyMode(c) {
+  if (c === null || c === undefined) return true;
+  if (isShopSeat(c) && !c.holderId) return true;
+  return false;
+}
+
 // 確定済みのお客様（オオドモ含む）・店取り・荷物を一切削除せず、途中の純粋な空席（null）だけを後ろ側から間引いて定員を減らす
 function shrinkSeatsPreservingOccupied(seatsArr, targetLen) {
   const arr = [...(seatsArr || [])];
@@ -1338,7 +1391,7 @@ function removeExcessShopBlocksBySize(size) {
   toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
 }
 
-// 任意の slot クローン上で複数人枠（2名以上）を自動再計算する共通エンジン
+// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン
 function computeMultiShopPlacementOnSlot(targetSlot) {
   clearAutoPlacedShopBlocksInSlot(targetSlot);
 
@@ -1474,7 +1527,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
   };
 }
 
-// 複数人枠（2名以上）の自動配置（手動ボタン押下時）
+// 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc) {
   const curSlot = getCur();
   const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
@@ -1495,7 +1548,7 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     .sort((a, b) => b.size - a.size);
 
   if (multiFrames.length === 0) {
-    toast("未確保の複数人枠がありません");
+    toast("未確保の複数枠がありません");
     return;
   }
 
@@ -1511,16 +1564,16 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   }));
 
   if (totalEmptyInSim < totalSlotsNeeded) {
-    toast(`空き席（${totalEmptyInSim}席）が複数人枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
+    toast(`空き席（${totalEmptyInSim}席）が複数枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
     return;
   }
 
   const confirmMsg = isRecalc
     ? `自動配置した枠（${existingAutoCount}枠）をリセットし、最新の空き状況で再度割り振りしますか？`
-    : `未確保の複数人枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
 
   showCustomConfirm(confirmMsg, () => {
-    pushUndo(isRecalc ? "複数人枠の再度割り振り" : `複数人枠（${sizesToPlace.length}組）の自動配置`);
+    pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
 
     const res = computeMultiShopPlacementOnSlot(curSlot);
 
@@ -1534,8 +1587,8 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
       toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
     } else {
       toast(isRecalc
-        ? `複数人枠 ${res.placedCount}組を再度割り振りしました`
-        : `複数人枠 ${res.placedCount}組を自動配置しました`);
+        ? `複数枠 ${res.placedCount}組を再度割り振りしました`
+        : `複数枠 ${res.placedCount}組を自動配置しました`);
     }
   });
 }
@@ -1704,7 +1757,7 @@ function toggleMarkMode(mode) {
   render();
   if (state.markMode === "BAG") toast("■ 荷物モード：荷物が置いてある席をタップしてください");
   else if (state.markMode === "SHOP") {
-    toast("店取り：人数枠をタップするか、「複数人枠を自動配置」を押してください");
+    toast("店取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
   } else {
     toast("席マーク入力をoffにしました");
   }
@@ -1945,12 +1998,12 @@ function handleSeatClick(bIdx, sk, idx) {
   let seatIdx = Number(idx);
   const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
 
-  // マルバツモード（メニュー折りたたみ中）の処理
+  // マルバツモード（メニュー折りたたみ中：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○）の処理
   if (state.menuCollapsed) {
-    if (cur !== null) return;
+    if (!isSelectableInPrivacyMode(cur)) return;
 
     if (!state.selId) {
-      toast("下の「予約一覧」からお客様を選んでから、○の空席をタップしてください");
+      toast("下の「予約一覧」からお客様を選んでから、○の席をタップしてください");
       return;
     }
 
@@ -1963,16 +2016,50 @@ function handleSeatClick(bIdx, sk, idx) {
         selectGuestForSeatAssignment(null); render();
         return;
       }
-      pushUndo(`${g.name}様の個別1席配置`);
-      curSlot.boats[bIdx][sk][seatIdx] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
+      const applyCustomPrivacySeat = (slotObj) => {
+        slotObj.boats[bIdx][sk][seatIdx] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: Number(g.count),
+          note: g.note,
+          autoAssigned: false
+        };
+      };
       const afterCnt = alreadyCnt + 1;
-      if (afterCnt >= Number(g.count)) {
-        selectGuestForSeatAssignment(null); save(); render();
-        toast(`${g.name}様（全${g.count}名）の座席を確定しました`);
-      } else {
-        save(); render();
-        toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+      const execCustomPrivacy = (shouldRebalance) => {
+        pushUndo(`${g.name}様の個別1席配置`);
+        applyCustomPrivacySeat(curSlot);
+        let rebalRes = null;
+        if (shouldRebalance) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
+        if (afterCnt >= Number(g.count)) {
+          selectGuestForSeatAssignment(null);
+          save();
+          render();
+          if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
+          } else {
+            toast(`${g.name}様（全${g.count}名）の座席を確定しました`);
+          }
+        } else {
+          save();
+          render();
+          toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+        }
+      };
+      const simCheck = (afterCnt >= Number(g.count))
+        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomPrivacySeat)
+        : { active: false, canRebalance: true, unplacedSizes: [] };
+      if (simCheck.active && !simCheck.canRebalance) {
+        showCustomConfirm(
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+          () => execCustomPrivacy(true)
+        );
+        return;
       }
+      execCustomPrivacy(simCheck.active);
       return;
     }
 
@@ -1982,11 +2069,19 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
+    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする
+    if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+      const blk = findShopBlockById(cur.blockId, curSlot);
+      if (blk && !blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
+        seatIdx = blk.indices[0];
+      }
+    }
+
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
     for (let i = st; i < st + cnt; i++) {
-      if (curSlot.boats[bIdx][sk][i] !== null) {
+      if (!isSelectableInPrivacyMode(curSlot.boats[bIdx][sk][i])) {
         toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由配置」にしてください`);
         return;
       }
@@ -1998,18 +2093,47 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
+    const applyPrivacyGroupToSlot = (slotObj) => {
+      removeGuestFromSlot(slotObj, g.id);
+      const targetArr = slotObj.boats[bIdx][sk];
+      for (let i = st; i < st + cnt; i++) {
+        targetArr[i] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: cnt,
+          note: g.note,
+          autoAssigned: false
+        };
+      }
+    };
+
+    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyPrivacyGroupToSlot);
+
     const execAssignInPrivacyMode = () => {
       pushUndo(`${g.name}様の配置`);
-      removeGuest(g.id);
-      const targetArr = curSlot.boats[bIdx][sk];
-      for (let i = st; i < st + cnt; i++) {
-        targetArr[i] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: cnt, note: g.note, autoAssigned: false };
+      applyPrivacyGroupToSlot(curSlot);
+      let rebalRes = null;
+      if (simCheck.active) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
       selectGuestForSeatAssignment(null);
       save();
       render();
-      toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました`);
+      if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+      } else {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました`);
+      }
     };
+
+    if (simCheck.active && !simCheck.canRebalance) {
+      showCustomConfirm(
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`,
+        execAssignInPrivacyMode
+      );
+      return;
+    }
 
     if (!ev.fits) {
       showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignInPrivacyMode);
@@ -2207,7 +2331,7 @@ function handleSeatClick(bIdx, sk, idx) {
         });
         return;
       }
-      toast("上の人数枠をタップするか、「複数人枠を自動配置」を押してください");
+      toast("上の人数枠をタップするか、「複数枠を自動配置」を押してください");
       return;
     }
 
@@ -2321,7 +2445,7 @@ function handleSeatClick(bIdx, sk, idx) {
           save();
           render();
           if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数人枠を再配置しました`);
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
           } else {
             toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
           }
@@ -2338,7 +2462,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
       if (simCheck.active && !simCheck.canRebalance) {
         showCustomConfirm(
-          `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
           () => execCustomGuestSeat(true)
         );
         return;
@@ -2480,7 +2604,7 @@ function handleSeatClick(bIdx, sk, idx) {
       save();
       render();
       if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数人枠を再配置しました`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
       } else {
         toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
       }
@@ -2497,7 +2621,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
     if (simCheck.active && !simCheck.canRebalance) {
       showCustomConfirm(
-        `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
         execAssignGuestGroup
       );
       return;
@@ -2667,8 +2791,15 @@ function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
 
 function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   if (state.menuCollapsed) {
-    if (c) {
+    if (!isSelectableInPrivacyMode(c)) {
       return `<button type="button" class="mini-seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<span class="mini-seat-num" style="position:relative;z-index:2;">${i + 1}</span><span style="flex:1;"></span></button>`;
+    }
+    if (isAutoPlacedShopSeat(c)) {
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      let cls = "mini-seat priv-auto-slot";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-auto-inline" style="flex:1;"><span class="priv-auto-circle">○</span><span>${szLabel}</span></span></button>`;
     }
     let cls = "mini-seat priv-open";
     if (h) cls += " " + h;
@@ -2712,8 +2843,15 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
 
   if (state.menuCollapsed) {
-    if (c) {
+    if (!isSelectableInPrivacyMode(c)) {
       return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${pos}</div></button>`;
+    }
+    if (isAutoPlacedShopSeat(c)) {
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      let cls = "seat priv-auto-slot";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-auto-wrap"><span class="priv-auto-circle">○</span><span class="priv-auto-label">${szLabel}</span></div></button>`;
     }
     let cls = "seat priv-open";
     if (h) cls += " " + h;
@@ -2940,7 +3078,7 @@ function render() {
       ? (state.customSplitMode
           ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップしてください`
           : `${state.shopSlotSize}名枠を選択中：確保したい席をタップしてください`)
-      : "下の人数枠をタップして手動確保、または複数人枠の自動配置を実行できます";
+      : "下の人数枠をタップして手動確保、または複数枠の自動配置を実行できます";
 
     const remMultiGroups = frameSummary
       .filter(item => item.size >= 2 && item.remGroups > 0)
@@ -2950,10 +3088,10 @@ function render() {
     const autoActionButtonsHtml = existingAutoBlocks > 0
       ? `
         <div class="shop-auto-actions-wrap">
-          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数人枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
+          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
           <div class="shop-auto-actions-row">
             <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">
-              <span class="shop-auto-btn-main">複数人枠を再配置</span>
+              <span class="shop-auto-btn-main">複数枠を再配置</span>
               <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
             </button>
             <button type="button" class="shop-auto-clear-btn" onclick="clearAutoPlacedShopBlocks()">
@@ -2966,8 +3104,8 @@ function render() {
       : `
         <div class="shop-auto-actions-wrap">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="runAutoPlaceMultiShopBlocks(false)">
-            <span class="shop-auto-btn-main">複数人枠を自動配置</span>
-            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数人枠なし"}</span>
+            <span class="shop-auto-btn-main">複数枠を自動配置</span>
+            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数枠なし"}</span>
           </button>
         </div>
       `;
@@ -3065,16 +3203,21 @@ function render() {
     }));
   } else if (selG && !state.markMode) {
     if (state.customSplitMode) {
-      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => { b[sk].forEach((c, i) => { if (c === null) hl[`${bi}-${sk}-${i}`] = "fit-ok"; }); }));
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        b[sk].forEach((c, i) => {
+          const ok = state.menuCollapsed ? isSelectableInPrivacyMode(c) : (c === null);
+          if (ok) hl[`${bi}-${sk}-${i}`] = "fit-ok";
+        });
+      }));
     } else if (state.menuCollapsed) {
       const cnt = Number(selG.count) || 1;
       cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
         for (let i = 0; i <= b[sk].length - cnt; i++) {
-          let allEmpty = true;
+          let allOpen = true;
           for (let k = i; k < i + cnt; k++) {
-            if (b[sk][k] !== null) { allEmpty = false; break; }
+            if (!isSelectableInPrivacyMode(b[sk][k])) { allOpen = false; break; }
           }
-          if (allEmpty) {
+          if (allOpen) {
             const ev = evalPlace(bi, sk, i, selG);
             if (ev.valid) {
               for (let k = i; k < i + cnt; k++) {
