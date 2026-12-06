@@ -83,7 +83,7 @@ let shopLongPressFired = false;
         color: #7dd3fc !important;
       }
 
-      /* 画面最下部「予約一覧 （釣り物）」「座席管理 （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
+      /* 画面最下部「予約一覧へ （釣り物）」「座席管理へ （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
       #quickGuestBtn,
       .quick-guest-btn,
       .quick-guest-btn.is-open {
