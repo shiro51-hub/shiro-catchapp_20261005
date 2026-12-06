@@ -334,7 +334,7 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-      /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○） */
+     /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○） */
       .seat.priv-open,
       .mini-seat.priv-open {
         background: rgba(15, 23, 42, 0.72) !important;
@@ -358,43 +358,54 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         color: #e2e8f0 !important;
         line-height: 1 !important;
+        text-align: center !important;
       }
       .mini-seat .priv-open-circle {
         font-size: 18px !important;
+        text-align: center !important;
       }
       .priv-auto-wrap {
+        width: 100% !important;
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
-        gap: 2px !important;
+        text-align: center !important;
+        gap: 3px !important;
         line-height: 1.15 !important;
       }
       .priv-auto-circle {
-        font-size: 20px !important;
+        font-size: 24px !important;
         font-weight: 400 !important;
         color: #6ee7b7 !important;
         line-height: 1 !important;
+        text-align: center !important;
       }
       .priv-auto-label {
-        font-size: 13.5px !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        color: #a7f3d0 !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+      }
+      .mini-seat .priv-auto-inline {
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        gap: 2px !important;
+        font-size: 15.5px !important;
         font-weight: 400 !important;
         color: #a7f3d0 !important;
         line-height: 1.15 !important;
         white-space: nowrap !important;
       }
-      .mini-seat .priv-auto-inline {
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 4px !important;
-        font-size: 13px !important;
-        font-weight: 400 !important;
-        color: #a7f3d0 !important;
-        white-space: nowrap !important;
-      }
       .mini-seat .priv-auto-circle {
-        font-size: 15px !important;
+        font-size: 18px !important;
+        line-height: 1 !important;
       }
       .priv-full-x-svg {
         position: absolute !important;
