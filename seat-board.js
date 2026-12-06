@@ -1703,7 +1703,8 @@ function onSeatClickWrapper(bIdx, sk, idx) {
 function handleSeatClick(bIdx, sk, idx) {
   const curSlot = getCur(), boat = curSlot.boats[bIdx];
   if (!boat || !boat[sk]) return;
-  const seatIdx = Number(idx), cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+  let seatIdx = Number(idx);
+  const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
 
   // マルバツモード（メニュー折りたたみ中）の処理
   if (state.menuCollapsed) {
@@ -2105,7 +2106,7 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
 
-      if (isMarkSeat(cur)) {
+      if (isMarkSeat(cur) && !cur.autoPlaced) {
         showCustomConfirm(
           `${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」に ${g.name}様（1名分）をそのまま確定しますか？`,
           () => execCustomGuestSeat(simCheck.active)
@@ -2132,7 +2133,7 @@ function handleSeatClick(bIdx, sk, idx) {
       if (blk) {
         // 人数がぴったり一致する場合は、どのマス（先頭でも後ろ側でも）を押してもその枠の席だけを正確に本席確定する
         if (blk.actualLen === cnt) {
-          showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, () => {
+          const execConfirmExactShopBlock = () => {
             pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
             removeGuest(g.id);
             blk.locs.forEach(loc => {
@@ -2149,10 +2150,15 @@ function handleSeatClick(bIdx, sk, idx) {
             state.customSplitMode = false;
             save(); render();
             toast(`${g.name}様(${cnt}名)を本席確定しました`);
-          });
+          };
+          if (blk.autoPlaced) {
+            execConfirmExactShopBlock();
+          } else {
+            showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, execConfirmExactShopBlock);
+          }
           return;
         }
-        // 店取り枠の人数より少ない人数（例：5名枠に2名様）を入れる場合は、枠の先頭（ミヨシ側）から詰めて後ろの荷物を巻き込まないようにする
+        // 店取り枠の人数より少ない人数（例：6名枠に4名様）を入れる場合は、枠の先頭（ミヨシ側）から詰めて後ろの荷物を巻き込まないようにする
         if (!blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
           seatIdx = blk.indices[0];
         }
@@ -2166,13 +2172,13 @@ function handleSeatClick(bIdx, sk, idx) {
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-    // 後ろ側（オオドモ側）に「■ 荷物」や他人の「店取り」があって突き破る場合は、手前（ミヨシ側）の空席へ自動スライドして荷物を保護する
+    // 後ろ側（オオドモ側）に「■ 荷物」や手動の「店取り」があって突き破る場合は、手前（ミヨシ側）の空席へ自動スライドして荷物を保護する
     const hasObstacleInRange = (startPos) => {
       for (let i = startPos; i < startPos + cnt; i++) {
         const cell = curSlot.boats[bIdx][sk][i];
         if (!cell) continue;
         if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
-        if (isMarkSeat(cell)) return true;
+        if (isMarkSeat(cell) && !cell.autoPlaced) return true;
       }
       return false;
     };
@@ -2226,14 +2232,15 @@ function handleSeatClick(bIdx, sk, idx) {
     };
 
     let bagCount = 0;
-    let shopCount = 0;
+    let manualShopCount = 0;
     for (let i = st; i < st + cnt; i++) {
       const cell = curSlot.boats[bIdx][sk][i];
       if (!isMarkSeat(cell)) continue;
       if (cell.type === "BAG") bagCount++;
-      else shopCount++;
+      else if (!cell.autoPlaced) manualShopCount++;
     }
 
+    // 自動再振り分けが成り立たない場合は警告ダイアログを出す
     if (simCheck.active && !simCheck.canRebalance) {
       showCustomConfirm(
         `ここに入れると、残りの複数人枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
@@ -2247,7 +2254,7 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    if (bagCount > 0 && shopCount === 0) {
+    if (bagCount > 0 && manualShopCount === 0) {
       const bagLabel = cnt === 1
         ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
         : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
@@ -2255,11 +2262,12 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    if (bagCount + shopCount > 0) {
-      showCustomConfirm(`この場所には「荷物」または「店取り」が${bagCount + shopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+    if (bagCount + manualShopCount > 0) {
+      showCustomConfirm(`この場所には「荷物」または「店取り」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
       return;
     }
 
+    // 再配置可能な自動配置枠や空席への配置は確認ダイアログなしで即確定＆自動再配置を実行
     execAssignGuestGroup();
     return;
   }
