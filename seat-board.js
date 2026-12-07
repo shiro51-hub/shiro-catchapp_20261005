@@ -43,14 +43,19 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-     /* ヘッダー1段目・2段目の左右ボックス計算を統一し、右端の「設定」を上の「メニュー」と完全に同じ横幅・高さにする */
+/* ヘッダー1段目・2段目の左右ボックス計算を統一し、右上の「メニュー」と右下の「設定」を同じ126px幅・52px高に固定 */
       header .h-top,
       #staffHeaderBtns {
         box-sizing: border-box !important;
         width: 100% !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
       }
       #staffHeaderBtns {
         display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 126px !important;
         align-items: stretch !important;
         gap: 8px !important;
       }
@@ -70,12 +75,15 @@ let shopLongPressFired = false;
         box-sizing: border-box !important;
       }
       #staffHeaderBtns button[onclick*="setupModal"] {
+        width: 126px !important;
+        min-width: 126px !important;
+        max-width: 126px !important;
         font-size: 19px !important;
         border: 1.5px solid #94a3b8 !important;
         box-shadow: none !important;
       }
 
-      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形＆落ち着いたグレー枠線 */
+      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）：設定ボタンと同じ126px幅に固定 */
       #menuToggleBtn,
       .menu-toggle-btn {
         display: inline-flex !important;
@@ -83,12 +91,17 @@ let shopLongPressFired = false;
         align-items: center !important;
         justify-content: center !important;
         gap: 2px !important;
-        padding: 7px 14px !important;
+        width: 126px !important;
+        min-width: 126px !important;
+        max-width: 126px !important;
+        padding: 7px 6px !important;
         min-height: 52px !important;
         line-height: 1.15 !important;
         font-weight: 400 !important;
         border: 1.5px solid #94a3b8 !important;
         box-shadow: none !important;
+        box-sizing: border-box !important;
+        flex-shrink: 0 !important;
       }
       .menu-toggle-main {
         font-size: 19px !important;
@@ -3672,32 +3685,7 @@ function render() {
 
  menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
-  if (state.menuCollapsed) {
-    staffHeaderBtns.style.setProperty("display", "none", "important");
-  } else {
-    const exactMenuW = menuToggleBtn.offsetWidth || Math.round(menuToggleBtn.getBoundingClientRect().width) || 128;
-    staffHeaderBtns.style.setProperty("display", "flex", "important");
-    staffHeaderBtns.style.setProperty("gap", "8px", "important");
-    staffHeaderBtns.style.setProperty("width", "100%", "important");
-    const undoEl = document.getElementById("undoBtn");
-    const redoEl = document.getElementById("redoBtn");
-    const setupBtn = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
-    [undoEl, redoEl].forEach(btn => {
-      if (!btn) return;
-      btn.style.setProperty("flex", "1 1 0%", "important");
-      btn.style.setProperty("width", "auto", "important");
-      btn.style.setProperty("min-width", "0", "important");
-      btn.style.setProperty("min-height", "52px", "important");
-    });
-    if (setupBtn) {
-      setupBtn.style.setProperty("flex", `0 0 ${exactMenuW}px`, "important");
-      setupBtn.style.setProperty("width", `${exactMenuW}px`, "important");
-      setupBtn.style.setProperty("min-width", `${exactMenuW}px`, "important");
-      setupBtn.style.setProperty("max-width", `${exactMenuW}px`, "important");
-      setupBtn.style.setProperty("min-height", "52px", "important");
-      setupBtn.style.setProperty("border", "1.5px solid #94a3b8", "important");
-    }
-  }
+  staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "grid", "important");
 
   const undoBtn = document.getElementById("undoBtn");
   const canHist = cur.step === "verify" || cur.step === "seats";
