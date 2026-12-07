@@ -329,25 +329,25 @@ let shopLongPressFired = false;
         flex-shrink: 0 !important;
       }
       .bag-control-group .bag-count-label input {
-        width: 42px !important;
-        height: 40px !important;
+        width: 28px !important;
+        height: 32px !important;
         background: transparent !important;
         border: none !important;
         color: var(--bag-tx, #7dd3fc) !important;
-        font-size: 30px !important;
+        font-size: 20px !important;
         font-weight: 400 !important;
         text-align: right !important;
-        line-height: 1 !important;
+        line-height: 1.2 !important;
         padding: 0 !important;
         outline: none !important;
       }
       .bag-control-group .bag-count-label span {
-        font-size: 16.5px !important;
+        font-size: 20px !important;
         font-weight: 400 !important;
         color: var(--bag-tx, #7dd3fc) !important;
-        margin-left: 3px !important;
+        margin-left: 2px !important;
         white-space: nowrap !important;
-      }
+      }}
       .bag-control-group.is-on {
         border: 2.5px solid var(--bag-bd, #38bdf8) !important;
         background: var(--bag, #0c4a6e) !important;
