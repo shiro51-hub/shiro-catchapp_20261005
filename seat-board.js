@@ -2080,15 +2080,40 @@ function getSeatSequenceInfo(seatsArr, idx) {
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label: `${cleanName}(${total})`, cleanName, total, isUnnamedFrame: false };
   }
 
-  if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
+if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
     let start = idx;
     while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].blockId) === String(cur.blockId)) start--;
     let end = idx;
     while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].blockId) === String(cur.blockId)) end++;
     const baseSz = cur.blockSize || (end - start + 1);
-    const label = (cur.splitTotalSize && Number(cur.splitTotalSize) > Number(baseSz))
-      ? `${baseSz}名枠（${cur.splitTotalSize}名分）`
-      : `${baseSz}名枠`;
+
+    if (cur.splitGroupId && cur.splitTotalSize && Number(cur.splitTotalSize) > Number(baseSz)) {
+      const totalSz = Number(cur.splitTotalSize);
+      const label = `${totalSz}名枠`;
+      const curSlot = getCur();
+      let globalPos = 0;
+      let foundPos = 0;
+      if (curSlot && Array.isArray(curSlot.boats)) {
+        curSlot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+          (b[sk] || []).forEach((cell, cellIdx) => {
+            if (cell && isShopSeat(cell) && String(cell.splitGroupId) === String(cur.splitGroupId)) {
+              globalPos += 1;
+              if (b[sk] === seatsArr && cellIdx === idx) foundPos = globalPos;
+            }
+          });
+        }));
+      }
+      if (foundPos >= 1) {
+        return { posInGroup: foundPos, groupLen: totalSz, label, isUnnamedFrame: true };
+      }
+      return { posInGroup: idx - start + 1, groupLen: totalSz, label, isUnnamedFrame: true };
+    }
+
+    const label = `${baseSz}名枠`;
+    return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
+  }
+
+    const label = `${baseSz}名枠`;
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
   }
 
@@ -3448,8 +3473,8 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         txt = `<span class="shop-dot-mark">●</span> ${label}`;
       } else if (c.blockId) {
-        const splitSuffix = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? `（${c.splitTotalSize}名分）` : "";
-        txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠${splitSuffix}`;
+        const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
+        txt = `<span class="shop-dot-mark">●</span> ${displaySize}名枠`;
       } else {
         txt = `<span class="shop-dot-mark">●</span> 店取り`;
       }
@@ -3501,8 +3526,8 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${label}</div></div>`;
       } else if (c.blockId) {
-        const splitSuffix = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? `（${c.splitTotalSize}名分）` : "";
-        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠${splitSuffix}</div></div>`;
+        const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${displaySize}名枠</div></div>`;
       } else {
         body = `<div class="s-shop-center"><div class="s-shop-dot"><span class="shop-dot-mark">●</span> 店取り</div></div>`;
       }
