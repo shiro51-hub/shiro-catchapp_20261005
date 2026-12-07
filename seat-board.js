@@ -3671,11 +3671,20 @@ function render() {
 
   menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
-  staffHeaderBtns.style.display = state.menuCollapsed ? "none" : "grid";
-  const measuredMenuW = menuToggleBtn.getBoundingClientRect().width;
-  if (measuredMenuW > 0) {
-    const wPx = `${measuredMenuW.toFixed(1)}px`;
-    staffHeaderBtns.style.setProperty("--menu-btn-w", wPx);
+  if (state.menuCollapsed) {
+    staffHeaderBtns.style.setProperty("display", "none", "important");
+  } else {
+    const measuredMenuW = menuToggleBtn.getBoundingClientRect().width;
+    const menuWStr = measuredMenuW > 0 ? `${measuredMenuW.toFixed(1)}px` : "114px";
+    staffHeaderBtns.style.setProperty("display", "grid", "important");
+    staffHeaderBtns.style.setProperty("grid-template-columns", `minmax(0, 1fr) minmax(0, 1fr) ${menuWStr}`, "important");
+    staffHeaderBtns.style.setProperty("gap", "8px", "important");
+    const setupBtn = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
+    if (setupBtn) {
+      setupBtn.style.setProperty("width", "100%", "important");
+      setupBtn.style.setProperty("min-width", "0", "important");
+      setupBtn.style.setProperty("max-width", "none", "important");
+    }
   }
 
   const undoBtn = document.getElementById("undoBtn");
