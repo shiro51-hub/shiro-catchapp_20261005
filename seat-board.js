@@ -317,18 +317,34 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
-      /* 荷物ON時：荷物ボタン単体だけを明るい水色の背景・太枠・白文字で囲う */
+      /* 荷物ボタン（OFF時も同系色の明るい水色枠で輪郭をくっきり） */
+      .bag-control-group .bag-btn {
+        border: 1.5px solid #38bdf8 !important;
+      }
+      /* 荷物ON時：同系色のさらに明るいライトスカイブルー太枠＋発光 */
       .bag-control-group .bag-btn.on {
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
-        border: 2.5px solid #7dd3fc !important;
+        border: 3px solid #bae6fd !important;
         color: #ffffff !important;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.45) !important;
+        box-shadow: 0 0 0 1.5px #e0f2fe, 0 0 14px rgba(125, 211, 252, 0.72) !important;
       }
-      /* 最上部固定帯も同じ明るい水色に統一 */
+      /* 最上部固定帯も同じ明るい水色太枠に統一 */
       #bagFixedTopBanner,
       .bag-mode-fixed-top-banner {
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
-        border: 2.5px solid #7dd3fc !important;
+        border: 3px solid #bae6fd !important;
+        box-shadow: 0 0 0 1px #e0f2fe, 0 8px 22px rgba(2, 6, 23, 0.78) !important;
+      }
+      /* 店取りボタン（OFF時も同系色の明るいオレンジ枠で輪郭をくっきり） */
+      #staffModeBar .shop-btn {
+        border: 1.5px solid #fb923c !important;
+      }
+      /* 店取りON時：同系色の明るいイエローオレンジ太枠＋発光 */
+      #staffModeBar .shop-btn.on {
+        background: linear-gradient(180deg, #9a3412 0%, #7c2d12 100%) !important;
+        border: 3px solid #fde047 !important;
+        color: #ffffff !important;
+        box-shadow: 0 0 0 1.5px #fef08a, 0 0 14px rgba(251, 191, 36, 0.72) !important;
       }
       .bag-control-group .bag-count-label {
         display: inline-flex !important;
