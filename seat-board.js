@@ -82,6 +82,21 @@ let shopLongPressFired = false;
         border: 1.5px solid #94a3b8 !important;
         box-shadow: none !important;
       }
+      /* 「戻る」「進む」ボタン：履歴がない時（暗い表示）も文字・枠線を読みやすく明るく調整し、操作がある時はさらにくっきり表示 */
+      #undoBtn:disabled,
+      #redoBtn:disabled {
+        opacity: 0.78 !important;
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1.5px solid #64748b !important;
+      }
+      #undoBtn:not(:disabled),
+      #redoBtn:not(:disabled) {
+        opacity: 1 !important;
+        background: #1d4ed8 !important;
+        color: #ffffff !important;
+        border: 1.5px solid #93c5fd !important;
+      }
 
       /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）：設定ボタンと同じ126px幅に固定 */
       #menuToggleBtn,
