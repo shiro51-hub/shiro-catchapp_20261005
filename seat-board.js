@@ -2993,17 +2993,38 @@ function handleSeatClick(bIdx, sk, idx) {
   }
 
   if (isMarkSeat(cur)) {
-    const label = formatMarkLabel(cur);
-    if (isShopSeat(cur) && cur.holderId) {
-      const cntHolder = countShopSeatsForGuest(cur.holderId);
-      showCustomConfirm(`「${label}」（${cntHolder}席分）の店取りを解除しますか？`, () => {
-        pushUndo(`${label}の店取り解除`);
-        clearMarksForGuestInSlot(curSlot, cur.holderId);
-        save(); render();
-        toast(`${label}の店取りを解除しました`);
+    if (cur.type === "BAG") {
+      const grpId = cur.bagGroupId || null;
+      const oldSize = getBagGroupSize(cur);
+      const desc = formatBagSeatLabel(cur);
+      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${desc}」を解除しますか？`, () => {
+        pushUndo(`${desc}の解除`);
+        curSlot.boats[bIdx][sk][seatIdx] = null;
+        let newSize = 0;
+        if (grpId && oldSize > 1) {
+          newSize = recalculateBagGroupCount(curSlot, grpId);
+        }
+        save();
+        render();
+        if (grpId && oldSize > 1) {
+          toast(newSize > 0 ? `1席解除し、残りを「${newSize}人分」に更新しました` : `${oldSize}人分の荷物をすべて解除しました`);
+          checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, newSize);
+        } else {
+          toast("■ 荷物を解除しました");
+        }
       });
       return;
     }
+
+    const desc = formatMarkLabel(cur);
+    showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${desc}」を解除しますか？`, () => {
+      pushUndo(`${desc}の解除`);
+      curSlot.boats[bIdx][sk][seatIdx] = null;
+      save(); render();
+      toast(`${desc}を解除しました`);
+    });
+    return;
+  }
     showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
       pushUndo(`${label}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
       toast(`${label}を解除しました`);
