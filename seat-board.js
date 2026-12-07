@@ -3135,7 +3135,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
-      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
+      txt = formatBagSeatLabel(c);
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
       if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
@@ -3183,11 +3183,11 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
     return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
   }
 
-  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+ let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
-      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">■ 荷物</div>`;
+      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
       if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
