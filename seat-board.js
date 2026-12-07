@@ -295,10 +295,11 @@ let shopLongPressFired = false;
       #staffModeBar button {
         font-size: 20px !important;
       }
+      /* 荷物ボタン＋人数入力の左右2分割連結カプセル */
       .bag-control-group {
         display: flex !important;
-        align-items: center !important;
-        gap: 6px !important;
+        align-items: stretch !important;
+        gap: 0 !important;
         flex: 1.45 !important;
         min-width: 0 !important;
         min-height: 52px !important;
@@ -307,6 +308,7 @@ let shopLongPressFired = false;
         padding: 0 !important;
         box-sizing: border-box !important;
       }
+      /* 左半分：■ 荷物ボタン（左側だけ角丸・右側はまっすぐ連結） */
       .bag-control-group .bag-btn {
         flex: 1 !important;
         min-width: 0 !important;
@@ -315,18 +317,59 @@ let shopLongPressFired = false;
         font-size: 20px !important;
         font-weight: 400 !important;
         white-space: nowrap !important;
+        border-radius: 12px 0 0 12px !important;
+        border: 2px solid #7dd3fc !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
-      /* 荷物ボタン（OFF時も同系色の明るい水色枠で輪郭をくっきり） */
-      .bag-control-group .bag-btn {
-        border: 1.5px solid #38bdf8 !important;
-      }
-      /* 荷物ON時：同系色のさらに明るいライトスカイブルー太枠＋発光 */
+      /* 荷物ON時：左の荷物ボタン単体だけを明るい水色太枠＋発光で強調 */
       .bag-control-group .bag-btn.on {
+        position: relative !important;
+        z-index: 2 !important;
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
         border: 3px solid #bae6fd !important;
         color: #ffffff !important;
         box-shadow: 0 0 0 1.5px #e0f2fe, 0 0 14px rgba(125, 211, 252, 0.72) !important;
+      }
+      /* 右半分：人数入力エリア（左側はまっすぐ連結・右側だけ角丸） */
+      .bag-control-group .bag-count-label {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-height: 52px !important;
+        padding: 0 10px 0 8px !important;
+        margin-left: -2px !important;
+        border-radius: 0 12px 12px 0 !important;
+        border: 2px solid #7dd3fc !important;
+        border-left: 1.5px solid rgba(125, 211, 252, 0.55) !important;
+        background: rgba(12, 74, 110, 0.42) !important;
+        cursor: pointer !important;
+        flex-shrink: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .bag-control-group .bag-count-label:focus-within {
+        border-color: #e0f2fe !important;
+        background: rgba(2, 132, 199, 0.45) !important;
+      }
+      .bag-control-group .bag-count-label input {
+        width: 28px !important;
+        height: 32px !important;
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1.5px solid rgba(186, 230, 253, 0.75) !important;
+        color: #e0f2fe !important;
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        text-align: right !important;
+        line-height: 1.2 !important;
+        padding: 0 1px 0 0 !important;
+        outline: none !important;
+      }
+      .bag-control-group .bag-count-label span {
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        color: #bae6fd !important;
+        margin-left: 3px !important;
+        white-space: nowrap !important;
       }
       /* 最上部固定帯も同じ明るい水色太枠に統一 */
       #bagFixedTopBanner,
@@ -337,7 +380,8 @@ let shopLongPressFired = false;
       }
       /* 店取りボタン（OFF時も同系色の明るいオレンジ枠で輪郭をくっきり） */
       #staffModeBar .shop-btn {
-        border: 1.5px solid #fb923c !important;
+        border-radius: 12px !important;
+        border: 2px solid #fdba74 !important;
       }
       /* 店取りON時：同系色の明るいイエローオレンジ太枠＋発光 */
       #staffModeBar .shop-btn.on {
@@ -345,36 +389,6 @@ let shopLongPressFired = false;
         border: 3px solid #fde047 !important;
         color: #ffffff !important;
         box-shadow: 0 0 0 1.5px #fef08a, 0 0 14px rgba(251, 191, 36, 0.72) !important;
-      }
-      .bag-control-group .bag-count-label {
-        display: inline-flex !important;
-        align-items: baseline !important;
-        justify-content: center !important;
-        padding: 2px 4px 2px 2px !important;
-        border: none !important;
-        background: transparent !important;
-        cursor: pointer !important;
-        flex-shrink: 0 !important;
-      }
-      .bag-control-group .bag-count-label input {
-        width: 28px !important;
-        height: 32px !important;
-        background: transparent !important;
-        border: none !important;
-        color: var(--bag-tx, #7dd3fc) !important;
-        font-size: 20px !important;
-        font-weight: 400 !important;
-        text-align: right !important;
-        line-height: 1.2 !important;
-        padding: 0 !important;
-        outline: none !important;
-      }
-      .bag-control-group .bag-count-label span {
-        font-size: 20px !important;
-        font-weight: 400 !important;
-        color: var(--bag-tx, #7dd3fc) !important;
-        margin-left: 2px !important;
-        white-space: nowrap !important;
       }
       #bagPersonCountInput::-webkit-inner-spin-button,
       #bagPersonCountInput::-webkit-outer-spin-button {
