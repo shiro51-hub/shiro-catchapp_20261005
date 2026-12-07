@@ -43,8 +43,18 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-      /* 「読込」「設定」ボタン：メニューの白枠より控えめで、輪郭がはっきりわかる暗めのグレー */
-      #staffHeaderBtns button[onclick*="ocrModal"],
+      /* ヘッダー2段目：「戻る」「進む」「設定」を3つ横並び・大きめで押しやすく配置 */
+      #staffHeaderBtns {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      #staffHeaderBtns button {
+        min-height: 48px !important;
+        padding: 9px 10px !important;
+        font-size: 18px !important;
+        font-weight: 400 !important;
+        border-radius: 11px !important;
+      }
       #staffHeaderBtns button[onclick*="setupModal"] {
         border: 1.5px solid #64748b !important;
         box-shadow: none !important;
@@ -3652,11 +3662,11 @@ function render() {
   const undoBtn = document.getElementById("undoBtn");
   const canHist = cur.step === "verify" || cur.step === "seats";
   undoBtn.disabled = !canHist || undoStack.length === 0;
-  undoBtn.textContent = (canHist && undoStack.length > 0) ? `↩(${undoStack.length})` : "↩";
+  undoBtn.textContent = (canHist && undoStack.length > 0) ? `↩ 戻る(${undoStack.length})` : "↩ 戻る";
 
   const redoBtn = document.getElementById("redoBtn");
   redoBtn.disabled = !canHist || redoStack.length === 0;
-  redoBtn.textContent = (canHist && redoStack.length > 0) ? `↪(${redoStack.length})` : "↪";
+  redoBtn.textContent = (canHist && redoStack.length > 0) ? `↪ 進む(${redoStack.length})` : "↪ 進む";
 
   if (cur.step === "verify") {
     topBars.style.display = "none";
