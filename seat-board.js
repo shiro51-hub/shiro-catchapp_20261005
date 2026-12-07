@@ -1,624 +1,3298 @@
-/**
- * seat-board.js
- * 山下丸 座席管理ボード ロジック
- */
+// ===== 【座席ボード・データ管理・32号船自動連携】seat-board.js =====
+const BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"];
+const PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"];
+const STORE_KEY = "yamashitamaru_seat_flow_v18";
+const SHARED_32 = "yamashitamaru_seat_32_export";
 
-(() => {
-  // --- 状態管理 ---
-  const state = {
-    privacyMode: false, // true: お客様表示（〇 / ×）
-    luggageMode: false, // true: 荷物配置モードON
-    luggageTargetCount: 1, // 現在の指定人数（初期値1）
-    pendingLuggageGroup: null, // { groupId, targetCount, selectedSeatIds: [] }
-    selectedReservationId: null, // 手動で席に確定するために選択中の予約ID
+let draftBoats = [];
+let uidCounter = 1;
+let lastOcrImageDataUrl = null;
+let undoStack = [];
+let redoStack = [];
+let shopLongPressTimer = null;
+let shopLongPressFired = false;
 
-    // 座席データ（左舷 1〜8、右舷 1〜8 の例）
-    // seat.occupant: null | { type: 'luggage', groupId: string, groupSize: number } | { type: 'guest', reservationId: string, name: string, partySize: number, isAutoAssigned: boolean }
-    seats: [
-      ...Array.from({ length: 8 }, (_, i) => ({
-        id: `L-${i + 1}`,
-        side: 'port',
-        number: i + 1,
-        occupant: null
-      })),
-      ...Array.from({ length: 8 }, (_, i) => ({
-        id: `R-${i + 1}`,
-        side: 'starboard',
-        number: i + 1,
-        occupant: null
-      }))
-    ],
+// 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
+(function injectEnhancedReadabilityStyles() {
+  if (typeof document === "undefined") return;
+  const applyStyles = () => {
+    if (document.getElementById("yamashitamaruReadabilityStyle")) return;
+    const style = document.createElement("style");
+    style.id = "yamashitamaruReadabilityStyle";
+    style.textContent = `
+      /* ヘッダータイトル「山下丸 座席管理」の拡大＆細字統一 */
+      header h1,
+      .header-title,
+      .app-title,
+      #appTitle,
+      .h-title-gold {
+        font-size: 24px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em !important;
+      }
 
-    // 予約リスト（サンプル初期データ：運用時はOCR・予約データと連携）
-    reservations: [
-      { id: 'res-1', name: '佐藤', partySize: 4, codes: 'C1 JK2', assignedSeatIds: [] },
-      { id: 'res-2', name: '田中', partySize: 1, codes: 'T', assignedSeatIds: [] },
-      { id: 'res-3', name: '鈴木', partySize: 3, codes: 'C1', assignedSeatIds: [] },
-      { id: 'res-4', name: '高橋', partySize: 2, codes: 'BY2', assignedSeatIds: [] }
-    ]
+      /* 上部メニュー全体の細文字化 */
+      #staffHeaderBtns,
+      #staffHeaderBtns button,
+      #staffModeBar,
+      #staffModeBar button,
+      #boatTabs,
+      #boatTabs .tab,
+      #boatTabs .tab span,
+      .menu-toggle-btn {
+        font-weight: 400 !important;
+      }
+
+      /* 「読込」「設定」ボタン：メニューの白枠より控えめで、輪郭がはっきりわかる暗めのグレー */
+      #staffHeaderBtns button[onclick*="ocrModal"],
+      #staffHeaderBtns button[onclick*="setupModal"] {
+        border: 1.5px solid #64748b !important;
+        box-shadow: none !important;
+      }
+
+      /* メニューボタン（2段表示：メニュー ▲/▼ ＋ 小さく ○ / ×）の拡大・整形＆落ち着いたグレー枠線 */
+      #menuToggleBtn,
+      .menu-toggle-btn {
+        display: inline-flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 7px 14px !important;
+        min-height: 52px !important;
+        line-height: 1.15 !important;
+        font-weight: 400 !important;
+        border: 1.5px solid #94a3b8 !important;
+        box-shadow: none !important;
+      }
+      .menu-toggle-main {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+      }
+      .menu-toggle-sub {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        line-height: 1.1 !important;
+        color: #cbd5e1 !important;
+        letter-spacing: 0.08em !important;
+        white-space: nowrap !important;
+      }
+      #menuToggleBtn.collapsed .menu-toggle-sub {
+        color: #7dd3fc !important;
+      }
+
+      /* 画面最下部「予約一覧へ （釣り物）」「座席管理へ （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
+      #quickGuestBtn,
+      .quick-guest-btn,
+      .quick-guest-btn.is-open {
+        background: #0c1e3e !important;
+        border: 2px solid #facc15 !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
+      }
+      #quickGuestBtn .qg-row-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        width: 100% !important;
+      }
+      #quickGuestBtn .qg-nav-ico {
+        width: 23px !important;
+        height: 23px !important;
+        flex-shrink: 0 !important;
+        color: #fde047 !important;
+      }
+      #quickGuestBtn .qg-main-label {
+        font-size: 21px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.08em !important;
+        color: #ffffff !important;
+        line-height: 1.2 !important;
+      }
+      #quickGuestBtn .qg-fish-paren {
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.02em !important;
+        color: #cbd5e1 !important;
+        line-height: 1.2 !important;
+        margin-left: -3px !important;
+      }
+      #quickGuestToggleState {
+        display: none !important;
+      }
+
+      /* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
+      #bagFixedTopBanner,
+      .bag-mode-fixed-top-banner {
+        position: fixed !important;
+        top: 6px !important;
+        left: 10px !important;
+        right: 10px !important;
+        z-index: 9990 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 9px 14px !important;
+        border-radius: 12px !important;
+        background: var(--bag, #0c4a6e) !important;
+        border: 2.5px solid var(--bag-bd, #38bdf8) !important;
+        box-shadow: 0 8px 22px rgba(2, 6, 23, 0.78) !important;
+        color: #ffffff !important;
+        cursor: pointer !important;
+        text-align: center !important;
+        line-height: 1.28 !important;
+      }
+      .bag-mode-fixed-line1 {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
+        font-size: 18px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+        letter-spacing: 0.03em !important;
+      }
+      .bag-mode-sq-mark {
+        color: var(--bag-tx, #7dd3fc) !important;
+        font-size: 17px !important;
+        font-weight: 400 !important;
+        line-height: 1 !important;
+      }
+      .bag-mode-label-white {
+        color: #ffffff !important;
+        font-weight: 400 !important;
+      }
+      .bag-mode-on-chars {
+        color: #fde047 !important;
+        font-weight: 400 !important;
+      }
+      .bag-mode-fixed-line2 {
+        font-size: 13.5px !important;
+        font-weight: 400 !important;
+        color: #94a3b8 !important;
+        letter-spacing: 0.02em !important;
+      }
+      body.has-bag-fixed-banner #main {
+        padding-top: 72px !important;
+      }
+
+      /* 各船詳細画面の大きめ「釣り座 ＋ / −」ボタン */
+      .seat-edit-toggle-large {
+        width: 100% !important;
+        padding: 13px 16px !important;
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em !important;
+        border-radius: 12px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        color: #f8fafc !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
+        cursor: pointer !important;
+      }
+      .seat-edit-toggle-large.on {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 2px solid #facc15 !important;
+      }
+
+      /* 店取りパネル・予約一覧内の複数枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
+      .shop-auto-actions-wrap {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+        margin-top: 12px !important;
+      }
+      .shop-auto-actions-row {
+        display: grid !important;
+        grid-template-columns: 1.45fr 1fr !important;
+        gap: 8px !important;
+      }
+      .shop-auto-place-btn {
+        width: 100% !important;
+        min-height: 58px !important;
+        padding: 10px 20px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+        background: linear-gradient(180deg, #065f46 0%, #064e3b 100%) !important;
+        border: 1.5px solid #34d399 !important;
+        border-radius: 999px !important;
+        box-shadow: 0 4px 12px rgba(2, 6, 23, 0.42) !important;
+        cursor: pointer !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        text-align: center !important;
+      }
+      .shop-auto-place-btn.is-recalc {
+        background: linear-gradient(180deg, #115e59 0%, #134e4a 100%) !important;
+        border-color: #5eead4 !important;
+        color: #f0fdfa !important;
+      }
+      .shop-auto-clear-btn {
+        width: 100% !important;
+        min-height: 58px !important;
+        padding: 10px 14px !important;
+        font-weight: 400 !important;
+        color: #e2e8f0 !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        border: 1.5px solid #64748b !important;
+        border-radius: 999px !important;
+        cursor: pointer !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        text-align: center !important;
+      }
+      .shop-auto-btn-main {
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        letter-spacing: 0.04em !important;
+        color: #ffffff !important;
+        white-space: nowrap !important;
+      }
+      .shop-auto-place-btn.is-recalc .shop-auto-btn-main {
+        color: #f0fdfa !important;
+      }
+      .shop-auto-clear-btn .shop-auto-btn-main {
+        font-size: 16px !important;
+        color: #f1f5f9 !important;
+      }
+      .shop-auto-btn-sub {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.02em !important;
+        color: #a7f3d0 !important;
+        white-space: nowrap !important;
+      }
+      .shop-auto-place-btn.is-recalc .shop-auto-btn-sub {
+        color: #99f6e4 !important;
+      }
+      .shop-auto-clear-btn .shop-auto-btn-sub {
+        color: #94a3b8 !important;
+      }
+      .shop-auto-place-btn:disabled,
+      .shop-auto-clear-btn:disabled {
+        opacity: 0.45 !important;
+        cursor: not-allowed !important;
+        box-shadow: none !important;
+      }
+
+      /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
+      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]),
+      #staffModeBar button {
+        font-size: 16.5px !important;
+      }
+      #boatTabs .tab .tab-ship-label {
+        font-size: 17px !important;
+      }
+      #boatTabs .tab .tab-emp-label {
+        font-size: 14.5px !important;
+      }
+
+      /* 並び配置・自由配置スイッチ（予約一覧選択時・店取りパネル共通）の落ち着いたトーン化 */
+      .placement-capsule-switch {
+        background: #0f172a !important;
+        border: 1px solid #334155 !important;
+        border-radius: 999px !important;
+        padding: 3px !important;
+        gap: 4px !important;
+      }
+      .placement-capsule-btn {
+        background: transparent !important;
+        color: #94a3b8 !important;
+        border: 1px solid transparent !important;
+        border-radius: 999px !important;
+        font-weight: 400 !important;
+        font-size: 15.5px !important;
+      }
+      .placement-capsule-btn.is-selected {
+        background: #1e293b !important;
+        color: #f1f5f9 !important;
+        border: 1px solid #64748b !important;
+      }
+
+      /* 自動振り分けで確定した席の二重枠線 */
+      .seat.assigned.auto-assigned {
+        border: 1.5px solid #7dd3fc !important;
+        outline: 1.5px solid #7dd3fc !important;
+        outline-offset: -5px !important;
+      }
+      .mini-seat.assigned.auto-assigned {
+        border: 1.5px solid #7dd3fc !important;
+        outline: 1px solid #7dd3fc !important;
+        outline-offset: -3.5px !important;
+      }
+
+     /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○） */
+      .seat.priv-open,
+      .mini-seat.priv-open {
+        background: rgba(15, 23, 42, 0.72) !important;
+        border-color: rgba(148, 163, 184, 0.55) !important;
+      }
+      .seat.priv-auto-slot,
+      .mini-seat.priv-auto-slot {
+        background: rgba(15, 45, 58, 0.78) !important;
+        border-color: rgba(52, 211, 153, 0.65) !important;
+      }
+      .seat.priv-closed,
+      .mini-seat.priv-closed {
+        position: relative !important;
+        background: rgba(15, 23, 42, 0.45) !important;
+        border-color: rgba(100, 116, 139, 0.45) !important;
+        overflow: hidden !important;
+        cursor: default !important;
+      }
+      .priv-open-circle {
+        font-size: 24px !important;
+        font-weight: 400 !important;
+        color: #e2e8f0 !important;
+        line-height: 1 !important;
+        text-align: center !important;
+      }
+      .mini-seat .priv-open-circle {
+        font-size: 18px !important;
+        text-align: center !important;
+      }
+      .priv-auto-wrap {
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        gap: 3px !important;
+        line-height: 1.15 !important;
+      }
+      .priv-auto-circle {
+        font-size: 24px !important;
+        font-weight: 400 !important;
+        color: #6ee7b7 !important;
+        line-height: 1 !important;
+        text-align: center !important;
+      }
+      .priv-auto-label {
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        color: #a7f3d0 !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+      }
+      .mini-seat .priv-auto-inline {
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        gap: 2px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        color: #a7f3d0 !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+      }
+      .mini-seat .priv-auto-circle {
+        font-size: 18px !important;
+        line-height: 1 !important;
+      }
+      .priv-full-x-svg {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        pointer-events: none !important;
+      }
+
+      /* 予約一覧モーダル：左▲／▼コンパクト、残り幅を追加と編集で1:1半分ずつ、白っぽい縁取り・左端固定人数バッジ・右隣名前2段高さ */
+      #guestListModalBody .gs-top-action {
+        margin-bottom: 6px !important;
+      }
+      #guestListModalBody .gs-head {
+        display: block !important;
+        margin-bottom: 7px !important;
+      }
+      #guestListModalBody .gs-action-row {
+        display: grid !important;
+        grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) !important;
+        gap: 6px !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+      }
+      #guestListModalBody .gs-action-row.is-collapsed-single {
+        grid-template-columns: 1fr !important;
+      }
+      #guestListModalBody .gs-action-row button,
+      #guestListModalBody .gs-uniform-btn {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 9px 6px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        border-radius: 10px !important;
+        background: #1e293b !important;
+        color: #f8fafc !important;
+        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+      }
+      #guestListModalBody .gs-action-row button.ym-sort-tri-btn {
+        padding: 9px 4px !important;
+        font-size: 15px !important;
+        letter-spacing: 0.04em !important;
+      }
+      #guestListModalBody .gs-action-row button.is-active-edit,
+      #guestListModalBody .gs-uniform-btn.is-active-edit {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 2px solid #facc15 !important;
+        box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
+      }
+      .guest-edit-guide {
+        margin: 0 0 8px !important;
+        padding: 7px 10px !important;
+        border-radius: 8px !important;
+        background: rgba(250, 204, 21, 0.14) !important;
+        border: 1px solid rgba(250, 204, 21, 0.55) !important;
+        color: #fef08a !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        text-align: center !important;
+      }
+      #guestListModalBody .g-list-2col {
+        gap: 7px !important;
+      }
+      #guestListModalBody .g-card-2col {
+        padding: 8px 9px !important;
+        min-height: 66px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        gap: 3px !important;
+      }
+      #guestListModalBody.is-edit-mode .g-card-2col:not(.done) {
+        border-color: rgba(250, 204, 21, 0.65) !important;
+      }
+      #guestListModalBody .g-card-main-row {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      #guestListModalBody .g-cnt-badge {
+        flex: 0 0 48px !important;
+        width: 48px !important;
+        text-align: center !important;
+        padding: 4px 2px !important;
+        border-radius: 8px !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.01em !important;
+        white-space: nowrap !important;
+      }
+      /* 1名〜4名の段階的青系カラー ＋ 5名以上の落ち着いたグラデーション */
+      #guestListModalBody .g-cnt-badge.cnt-1 {
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1px solid #475569 !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-2 {
+        background: #17335c !important;
+        color: #e0f2fe !important;
+        border: 1px solid #2563eb !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-3 {
+        background: #1d4ed8 !important;
+        color: #ffffff !important;
+        border: 1px solid #60a5fa !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-4 {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        border: 1.5px solid #38bdf8 !important;
+      }
+      #guestListModalBody .g-cnt-badge.cnt-5plus {
+        background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 52%, #0e7490 100%) !important;
+        color: #ffffff !important;
+        border: 1.5px solid #7dd3fc !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+      }
+      #guestListModalBody .g-card-2col.done .g-cnt-badge,
+      #guestListModalBody .g-card-2col.is-cancelled .g-cnt-badge {
+        background: rgba(30, 41, 59, 0.65) !important;
+        color: #94a3b8 !important;
+        border: 1px solid #334155 !important;
+        box-shadow: none !important;
+      }
+      #guestListModalBody .g-name-col {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+      }
+      #guestListModalBody .g-name-txt {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        line-height: 1.3 !important;
+        word-break: break-word !important;
+        white-space: normal !important;
+      }
+      #guestListModalBody .g-compact-subline {
+        font-size: 13px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        color: #cbd5e1 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin-top: 2px !important;
+      }
+      #guestListModalBody .g-compact-subline .g-train-inline {
+        color: #fde047 !important;
+      }
+      #guestListModalBody .g-compact-subline .g-status-inline {
+        color: #7dd3fc !important;
+      }
+      #guestListModalBody .g-compact-subline .g-shop-inline {
+        color: #fdba74 !important;
+      }
+      #guestListModalBody .g-compact-subline .g-cancel-inline {
+        color: #fca5a5 !important;
+      }
+
+      /* 31号船タブ：初期状態は他と同じ濃いめのグレーで統一し、選択・アクティブ時は縁取りピンク（#f9a8d4）＆背景色を31号船座席表の明るめローズピンクと統一 */
+      #boatTabs .tab.t-31,
+      #boatTabs button[onclick*="31号船"] {
+        border-color: #334155 !important;
+      }
+      #boatTabs .tab.t-31.active,
+      #boatTabs .tab.t-31[aria-pressed="true"],
+      #boatTabs button[onclick*="31号船"].active,
+      #boatTabs button[onclick*="31号船"][aria-pressed="true"] {
+        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        color: #ffffff !important;
+        border-color: #f9a8d4 !important;
+        box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
+      }
+
+      /* 31号船：落ち着いたローズピンク背景 ＋ 1段階明るいピンク（#f9a8d4）の縁取り */
+      body.theme-31 {
+        background: #36132b !important;
+      }
+      .ov-card.card-31 {
+        background: linear-gradient(180deg, #592147 0%, #431835 100%) !important;
+        border: 2px solid #f9a8d4 !important;
+      }
+      .single-boat-frame.frame-31 {
+        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        border: 2px solid #f9a8d4 !important;
+      }
+
+      /* 店取りパネル背景・ボタン・座席の店取り表示を1段階暗くして色調統一 */
+      .selected-banner.shop-banner,
+      .shop-banner {
+        background: linear-gradient(180deg, #4a2109 0%, #361706 100%) !important;
+        border-color: rgba(217, 119, 6, 0.78) !important;
+      }
+      .shop-frame-card {
+        background: rgba(54, 23, 6, 0.72) !important;
+        border-color: rgba(217, 119, 6, 0.58) !important;
+      }
+      .shop-frame-card.active {
+        background: rgba(120, 53, 15, 0.85) !important;
+        border-color: #fbbf24 !important;
+      }
+      .shop-btn.on {
+        background: #6b2d0c !important;
+        border-color: #f59e0b !important;
+      }
+      .seat.shop,
+      .mini-seat.shop {
+        background: linear-gradient(180deg, #4b220a 0%, #371806 100%) !important;
+        border-color: rgba(217, 119, 6, 0.75) !important;
+      }
+      .seat.shop.is-cont,
+      .mini-seat.shop.is-cont {
+        background: linear-gradient(180deg, #3f1c08 0%, #2d1305 100%) !important;
+        border-color: rgba(180, 83, 9, 0.68) !important;
+      }
+
+      /* 名前・人数未確定（要確認）行の赤枠・目立つ表示 */
+      .verify-row.is-unconfirmed {
+        border: 1.5px solid #ef4444 !important;
+        background: rgba(127, 29, 29, 0.28) !important;
+      }
+      .unconfirmed-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 400;
+        background: rgba(239, 68, 68, 0.28);
+        color: #fecaca;
+        border: 1px solid rgba(248, 113, 113, 0.85);
+      }
+
+      .w-sub,
+      .empty-ocr-sub,
+      .selected-banner-sub,
+      .step-sub {
+        font-size: 16.5px !important;
+        line-height: 1.6 !important;
+        font-weight: 400 !important;
+      }
+      .selected-banner-info {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+      }
+      .shop-frame-sub {
+        font-size: 15px !important;
+        font-weight: 400 !important;
+      }
+      #draftMatchBox {
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.02em !important;
+      }
+      #toast {
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: calc(100vw - 24px) !important;
+        transform: none !important;
+        text-align: center !important;
+        background: #0f254e !important;
+        color: #ffffff !important;
+        border: 2px solid #38bdf8 !important;
+        border-radius: 16px !important;
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        line-height: 1.45 !important;
+        padding: 11px 16px !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65) !important;
+        letter-spacing: 0.03em !important;
+      }
+      #ymConfirmBackdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.78);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        z-index: 99999;
+      }
+      #ymConfirmBackdrop.open {
+        display: flex;
+      }
+      .ym-confirm-box {
+        width: 100%;
+        max-width: 440px;
+        background: #0c1e3e;
+        color: #ffffff;
+        border: 2px solid #38bdf8;
+        border-radius: 20px;
+        padding: 24px 20px 20px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.78);
+      }
+      .ym-confirm-msg {
+        font-size: 21px;
+        font-weight: 400;
+        line-height: 1.6;
+        letter-spacing: 0.03em;
+        color: #ffffff;
+        white-space: pre-line;
+        margin-bottom: 22px;
+      }
+      .ym-confirm-actions {
+        display: flex;
+        gap: 12px;
+      }
+      .ym-confirm-btn {
+        flex: 1;
+        padding: 14px 12px;
+        font-size: 19px;
+        font-weight: 400;
+        letter-spacing: 0.03em;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .ym-confirm-btn.cancel {
+        background: #172554;
+        color: #e2e8f0;
+        border: 1.5px solid #64748b;
+      }
+      .ym-confirm-btn.ok {
+        background: #09152b;
+        color: #ffffff;
+        border: 2px solid #facc15;
+      }
+
+      /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
+      #guestListModalBody .gs-summary,
+      #guestListModalBody .gs-stat,
+      #guestListModalBody .gs-stats,
+      #guestListModalBody .gs-unplaced,
+      #guestListModalBody .gs-total,
+      #guestListModalBody [class*="unplaced"],
+      #guestListModalBody [class*="total-count"] {
+        color: #cbd5e1 !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyStyles);
+  } else {
+    applyStyles();
+  }
+})();
+
+// 最上部に固定表示する荷物モード解除帯の同期（元の荷物オンボタン風・太枠・四角マーク・タップでオフ）
+function syncBagFixedTopBanner() {
+  if (typeof document === "undefined") return;
+  const cur = getCur();
+  const shouldShow = Boolean(cur && cur.step === "seats" && state.markMode === "BAG");
+  let banner = document.getElementById("bagFixedTopBanner");
+
+  if (!shouldShow) {
+    if (banner) banner.remove();
+    document.body.classList.remove("has-bag-fixed-banner");
+    return;
+  }
+
+  if (!banner) {
+    banner = document.createElement("button");
+    banner.type = "button";
+    banner.id = "bagFixedTopBanner";
+    banner.className = "bag-mode-fixed-top-banner";
+    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
+    banner.onclick = () => turnOffBagModeFromBanner();
+    document.body.appendChild(banner);
+  }
+  document.body.classList.add("has-bag-fixed-banner");
+}
+
+function enhanceGuestListModalLayout() {
+  // 予約一覧の描画と区切り線は seat-scan.js の renderGuestListModal() で一元管理
+}
+window.enhanceGuestListModalLayout = enhanceGuestListModalLayout;
+
+// 見出しなし・黒めの濃紺・大きめの細字カスタム確認ダイアログ
+function showCustomConfirm(message, onOk) {
+  let backdrop = document.getElementById("ymConfirmBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "ymConfirmBackdrop";
+    backdrop.innerHTML = `
+      <div class="ym-confirm-box" role="dialog" aria-modal="true">
+        <div id="ymConfirmMsg" class="ym-confirm-msg"></div>
+        <div class="ym-confirm-actions">
+          <button type="button" id="ymConfirmCancelBtn" class="ym-confirm-btn cancel">キャンセル</button>
+          <button type="button" id="ymConfirmOkBtn" class="ym-confirm-btn ok">OK</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+  }
+  const msgEl = document.getElementById("ymConfirmMsg");
+  const cancelBtn = document.getElementById("ymConfirmCancelBtn");
+  const okBtn = document.getElementById("ymConfirmOkBtn");
+
+  msgEl.textContent = String(message || "");
+  backdrop.classList.add("open");
+
+  const closeDialog = () => {
+    backdrop.classList.remove("open");
+    cancelBtn.onclick = null;
+    okBtn.onclick = null;
+    backdrop.onclick = null;
   };
 
-  // --- DOM要素参照 ---
-  const el = {
-    btnLuggageMode: document.getElementById('btn-luggage-mode'),
-    inputLuggageCount: document.getElementById('luggage-count-input'),
-    bannerSelection: document.getElementById('luggage-selection-banner'),
-    textSelection: document.getElementById('luggage-selection-text'),
-    btnCancelGroup: document.getElementById('btn-cancel-luggage-group'),
-    portContainer: document.getElementById('port-seats-container'),
-    starboardContainer: document.getElementById('starboard-seats-container'),
-    reservationContainer: document.getElementById('reservation-list-container'),
-    seatSummaryText: document.getElementById('seat-summary-text'),
-    btnAutoAssign: document.getElementById('btn-auto-assign'),
-    btnPrivacyToggle: document.getElementById('btn-privacy-toggle'),
-    activeGuestIndicator: document.getElementById('active-guest-indicator'),
-    activeGuestLabel: document.getElementById('active-guest-label'),
-    btnClearActiveGuest: document.getElementById('btn-clear-active-guest'),
-    recalcModal: document.getElementById('recalc-modal'),
-    recalcModalMessage: document.getElementById('recalc-modal-message'),
-    btnRecalcConfirm: document.getElementById('btn-recalc-confirm'),
-    btnRecalcSkip: document.getElementById('btn-recalc-skip')
+  cancelBtn.onclick = () => closeDialog();
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) closeDialog();
+  };
+  okBtn.onclick = () => {
+    closeDialog();
+    if (typeof onOk === "function") onOk();
+  };
+}
+
+function getSharedApiKey() {
+  return (localStorage.getItem("fishing_api_key") || localStorage.getItem("gemini_api_key") || "").trim();
+}
+
+function setSharedApiKey(val) {
+  const cleaned = (val || "").trim();
+  if (cleaned) {
+    localStorage.setItem("fishing_api_key", cleaned);
+    localStorage.setItem("gemini_api_key", cleaned);
+  } else {
+    localStorage.removeItem("fishing_api_key");
+    localStorage.removeItem("gemini_api_key");
+  }
+}
+
+function getActiveSharedModelInfo() {
+  const rawSaved = (localStorage.getItem("fishing_ai_model") || localStorage.getItem("gemini_seat_model") || "").trim();
+  const list = typeof window.getAiModelList === "function" ? window.getAiModelList() : (window.AI_MODEL_LIST || []);
+  const matched = list.find(m =>
+    String(m.value || "").toLowerCase() === rawSaved.toLowerCase() ||
+    String(m.id || "").toLowerCase() === rawSaved.toLowerCase() ||
+    String(m.label || "").toLowerCase() === rawSaved.toLowerCase()
+  );
+  const fallbackId = (list[0] && (list[0].id || list[0].value)) || "gemini-3.8-flash";
+  const modelId = typeof window.getActualModelName === "function"
+    ? window.getActualModelName(rawSaved || fallbackId)
+    : (rawSaved || fallbackId);
+  const displayLabel = matched
+    ? `${String(matched.label || matched.value).replace(/（追加）/g, "")} (${modelId})`
+    : (rawSaved ? `${rawSaved} (${modelId})` : modelId);
+  return { modelId, displayLabel };
+}
+
+function refreshActiveModelDisplay() {
+  const el = document.getElementById("activeModelDisplay");
+  if (el) el.textContent = getActiveSharedModelInfo().displayLabel;
+}
+
+function getBoatSortIndex(name) {
+  const idx = BOAT_LIST.indexOf(name);
+  return idx >= 0 ? idx : 999;
+}
+
+function sortBoatsByStandardOrder(arr) {
+  return [...(arr || [])].sort((a, b) => getBoatSortIndex(a.name) - getBoatSortIndex(b.name));
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getBoatCode(boatName) {
+  if (!boatName) return "";
+  if (boatName.includes("32")) return "32";
+  if (boatName.includes("31")) return "31";
+  if (boatName.includes("27")) return "27";
+  if (boatName.includes("25")) return "25";
+  return "";
+}
+
+function normalizeFishLabel(raw) {
+  const s = String(raw || "不明").trim() || "不明";
+  if (s === "皮" || s === "カワ") return "カワハギ";
+  return s;
+}
+
+function extractSeatAndExportNote(rawNote) {
+  return String(rawNote || "")
+    .split("/")
+    .map(s => s.trim())
+    .filter(s => s && !s.includes("前日場所取") && s !== "カラ")
+    .join(" / ");
+}
+
+function parseSubCodes(subText) {
+  const raw = String(subText || "").trim();
+  if (!raw) return { hasTrain: false, tokens: [] };
+  const tokens = raw.split(/[\s,、／\/]+/).map(s => s.trim()).filter(Boolean);
+  const hasTrain = tokens.some(tok => /^T(\d*)$/i.test(tok));
+  return { hasTrain, tokens };
+}
+
+function createEmptyFishSlot(fishName) {
+  return {
+    fish: fishName || "不明",
+    step: "verify",
+    ocrWrittenTotal: null,
+    view: "overview",
+    boats: [],
+    guests: []
+  };
+}
+
+let state = {
+  savedDate: getTodayStr(),
+  ocrLoaded: false,
+  ocrImage: null,
+  menuCollapsed: false,
+  parsedSheetOpen: false,
+  sortMode: "desc",
+  markMode: null,
+  shopSlotSize: null,
+  activeShopDraftBlockId: null,
+  selShopBlockId: null,
+  customSplitMode: false,
+  seatEditMode: false,
+  guestEditMode: false,
+  selId: null,
+  activeFish: "不明",
+  fishList: ["不明"],
+  fishData: {
+    "不明": createEmptyFishSlot("不明")
+  }
+};
+
+function getCur() {
+  if (!state.fishData[state.activeFish]) {
+    const firstKey = state.fishList[0] || "不明";
+    if (!state.fishData[firstKey]) {
+      state.fishData[firstKey] = createEmptyFishSlot(firstKey);
+    }
+    state.activeFish = firstKey;
+  }
+  return state.fishData[state.activeFish];
+}
+
+function isGuestCancelled(g) { return Boolean(g && g.cancelled); }
+function getActiveGuests(slot) {
+  const s = slot || getCur();
+  return (s.guests || []).filter(g => !isGuestCancelled(g));
+}
+
+function getBoardGuestCount(g) {
+  if (!g || g.count === null || g.count === undefined || g.count === "") return null;
+  const n = Number(g.count);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function isBoardGuestCountUnknown(g) {
+  if (!g || isGuestCancelled(g)) return false;
+  return getBoardGuestCount(g) === null;
+}
+
+function isBoardGuestNameUnknown(g) {
+  if (!g || isGuestCancelled(g)) return false;
+  if (g.nameUnknown === true) return true;
+  const s = String(g.name || "").trim();
+  return !s || /^(?:不明|未確定|要確認|名前不明|名前未確認|[?？]+)$/.test(s);
+}
+
+function handCircleSvgHtml() {
+  return `<svg class="hand-circle-svg" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true"><path d="M10,22 C9,8 34,3 62,4 C92,5 112,11 111,23 C110,35 86,41 58,40 C28,39 11,34 10,22 Z" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" /></svg>`;
+}
+
+function cancelCrossSvgHtml() {
+  return `<svg class="cancel-x-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="8" x2="92" y2="92" stroke="#ef4444" stroke-width="7" stroke-linecap="round" opacity="0.88" /><line x1="92" y1="8" x2="8" y2="92" stroke="#ef4444" stroke-width="7" stroke-linecap="round" opacity="0.88" /></svg>`;
+}
+
+function privacyFullCrossSvgHtml() {
+  return `<svg class="priv-full-x-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="0" x2="100" y2="100" stroke="#cbd5e1" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="0.72" /><line x1="100" y1="0" x2="0" y2="100" stroke="#cbd5e1" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="0.72" /></svg>`;
+}
+
+function applyBoatBodyTheme() {
+  const prevBagFixed = document.body.classList.contains("has-bag-fixed-banner");
+  document.body.className = "";
+  if (prevBagFixed) document.body.classList.add("has-bag-fixed-banner");
+  const cur = getCur();
+  if (cur.step === "seats") {
+    document.body.classList.add("has-bottom-bar");
+    if (cur.view !== "overview") {
+      const code = getBoatCode(cur.view);
+      if (code) document.body.classList.add(`theme-${code}`);
+    }
+  }
+}
+
+function captureSnapshot(label) {
+  return {
+    label,
+    fishData: JSON.parse(JSON.stringify(state.fishData)),
+    fishList: [...state.fishList],
+    activeFish: state.activeFish
+  };
+}
+
+function pushUndo(actionLabel) {
+  undoStack.push(captureSnapshot(actionLabel));
+  if (undoStack.length > 25) undoStack.shift();
+  redoStack = [];
+}
+
+function undoLastAction() {
+  if (undoStack.length === 0) { toast("これ以上戻せる操作がありません"); return; }
+  const prev = undoStack.pop();
+  redoStack.push(captureSnapshot(prev.label));
+  if (redoStack.length > 25) redoStack.shift();
+  state.fishData = prev.fishData;
+  if (Array.isArray(prev.fishList)) state.fishList = prev.fishList;
+  if (prev.activeFish) state.activeFish = prev.activeFish;
+  state.selId = null;
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  state.customSplitMode = false;
+  save(); render();
+  toast(`↩ 戻しました（${prev.label}）`);
+}
+
+function redoLastAction() {
+  if (redoStack.length === 0) { toast("これ以上進める操作がありません"); return; }
+  const next = redoStack.pop();
+  undoStack.push(captureSnapshot(next.label));
+  if (undoStack.length > 25) undoStack.shift();
+  state.fishData = next.fishData;
+  if (Array.isArray(next.fishList)) state.fishList = next.fishList;
+  if (next.activeFish) state.activeFish = next.activeFish;
+  state.selId = null;
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  state.customSplitMode = false;
+  save(); render();
+  toast(`↪ 進みました（${next.label}）`);
+}
+
+function makeUniqueId(prefix) { uidCounter += 1; return `${prefix}_${Date.now()}_${uidCounter}`; }
+
+function assignDefault45Rows(list) {
+  let rowIdx = 0, colIdx = 0;
+  return (list || []).map(g => {
+    const capInRow = (rowIdx % 2 === 0) ? 4 : 5;
+    const item = { ...g, row: rowIdx, col: colIdx };
+    colIdx++;
+    if (colIdx >= capInRow) { rowIdx++; colIdx = 0; }
+    return item;
+  });
+}
+
+function normalizeGuests(list) {
+  const seen = new Set();
+  const mapped = (list || []).map(g => {
+    let id = String(g.id || "");
+    if (!id || seen.has(id)) id = makeUniqueId("g");
+    seen.add(id);
+    const parsedCnt = getBoardGuestCount(g);
+    const rawName = String(g.name || "")
+      .replace(/（\s*L\s*）/gi, "（L）")
+      .replace(/\(\s*L\s*\)/gi, "(L)")
+      .trim();
+    const nameUnknown = Boolean(g.nameUnknown) || !rawName || /^(?:不明|未確定|要確認|名前不明|名前未確認|[?？]+)$/.test(rawName);
+    const subText = String(g.subText || "")
+      .replace(/（\s*電車\s*）|\(\s*電車\s*\)|電車/g, "T")
+      .replace(/\s+/g, " ")
+      .trim();
+    return {
+      id,
+      name: nameUnknown ? "名前未確認" : rawName,
+      nameUnknown,
+      subText,
+      count: parsedCnt,
+      note: String(g.note || "").trim(),
+      cancelled: Boolean(g.cancelled),
+      row: Number.isInteger(g.row) && g.row >= 0 ? g.row : -1,
+      col: Number.isInteger(g.col) && g.col >= 0 ? g.col : -1
+    };
+  });
+  const hasExplicitRows = mapped.some(x => x.row > 0) || (mapped.length > 0 && mapped.every(x => x.row === 0 && x.col >= 0 && x.col < 4 && mapped.length <= 4));
+  if (!hasExplicitRows && mapped.length > 0) return assignDefault45Rows(mapped);
+  return mapped.map((x, idx) => ({ ...x, row: x.row >= 0 ? x.row : 0, col: x.col >= 0 ? x.col : idx }));
+}
+
+function isMarkSeat(c) { return c && (c.type === "BAG" || c.type === "SHOP" || c.type === "HOLD"); }
+function isShopSeat(c) { return c && (c.type === "SHOP" || c.type === "HOLD"); }
+
+// 仮で自動配置された複数枠かどうか判定
+function isAutoPlacedShopSeat(c) {
+  return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced);
+}
+
+// プライバシーモード（メニュー折りたたみ中）で「お客さんが選べる席（○）」かどうか判定
+// ・確定済みの席、名前付きの店取り枠、■ 荷物 ＝ ×（選択不可・名前非表示）
+// ・それ以外の空いている席（空席 null、名前なし店取り枠）＝ ○（選択可）
+function isSelectableInPrivacyMode(c) {
+  if (c === null || c === undefined) return true;
+  if (isShopSeat(c) && !c.holderId) return true;
+  return false;
+}
+
+// 確定済みのお客様（オオドモ含む）・店取り・荷物を一切削除せず、途中の純粋な空席（null）だけを後ろ側から間引いて定員を減らす
+function shrinkSeatsPreservingOccupied(seatsArr, targetLen) {
+  const arr = [...(seatsArr || [])];
+  const needRemove = arr.length - Number(targetLen);
+  if (needRemove <= 0) {
+    while (arr.length < targetLen) arr.push(null);
+    return { ok: true, seats: arr };
+  }
+  const emptyIndices = [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i] === null) {
+      emptyIndices.push(i);
+      if (emptyIndices.length === needRemove) break;
+    }
+  }
+  if (emptyIndices.length < needRemove) {
+    const occupiedCount = arr.filter(c => c !== null).length;
+    return { ok: false, occupiedCount, emptyCount: emptyIndices.length };
+  }
+  const removeSet = new Set(emptyIndices);
+  const nextSeats = arr.filter((_, idx) => !removeSet.has(idx));
+  return { ok: true, seats: nextSeats };
+}
+
+// 荷物モードをOFFにする共通ヘルパー（最上部固定帯も同時に消える）
+function deactivateBagMode() {
+  if (state.markMode === "BAG") {
+    state.markMode = null;
+  }
+}
+
+// お客様が選択されたときの共通処理（荷物モードを自動OFFにする）
+function selectGuestForSeatAssignment(guestId, options = {}) {
+  const nextId = guestId ? String(guestId) : null;
+  const hadBagMode = state.markMode === "BAG";
+  if (hadBagMode) {
+    deactivateBagMode();
+  }
+  state.selId = nextId;
+  if (nextId) {
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.shopSlotSize = null;
+  }
+  if (typeof options.customSplitMode === "boolean") {
+    state.customSplitMode = options.customSplitMode;
+  } else if (!nextId) {
+    state.customSplitMode = false;
+  }
+  return hadBagMode;
+}
+window.selectGuestForSeatAssignment = selectGuestForSeatAssignment;
+
+function resetShopModeState() {
+  if (state.markMode === "SHOP") state.markMode = null;
+  state.shopSlotSize = null;
+  state.activeShopDraftBlockId = null;
+  state.selShopBlockId = null;
+  state.customSplitMode = false;
+}
+
+let _modeHooksInstalled = false;
+function installModeAutoOffHooks() {
+  if (_modeHooksInstalled) return;
+  _modeHooksInstalled = true;
+
+  const hookGuestModal = () => {
+    const guestModal = document.getElementById("guestListModal");
+    if (!guestModal || guestModal._modeObserverAttached) return;
+    guestModal._modeObserverAttached = true;
+
+    let wasOpen = guestModal.classList.contains("open") ||
+      guestModal.classList.contains("show") ||
+      guestModal.style.display === "flex" ||
+      guestModal.style.display === "block";
+
+    const observer = new MutationObserver(() => {
+      const isOpen = guestModal.classList.contains("open") ||
+        guestModal.classList.contains("show") ||
+        guestModal.style.display === "flex" ||
+        guestModal.style.display === "block";
+
+      if (isOpen && !wasOpen) {
+        const hadShop = state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId;
+        const hadBag = state.markMode === "BAG";
+        if (hadShop) resetShopModeState();
+        if (hadBag) deactivateBagMode();
+        if (hadShop || hadBag) render();
+      }
+      wasOpen = isOpen;
+    });
+    observer.observe(guestModal, { attributes: true, attributeFilter: ["class", "style"] });
   };
 
-  // --- ユーティリティ ---
-  function generateId(prefix = 'id') {
-    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hookGuestModal);
+  } else {
+    hookGuestModal();
+  }
+}
+installModeAutoOffHooks();
+
+function countAssignedSeatsForGuestInSlot(slot, guestId) {
+  const s = slot || getCur(), targetId = String(guestId);
+  let cnt = 0;
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === targetId) cnt++; });
+  }));
+  return cnt;
+}
+
+function countShopSeatsForGuestInSlot(slot, guestId) {
+  const s = slot || getCur(), targetId = String(guestId);
+  let cnt = 0;
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => { if (isShopSeat(c) && String(c.holderId) === targetId) cnt++; });
+  }));
+  return cnt;
+}
+
+function countAssignedSeatsForGuest(guestId) {
+  return countAssignedSeatsForGuestInSlot(getCur(), guestId);
+}
+
+function countShopSeatsForGuest(guestId) {
+  return countShopSeatsForGuestInSlot(getCur(), guestId);
+}
+
+function clearMarksForGuestInSlot(slot, guestId) {
+  const targetId = String(guestId);
+  (slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    for (let i = 0; i < b[sk].length; i++) {
+      const c = b[sk][i];
+      if (isMarkSeat(c) && String(c.holderId) === targetId) b[sk][i] = null;
+    }
+  }));
+}
+
+function getPlacedShopBlocks(slot) {
+  const s = slot || getCur();
+  const map = new Map();
+  (s.boats || []).forEach((b, bIdx) => ["leftSeats", "rightSeats"].forEach(sk => {
+    b[sk].forEach((c, i) => {
+      if (isShopSeat(c) && c.blockId && !c.holderId) {
+        const bid = String(c.blockId);
+        if (!map.has(bid)) {
+          map.set(bid, {
+            blockId: bid,
+            size: Number(c.blockSize) || 1,
+            autoPlaced: Boolean(c.autoPlaced),
+            bIdx,
+            boatName: b.name,
+            sk,
+            indices: [],
+            locs: []
+          });
+        }
+        const entry = map.get(bid);
+        if (c.autoPlaced) entry.autoPlaced = true;
+        if (entry.bIdx === bIdx && entry.sk === sk) entry.indices.push(i);
+        entry.locs.push({ bIdx, boatName: b.name, sk, index: i });
+      }
+    });
+  }));
+  return [...map.values()].map(blk => {
+    const boatNames = [...new Set(blk.locs.map(x => x.boatName))];
+    return {
+      ...blk,
+      actualLen: blk.locs.length,
+      size: Number(blk.size) || blk.locs.length,
+      isSplit: boatNames.length > 1 || blk.locs.length !== blk.indices.length,
+      boatSummary: boatNames.join("・")
+    };
+  });
+}
+
+function countAutoPlacedShopBlocks(slot) {
+  return getPlacedShopBlocks(slot).filter(blk => blk.autoPlaced).length;
+}
+
+function clearAutoPlacedShopBlocksInSlot(slot) {
+  const s = slot || getCur();
+  let removedSeats = 0;
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    for (let i = 0; i < b[sk].length; i++) {
+      const c = b[sk][i];
+      if (isShopSeat(c) && c.autoPlaced && !c.holderId) {
+        b[sk][i] = null;
+        removedSeats++;
+      }
+    }
+  }));
+  return removedSeats;
+}
+
+function countUnnamedBagSeatsInSlot(slot) {
+  const s = slot || getCur();
+  let cnt = 0;
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => {
+      if (c && c.type === "BAG") cnt++;
+    });
+  }));
+  return cnt;
+}
+
+function findShopBlockById(blockId, slot) {
+  if (!blockId) return null;
+  return getPlacedShopBlocks(slot).find(x => String(x.blockId) === String(blockId)) || null;
+}
+
+function removeShopBlockById(slot, blockId) {
+  const targetId = String(blockId);
+  (slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    for (let i = 0; i < b[sk].length; i++) {
+      const c = b[sk][i];
+      if (isShopSeat(c) && String(c.blockId) === targetId) b[sk][i] = null;
+    }
+  }));
+}
+
+function getShopFrameSummary(slot) {
+  const s = slot || getCur();
+  const activeGuests = getActiveGuests(s);
+  const blocks = getPlacedShopBlocks(s);
+
+  const arrivedBySize = new Map();
+  const unplacedBySize = new Map();
+
+  activeGuests.forEach(g => {
+    const cnt = getBoardGuestCount(g);
+    if (!cnt) return;
+    const assigned = countAssignedSeatsForGuestInSlot(s, g.id);
+    const namedShopHeld = countShopSeatsForGuestInSlot(s, g.id);
+    if (assigned >= cnt) {
+      arrivedBySize.set(cnt, (arrivedBySize.get(cnt) || 0) + 1);
+    } else if ((assigned + namedShopHeld) < cnt) {
+      unplacedBySize.set(cnt, (unplacedBySize.get(cnt) || 0) + 1);
+    }
+  });
+
+  const placedBlocksBySize = new Map();
+  blocks.forEach(blk => {
+    if (blk.actualLen >= blk.size) {
+      placedBlocksBySize.set(blk.size, (placedBlocksBySize.get(blk.size) || 0) + 1);
+    }
+  });
+
+  const sizeSet = new Set([
+    ...arrivedBySize.keys(),
+    ...unplacedBySize.keys(),
+    ...placedBlocksBySize.keys()
+  ]);
+  const sizes = [...sizeSet].filter(n => n >= 1 && n <= 15).sort((a, b) => b - a);
+
+  return sizes.map(sz => {
+    const arrivedGroups = arrivedBySize.get(sz) || 0;
+    const needGroups = unplacedBySize.get(sz) || 0;
+    const heldBlocks = placedBlocksBySize.get(sz) || 0;
+    const remGroups = Math.max(0, needGroups - heldBlocks);
+    const totalGroups = arrivedGroups + needGroups;
+    const excessBlocks = Math.max(0, heldBlocks - needGroups);
+    return {
+      size: sz,
+      totalGroups,
+      arrivedGroups,
+      remGroups,
+      heldBlocks,
+      excessBlocks
+    };
+  });
+}
+
+function removeExcessShopBlocksBySize(size) {
+  const curSlot = getCur();
+  const targetSize = Number(size);
+  const matchingBlocks = getPlacedShopBlocks(curSlot).filter(blk => blk.size === targetSize);
+  const summaryItem = getShopFrameSummary(curSlot).find(x => x.size === targetSize);
+  const removeCount = summaryItem ? summaryItem.excessBlocks : 0;
+  if (removeCount <= 0 || matchingBlocks.length === 0) return;
+
+  const toRemove = matchingBlocks.slice(-removeCount);
+  pushUndo(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除`);
+  toRemove.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
+  if (state.selShopBlockId && toRemove.some(blk => String(blk.blockId) === String(state.selShopBlockId))) {
+    state.selShopBlockId = null;
+  }
+  save();
+  render();
+  toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
+}
+
+// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン
+function computeMultiShopPlacementOnSlot(targetSlot) {
+  clearAutoPlacedShopBlocksInSlot(targetSlot);
+
+  const frameSummary = getShopFrameSummary(targetSlot);
+  const multiFrames = frameSummary
+    .filter(item => item.size >= 2 && item.remGroups > 0)
+    .sort((a, b) => b.size - a.size);
+
+  const sizesToPlace = [];
+  multiFrames.forEach(item => {
+    for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
+  });
+
+  if (sizesToPlace.length === 0) {
+    return { ok: true, placedCount: 0, unplacedSizes: [] };
   }
 
-  function getSeatById(seatId) {
-    return state.seats.find((s) => s.id === seatId) || null;
-  }
+  const singleItem = frameSummary.find(item => item.size === 1);
+  const rawSingleRem = singleItem ? singleItem.remGroups : 0;
+  const unnamedBags = countUnnamedBagSeatsInSlot(targetSlot);
+  const effectiveSingleReserve = Math.max(0, rawSingleRem - unnamedBags);
 
-  function getSanitizedLuggageCount() {
-    const raw = parseInt(el.inputLuggageCount.value, 10);
-    if (Number.isNaN(raw) || raw < 1) return 1;
-    return Math.min(raw, 30);
-  }
+  const getBoatPriorityRank = (name) => {
+    if (name.includes("25")) return 0;
+    if (name.includes("27")) return 1;
+    return 2;
+  };
+  const isEasyBoardingBoat = (name) => name.includes("31") || name.includes("32");
 
-  function resetLuggageInputToDefault() {
-    state.luggageTargetCount = 1;
-    el.inputLuggageCount.value = '1';
-    state.pendingLuggageGroup = null;
-  }
+  const getSideOccupancyRatio = (boat, sk) => {
+    const arr = boat[sk] || [];
+    if (arr.length === 0) return 1;
+    const used = arr.filter(c => c !== null).length;
+    return used / arr.length;
+  };
 
-  // --- 複数名荷物のキャンセル・リセット ---
-  function cancelPendingLuggageGroup(keepLuggageMode = false) {
-    if (state.pendingLuggageGroup) {
-      // 途中まで仮選択していた席をクリア
-      state.pendingLuggageGroup.selectedSeatIds.forEach((seatId) => {
-        const seat = getSeatById(seatId);
-        if (
-          seat &&
-          seat.occupant &&
-          seat.occupant.type === 'luggage' &&
-          seat.occupant.groupId === state.pendingLuggageGroup.groupId
-        ) {
-          seat.occupant = null;
+  const canPlaceInBoats = (boatsArr, bIdx, sk, start, size) => {
+    const b = boatsArr[bIdx];
+    if (!b || !b[sk]) return false;
+    const arr = b[sk], st = Number(start), cnt = Number(size) || 1;
+    if (st < 0 || st + cnt > arr.length) return false;
+    for (let i = st; i < st + cnt; i++) {
+      if (arr[i] !== null) return false;
+    }
+    return true;
+  };
+
+  const findBestCandidateForSize = (boatsArr, sz, reserveSinglesOn3132) => {
+    const candidates = [];
+
+    boatsArr.forEach((b, bIdx) => {
+      const rank = getBoatPriorityRank(b.name);
+      const easyBoat = isEasyBoardingBoat(b.name);
+
+      ["leftSeats", "rightSeats"].forEach(sk => {
+        const arr = b[sk];
+        const len = arr.length;
+        if (sz > len) return;
+
+        const occRatio = getSideOccupancyRatio(b, sk);
+
+        for (let st = 0; st <= len - sz; st++) {
+          if (!canPlaceInBoats(boatsArr, bIdx, sk, st, sz)) continue;
+
+          if (reserveSinglesOn3132 > 0 && easyBoat) {
+            let empty3132After = 0;
+            boatsArr.forEach((ob, obi) => {
+              if (!isEasyBoardingBoat(ob.name)) return;
+              ["leftSeats", "rightSeats"].forEach(osk => {
+                ob[osk].forEach((cell, idx) => {
+                  if (obi === bIdx && osk === sk && idx >= st && idx < st + sz) return;
+                  if (cell === null) empty3132After++;
+                });
+              });
+            });
+            if (empty3132After < reserveSinglesOn3132) continue;
+          }
+
+          const touchesOodomo = (st + sz === len);
+          const touchesMiyoshi = (st === 0);
+
+          let score = 0;
+          if (touchesOodomo) score += 100000;
+          score += rank * 15000;
+          if (easyBoat) score += 2000;
+          score += occRatio * 900;
+          score += touchesMiyoshi ? 0 : (st * 15);
+
+          candidates.push({ bIdx, sk, st, score });
         }
       });
-    }
-    resetLuggageInputToDefault();
-    if (!keepLuggageMode) {
-      state.luggageMode = false;
-    }
-    render();
-  }
-
-  // --- 荷物グループの残り人数を再計算（1席解除 または 1名確定時） ---
-  function recalculateLuggageGroupSize(groupId, previousGroupSize) {
-    const remainingSeats = state.seats.filter(
-      (s) => s.occupant && s.occupant.type === 'luggage' && s.occupant.groupId === groupId
-    );
-    const newSize = remainingSeats.length;
-
-    remainingSeats.forEach((s) => {
-      s.occupant.groupSize = newSize;
     });
 
-    // 人数が減った場合、自動配置との整合性をチェック
-    if (previousGroupSize > newSize) {
-      checkAutoAssignConsistency(previousGroupSize, newSize);
-    }
-  }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.score - b.score);
+    return candidates[0];
+  };
 
-  // --- 自動配置との整合性チェック＆再配置確認ダイアログ ---
-  function checkAutoAssignConsistency(oldLuggageSize, newLuggageSize) {
-    const hasAutoAssignedSeats = state.seats.some(
-      (s) => s.occupant && s.occupant.type === 'guest' && s.occupant.isAutoAssigned
-    );
-    if (!hasAutoAssignedSeats) return;
+  let placedCount = 0;
+  const unplacedSizes = [];
 
-    // 元の荷物人数（例: 4人分）に相当する未確定予約がすでにない、または自動配置の前提が変わった場合
-    const hasMatchingUnassignedParty = state.reservations.some(
-      (r) => r.assignedSeatIds.length === 0 && r.partySize === oldLuggageSize
-    );
-
-    if (!hasMatchingUnassignedParty) {
-      const msg =
-        newLuggageSize > 0
-          ? `荷物の人数が変わったため（${oldLuggageSize}人分 → ${newLuggageSize}人分）、現在の自動配置と合わなくなる可能性があります。確定済みの席は残したまま、再度自動配置を行いますか？`
-          : `${oldLuggageSize}人分の荷物が解除されたため、現在の自動配置と合わなくなる可能性があります。確定済みの席は残したまま、再度自動配置を行いますか？`;
-
-      el.recalcModalMessage.textContent = msg;
-      el.recalcModal.classList.remove('hidden');
-    }
-  }
-
-  // --- 席タップ時の処理 ---
-  function handleSeatClick(seatId) {
-    const seat = getSeatById(seatId);
-    if (!seat) return;
-
-    // 1. 複数人分の荷物を1つずつ選択中の場合
-    if (state.pendingLuggageGroup) {
-      const pending = state.pendingLuggageGroup;
-
-      // すでに今回選択中の席を再タップした場合は選択取り消し
-      const existingIdx = pending.selectedSeatIds.indexOf(seatId);
-      if (existingIdx !== -1) {
-        pending.selectedSeatIds.splice(existingIdx, 1);
-        seat.occupant = null;
-        render();
-        return;
-      }
-
-      // 空席以外は選べない
-      if (seat.occupant !== null) {
-        return;
-      }
-
-      // 1席追加
-      pending.selectedSeatIds.push(seatId);
-      seat.occupant = {
-        type: 'luggage',
-        groupId: pending.groupId,
-        groupSize: pending.targetCount
-      };
-
-      // 指定人数分（例: 4席）を選び終えたら確定し、初期状態の1人分へ自動で戻す
-      if (pending.selectedSeatIds.length >= pending.targetCount) {
-        state.pendingLuggageGroup = null;
-        resetLuggageInputToDefault();
-        state.luggageMode = false;
-      }
-
-      render();
-      return;
+  for (const sz of sizesToPlace) {
+    let best = findBestCandidateForSize(targetSlot.boats, sz, effectiveSingleReserve);
+    if (!best) {
+      best = findBestCandidateForSize(targetSlot.boats, sz, 0);
     }
 
-    // 2. 予約リストからお客様を選択して席へ確定する操作中の場合
-    if (state.selectedReservationId) {
-      const reservation = state.reservations.find((r) => r.id === state.selectedReservationId);
-      if (!reservation) {
-        state.selectedReservationId = null;
-        render();
-        return;
-      }
-
-      // 確定済みの別のお客様の席には上書きしない
-      if (seat.occupant && seat.occupant.type === 'guest' && !seat.occupant.isAutoAssigned) {
-        return;
-      }
-
-      // もし自動配置の仮席だった場合は元の予約の割当を解除
-      if (seat.occupant && seat.occupant.type === 'guest' && seat.occupant.isAutoAssigned) {
-        unassignReservationSeats(seat.occupant.reservationId);
-      }
-
-      // もし荷物が置かれていた席に1名様を確定した場合 → 残り荷物の人数を自動減算
-      let affectedLuggageGroupId = null;
-      let previousLuggageGroupSize = 0;
-      if (seat.occupant && seat.occupant.type === 'luggage') {
-        affectedLuggageGroupId = seat.occupant.groupId;
-        previousLuggageGroupSize = seat.occupant.groupSize;
-      }
-
-      // お客様を本席として確定（手動確定: isAutoAssigned = false）
-      seat.occupant = {
-        type: 'guest',
-        reservationId: reservation.id,
-        name: reservation.name,
-        partySize: reservation.partySize,
-        isAutoAssigned: false
-      };
-
-      if (!reservation.assignedSeatIds.includes(seat.id)) {
-        reservation.assignedSeatIds.push(seat.id);
-      }
-
-      // 予約人数分すべて確定し終えたら選択状態を解除
-      if (reservation.assignedSeatIds.length >= reservation.partySize) {
-        state.selectedReservationId = null;
-      }
-
-      // 荷物席に確定していた場合は残り人数を更新（4人分 → 3人分など）
-      if (affectedLuggageGroupId) {
-        recalculateLuggageGroupSize(affectedLuggageGroupId, previousLuggageGroupSize);
-      }
-
-      render();
-      return;
-    }
-
-    // 3. 通常の荷物モード（1人分）がONの場合
-    if (state.luggageMode) {
-      if (seat.occupant === null) {
-        // 空席なら1人分の荷物を配置
-        seat.occupant = {
-          type: 'luggage',
-          groupId: generateId('lug'),
-          groupSize: 1
+    if (best) {
+      const newBlockId = makeUniqueId("sblk");
+      const targetArr = targetSlot.boats[best.bIdx][best.sk];
+      for (let i = best.st; i < best.st + sz; i++) {
+        targetArr[i] = {
+          type: "SHOP",
+          blockId: newBlockId,
+          blockSize: sz,
+          blockPos: i - best.st + 1,
+          autoPlaced: true,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
         };
-      } else if (seat.occupant.type === 'luggage') {
-        // 確定済みの荷物席をタップしたら1席だけ解除し、残りの人数を自動更新（4人分→3人分）
-        const { groupId, groupSize } = seat.occupant;
-        seat.occupant = null;
-        if (groupSize > 1) {
-          recalculateLuggageGroupSize(groupId, groupSize);
-        }
       }
-      render();
+      placedCount++;
+    } else {
+      unplacedSizes.push(`${sz}名枠`);
+    }
+  }
+
+  return {
+    ok: unplacedSizes.length === 0,
+    placedCount,
+    unplacedSizes
+  };
+}
+
+// 複数枠（2名以上）の自動配置（手動ボタン押下時）
+function runAutoPlaceMultiShopBlocks(isRecalc) {
+  const curSlot = getCur();
+  const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
+
+  if (isRecalc && existingAutoCount === 0) {
+    toast("やり直し対象の自動配置枠がありません");
+    return;
+  }
+
+  const simSlot = JSON.parse(JSON.stringify(curSlot));
+  if (isRecalc) {
+    clearAutoPlacedShopBlocksInSlot(simSlot);
+  }
+
+  const frameSummary = getShopFrameSummary(simSlot);
+  const multiFrames = frameSummary
+    .filter(item => item.size >= 2 && item.remGroups > 0)
+    .sort((a, b) => b.size - a.size);
+
+  if (multiFrames.length === 0) {
+    toast("未確保の複数枠がありません");
+    return;
+  }
+
+  const sizesToPlace = [];
+  multiFrames.forEach(item => {
+    for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
+  });
+  const totalSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
+
+  let totalEmptyInSim = 0;
+  simSlot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    b[sk].forEach(c => { if (c === null) totalEmptyInSim++; });
+  }));
+
+  if (totalEmptyInSim < totalSlotsNeeded) {
+    toast(`空き席（${totalEmptyInSim}席）が複数枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
+    return;
+  }
+
+  const confirmMsg = isRecalc
+    ? `自動配置した枠（${existingAutoCount}枠）をリセットし、最新の空き状況で再度割り振りしますか？`
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
+
+  showCustomConfirm(confirmMsg, () => {
+    pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
+
+    const res = computeMultiShopPlacementOnSlot(curSlot);
+
+    state.shopSlotSize = null;
+    state.activeShopDraftBlockId = null;
+    state.selShopBlockId = null;
+    save();
+    render();
+
+    if (!res.ok) {
+      toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
+    } else {
+      toast(isRecalc
+        ? `複数枠 ${res.placedCount}組を再度割り振りしました`
+        : `複数枠 ${res.placedCount}組を自動配置しました`);
+    }
+  });
+}
+
+function clearAutoPlacedShopBlocks() {
+  const curSlot = getCur();
+  const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
+  if (existingAutoCount === 0) {
+    toast("自動配置された枠はありません");
+    return;
+  }
+  showCustomConfirm(`自動配置した枠（${existingAutoCount}枠）をすべて解除しますか？`, () => {
+    pushUndo(`自動配置枠（${existingAutoCount}枠）の解除`);
+    clearAutoPlacedShopBlocksInSlot(curSlot);
+    state.shopSlotSize = null;
+    state.activeShopDraftBlockId = null;
+    state.selShopBlockId = null;
+    save();
+    render();
+    toast(`自動配置枠（${existingAutoCount}枠）を解除しました`);
+  });
+}
+
+function buildSplitSwitchHtml() {
+  const isFree = Boolean(state.customSplitMode);
+  return `
+    <div class="placement-capsule-switch" role="group" aria-label="配置方法切替">
+      <button type="button" class="placement-capsule-btn ${!isFree ? "is-selected" : ""}" aria-pressed="${!isFree}" onclick="setCustomSplitMode(false)">
+        並び配置
+      </button>
+      <button type="button" class="placement-capsule-btn ${isFree ? "is-selected" : ""}" aria-pressed="${isFree}" onclick="setCustomSplitMode(true)">
+        自由配置
+      </button>
+    </div>
+  `;
+}
+
+function getSeatSequenceInfo(seatsArr, idx) {
+  const cur = seatsArr[idx];
+  if (!cur) return null;
+
+  if (cur.type === "ASSIGNED" && cur.guestId) {
+    let start = idx;
+    while (start > 0 && seatsArr[start - 1] && seatsArr[start - 1].type === "ASSIGNED" && String(seatsArr[start - 1].guestId) === String(cur.guestId)) start--;
+    let end = idx;
+    while (end < seatsArr.length - 1 && seatsArr[end + 1] && seatsArr[end + 1].type === "ASSIGNED" && String(seatsArr[end + 1].guestId) === String(cur.guestId)) end++;
+    const cleanName = String(cur.name || "").replace(/\(分\)$/, "");
+    const total = Number(cur.count) || (end - start + 1);
+    return { posInGroup: idx - start + 1, groupLen: end - start + 1, label: `${cleanName}(${total})`, cleanName, total, isUnnamedFrame: false };
+  }
+
+  if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
+    let start = idx;
+    while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].blockId) === String(cur.blockId)) start--;
+    let end = idx;
+    while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].blockId) === String(cur.blockId)) end++;
+    const label = `${cur.blockSize || (end - start + 1)}名枠`;
+    return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
+  }
+
+  if (isShopSeat(cur) && cur.holderId) {
+    let start = idx;
+    while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].holderId) === String(cur.holderId)) start--;
+    let end = idx;
+    while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].holderId) === String(cur.holderId)) end++;
+    const label = cur.holderCount ? `${cur.holderName}(${cur.holderCount})` : `${cur.holderName}`;
+    return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: false };
+  }
+
+  return null;
+}
+
+function getGuestMemberOrderInSlot(slot, seatsArr, c, i) {
+  const total = Number(c.count) || 1;
+  if (total <= 1) return 1;
+  const targetId = String(c.guestId || "");
+  if (targetId && slot && Array.isArray(slot.boats)) {
+    let order = 0;
+    let foundOrder = 0;
+    slot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+      (b[sk] || []).forEach((cell, idx) => {
+        if (cell && cell.type === "ASSIGNED" && String(cell.guestId) === targetId) {
+          order += 1;
+          if (b[sk] === seatsArr && idx === i) foundOrder = order;
+        }
+      });
+    }));
+    if (foundOrder >= 1) return foundOrder;
+  }
+  const seq = getSeatSequenceInfo(seatsArr, i);
+  return (seq && seq.posInGroup >= 1) ? seq.posInGroup : 1;
+}
+
+function formatAssignedGuestLabel(seatsArr, c, i) {
+  const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
+  const total = Number(c.count) || 1;
+  if (total <= 1) return `${cleanName}(1)`;
+  const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
+  if (order <= 1) return `${cleanName}(${total})`;
+  return `${cleanName}(${order}/${total})`;
+}
+
+function buildExport32JsonString() {
+  let b32 = null, b32Fish = "", b32Slot = null;
+  for (const f of state.fishList) {
+    const found = (state.fishData[f]?.boats || []).find(b => b.name === "32号船");
+    if (found) { b32 = found; b32Fish = f; b32Slot = state.fishData[f]; break; }
+  }
+  if (!b32) return "";
+
+  const mapSeatForExport = (seatsArr) => seatsArr.map((c, i) => {
+    if (!c || c.type !== "ASSIGNED") return { seatNo: i + 1, name: "", note: "" };
+    const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
+    const total = Number(c.count) || 1;
+    const order = getGuestMemberOrderInSlot(b32Slot, seatsArr, c, i);
+    const groupTag = total >= 2 ? `${order}/${total}` : "";
+    const cleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
+    const mergedNote = [groupTag, cleanNote].filter(Boolean).join(" ");
+    return { seatNo: i + 1, name: cleanName, note: mergedNote };
+  });
+
+  return JSON.stringify({
+    date: getTodayStr(),
+    boat: "32号船",
+    fish: b32Fish,
+    left: mapSeatForExport(b32.leftSeats),
+    right: mapSeatForExport(b32.rightSeats)
+  }, null, 2);
+}
+
+function syncExport32ToSharedStorage() {
+  try {
+    const jsonStr = buildExport32JsonString();
+    if (jsonStr) {
+      localStorage.setItem(SHARED_32, jsonStr);
+    }
+  } catch (e) {}
+}
+
+function save() {
+  state.savedDate = getTodayStr();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch (e) { const copy = { ...state, ocrImage: null }; localStorage.setItem(STORE_KEY, JSON.stringify(copy)); }
+  syncExport32ToSharedStorage();
+}
+function saveKey() { setSharedApiKey(document.getElementById("apiKeyInput").value); toast("APIキー保存完了（釣果記録アプリと共有）"); }
+function toast(msg) {
+  const t = document.getElementById("toast");
+  if (!t) return;
+  const cleanedMsg = String(msg || "").replace(/（[^）]*自動[^）]*）/g, "").replace(/自動(?:ON|OFF|オン|オフ)/gi, "").trim();
+  t.textContent = cleanedMsg;
+  t.style.display = "block";
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => { t.style.display = "none"; }, 5000);
+}
+
+function toggleMarkMode(mode) {
+  state.markMode = (state.markMode === mode) ? null : mode;
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  state.shopSlotSize = null;
+  state.customSplitMode = false;
+  if (state.markMode === "SHOP" || state.markMode === "BAG") {
+    state.selId = null;
+  }
+  render();
+  if (state.markMode === "BAG") toast("■ 荷物モード：荷物が置いてある席をタップしてください");
+  else if (state.markMode === "SHOP") {
+    toast("店取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
+  } else {
+    toast("席マーク入力をoffにしました");
+  }
+}
+
+function turnOffBagModeFromBanner() {
+  if (state.markMode !== "BAG") return;
+  state.markMode = null;
+  state.customSplitMode = false;
+  render();
+  toast("荷物モードをオフにしました");
+}
+window.turnOffBagModeFromBanner = turnOffBagModeFromBanner;
+
+function selectShopSlotSize(sz) {
+  const num = Number(sz);
+  state.shopSlotSize = (state.shopSlotSize === num) ? null : num;
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  render();
+  if (state.shopSlotSize) toast(`${state.shopSlotSize}名枠を選択：確保する場所の席をタップしてください`);
+  else toast("人数枠の選択を解除しました");
+}
+
+function deleteSelectedShopBlock() {
+  if (!state.selShopBlockId) return;
+  const curSlot = getCur();
+  const blk = findShopBlockById(state.selShopBlockId, curSlot);
+  if (!blk) { state.selShopBlockId = null; render(); return; }
+  showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りを解除しますか？`, () => {
+    pushUndo(`店取り ${blk.size}名枠の解除`);
+    removeShopBlockById(curSlot, blk.blockId);
+    state.selShopBlockId = null;
+    save(); render();
+    toast(`${blk.size}名枠の店取りを解除しました`);
+  });
+}
+
+function setCustomSplitMode(isSplit) {
+  state.customSplitMode = Boolean(isSplit);
+  state.activeShopDraftBlockId = null;
+  render();
+  toast(state.customSplitMode ? "自由配置：1席ずつ好きな場所をタップしてください" : "並び配置に切り替えました");
+}
+
+function toggleCustomSplitMode() {
+  setCustomSplitMode(!state.customSplitMode);
+}
+
+function toggleSeatEditMode() {
+  state.seatEditMode = !state.seatEditMode;
+  if (state.seatEditMode) {
+    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
+    state.markMode = null; state.shopSlotSize = null;
+  }
+  render();
+}
+
+function clearSel() {
+  state.selId = null;
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  state.markMode = null;
+  state.shopSlotSize = null;
+  state.customSplitMode = false;
+  render();
+}
+function setView(v) { const cur = getCur(); cur.view = v; render(); }
+
+function insertSeatAt(bIdx, sk, index) {
+  const cur = getCur(), b = cur.boats[bIdx];
+  if (!b) return;
+  const capKey = sk === "leftSeats" ? "leftCap" : "rightCap", sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+  if (b[sk].length >= 15) { toast("1舷あたりの最大席数（15席）に達しています"); return; }
+  pushUndo(`${b.name} ${sideLabel}${index + 1}番前に1席挿入`);
+  b[sk].splice(index, 0, null); b[capKey] = b[sk].length; save(); render();
+  const posLabel = index >= b[sk].length - 1 ? "オオドモ（最後尾）" : `${index + 1}番の位置`;
+  toast(`＋ ${b.name} ${sideLabel}の${posLabel}に1席追加しました`);
+}
+
+function deleteSeatAt(bIdx, sk, index) {
+  const cur = getCur(), b = cur.boats[bIdx];
+  if (!b) return;
+  const capKey = sk === "leftSeats" ? "leftCap" : "rightCap", sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+  if (b[sk].length <= 1) { toast("最低1席は必要です"); return; }
+  const target = b[sk][index];
+  if (target && target.type === "ASSIGNED") { toast(`${index + 1}番には ${target.name}様 が座っているため削除できません（先に移動か解除してください）`); return; }
+  if (isMarkSeat(target)) { toast(`${index + 1}番には「${formatMarkLabel(target)}」が入っているため削除できません（先に解除してください）`); return; }
+  showCustomConfirm(`${b.name} ${sideLabel}${index + 1}番の空席を削除して、後ろの席を1つずつ前へ詰めますか？`, () => {
+    pushUndo(`${b.name} ${sideLabel}${index + 1}番を削除`);
+    b[sk].splice(index, 1); b[capKey] = b[sk].length; save(); render();
+    toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
+  });
+}
+
+function canFitAll(boatsSnap, unplaced) {
+  if (!unplaced || unplaced.length === 0) return true;
+  let markedSlots = 0; const blocks = [];
+  boatsSnap.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    let run = 0;
+    b[sk].forEach(c => { if (c === null) run++; else { if (isMarkSeat(c)) markedSlots++; if (run > 0) { blocks.push(run); run = 0; } } });
+    if (run > 0) blocks.push(run);
+  }));
+  const totalEmpty = blocks.reduce((a, b) => a + b, 0);
+  const totalUnplacedNeed = unplaced.reduce((a, g) => a + Number(g.count || 0), 0);
+  const netNeed = Math.max(0, totalUnplacedNeed - markedSlots);
+  if (totalEmpty < netNeed) return false;
+  if (netNeed === 0) return true;
+
+  const sorted = [...unplaced].sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+  function tryAssign(idx, remBlocks, remMarks) {
+    if (idx === sorted.length) return true;
+    const need = Number(sorted[idx].count || 1);
+    const triedSizes = new Set();
+    for (let k = 0; k < remBlocks.length; k++) {
+      if (remBlocks[k] >= need && !triedSizes.has(remBlocks[k])) {
+        triedSizes.add(remBlocks[k]);
+        const nextBlocks = [...remBlocks]; nextBlocks[k] -= need;
+        if (tryAssign(idx + 1, nextBlocks, remMarks)) return true;
+      }
+    }
+    const markCover = Math.min(need, remMarks), remAfterMark = need - markCover, availEmpty = remBlocks.reduce((a, b) => a + b, 0);
+    if (availEmpty >= remAfterMark) {
+      if (remAfterMark === 0) { if (tryAssign(idx + 1, remBlocks, remMarks - markCover)) return true; }
+      else {
+        const nextBlocks = [...remBlocks].sort((a, b) => b - a);
+        let leftToFill = remAfterMark;
+        for (let k = 0; k < nextBlocks.length && leftToFill > 0; k++) { const take = Math.min(nextBlocks[k], leftToFill); nextBlocks[k] -= take; leftToFill -= take; }
+        if (leftToFill === 0 && tryAssign(idx + 1, nextBlocks, remMarks - markCover)) return true;
+      }
+    }
+    return false;
+  }
+  return tryAssign(0, blocks, markedSlots);
+}
+
+function evalPlace(bIdx, sk, start, guest) {
+  const cur = getCur(), b = cur.boats[bIdx];
+  if (!b || !b[sk]) return { valid: false };
+  const arr = b[sk], st = Number(start), cnt = Number(guest.count) || 1;
+  if (st < 0 || st + cnt > arr.length) return { valid: false };
+  for (let i = st; i < st + cnt; i++) {
+    if (arr[i] && arr[i].type === "ASSIGNED" && String(arr[i].guestId) !== String(guest.id)) return { valid: false };
+  }
+  const clone = JSON.parse(JSON.stringify(cur.boats));
+  clone.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
+    boat[s] = boat[s].map(c => (c && c.type === "ASSIGNED" && String(c.guestId) === String(guest.id)) ? null : c);
+  }));
+  for (let i = st; i < st + cnt; i++) clone[bIdx][sk][i] = { type: "ASSIGNED", guestId: String(guest.id) };
+
+  const unplaced = getActiveGuests(cur).map(g => {
+    let assigned = 0;
+    clone.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
+      boat[s].forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === String(g.id)) assigned++; });
+    }));
+    const rem = Math.max(0, (getBoardGuestCount(g) || 1) - assigned);
+    return rem > 0 ? { ...g, count: rem } : null;
+  }).filter(Boolean);
+
+  return { valid: true, fits: canFitAll(clone, unplaced) };
+}
+
+function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId, ignoreHolderId) {
+  const cur = getCur(), b = cur.boats[bIdx];
+  if (!b || !b[sk]) return false;
+  const arr = b[sk], st = Number(start), cnt = Number(size) || 1;
+  if (st < 0 || st + cnt > arr.length) return false;
+  for (let i = st; i < st + cnt; i++) {
+    const c = arr[i];
+    if (!c) continue;
+    if (c.type === "ASSIGNED") return false;
+    if (isShopSeat(c) && ignoreBlockId && String(c.blockId) === String(ignoreBlockId)) continue;
+    if (isShopSeat(c) && ignoreHolderId && String(c.holderId) === String(ignoreHolderId)) continue;
+    if (isMarkSeat(c)) return false;
+  }
+  return true;
+}
+
+// 自動配置枠が存在する状態で「人数が合わない場所・自動枠以外の場所」へ配置した際、
+// 残りの自動配置枠を裏側で再計算できるか事前チェックし、実行用のヘルパーを提供
+function simulatePlacementWithAutoRebalance(curSlot, applyMutationFn) {
+  const hasAutoBlocksBefore = countAutoPlacedShopBlocks(curSlot) > 0;
+  if (!hasAutoBlocksBefore) {
+    return { active: false, canRebalance: true, unplacedSizes: [], placedCount: 0 };
+  }
+  const simSlot = JSON.parse(JSON.stringify(curSlot));
+  applyMutationFn(simSlot);
+  const res = computeMultiShopPlacementOnSlot(simSlot);
+  return {
+    active: true,
+    canRebalance: res.ok,
+    unplacedSizes: res.unplacedSizes,
+    placedCount: res.placedCount
+  };
+}
+
+function startSeatPress(bIdx, sk, idx) {
+  shopLongPressFired = false;
+  clearTimeout(shopLongPressTimer);
+  if (state.menuCollapsed) return;
+  const curSlot = getCur(), boat = curSlot.boats[bIdx];
+  if (!boat || !boat[sk]) return;
+  const c = boat[sk][idx];
+  if (!isShopSeat(c)) return;
+
+  shopLongPressTimer = setTimeout(() => {
+    shopLongPressFired = true;
+    if (!c.holderName || !c.holderId) return;
+    const g = getActiveGuests(curSlot).find(x => String(x.id) === String(c.holderId));
+    if (!g) return;
+    const targets = [];
+    curSlot.boats.forEach((bObj, bi) => ["leftSeats", "rightSeats"].forEach(sKey => {
+      bObj[sKey].forEach((seatObj, si) => {
+        if (isShopSeat(seatObj) && String(seatObj.holderId) === String(g.id)) targets.push({ bi, sk: sKey, si });
+      });
+    }));
+    if (targets.length === 0) return;
+    showCustomConfirm(`${g.name} 様の店取り（${targets.length}席分）をまとめて本席確定していいですか？`, () => {
+      pushUndo(`${g.name}様の店取り${targets.length}席を一括確定`);
+      targets.forEach(t => {
+        curSlot.boats[t.bi][t.sk][t.si] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
+      });
+      save(); render();
+      toast(`${g.name} 様の席（${targets.length}席）をまとめて確定しました`);
+    });
+  }, 600);
+}
+
+function cancelSeatPress() { clearTimeout(shopLongPressTimer); }
+function onSeatClickWrapper(bIdx, sk, idx) {
+  if (shopLongPressFired) { shopLongPressFired = false; return; }
+  handleSeatClick(bIdx, sk, idx);
+}
+
+function handleSeatClick(bIdx, sk, idx) {
+  const curSlot = getCur(), boat = curSlot.boats[bIdx];
+  if (!boat || !boat[sk]) return;
+  let seatIdx = Number(idx);
+  const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+
+  // マルバツモード（メニュー折りたたみ中：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○）の処理
+  if (state.menuCollapsed) {
+    if (!isSelectableInPrivacyMode(cur)) return;
+
+    if (!state.selId) {
+      toast("下の「予約一覧」からお客様を選んでから、○の席をタップしてください");
       return;
     }
 
-    // 4. 通常表示モードで確定済み席をタップした場合の解除（トグル）
-    if (seat.occupant && seat.occupant.type === 'guest') {
-      const targetResId = seat.occupant.reservationId;
-      const res = state.reservations.find((r) => r.id === targetResId);
-      seat.occupant = null;
-      if (res) {
-        res.assignedSeatIds = res.assignedSeatIds.filter((id) => id !== seat.id);
-      }
-      render();
-    }
-  }
+    const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+    if (!g) { selectGuestForSeatAssignment(null); render(); return; }
 
-  // --- 予約の席割当を解除 ---
-  function unassignReservationSeats(reservationId) {
-    const res = state.reservations.find((r) => r.id === reservationId);
-    if (res) {
-      res.assignedSeatIds = [];
-    }
-    state.seats.forEach((s) => {
-      if (s.occupant && s.occupant.type === 'guest' && s.occupant.reservationId === reservationId) {
-        s.occupant = null;
+    if (state.customSplitMode) {
+      const alreadyCnt = countAssignedSeatsForGuest(g.id);
+      if (alreadyCnt >= Number(g.count)) {
+        selectGuestForSeatAssignment(null); render();
+        return;
       }
-    });
-  }
-
-  // --- 複数枠 自動配置ロジック（確定済みの席・荷物を維持して未確定予約を配置） ---
-  function runAutoAssign() {
-    // 1. 既存の「自動配置（仮）」のみクリアし、手動確定済みの席と荷物は維持する
-    state.seats.forEach((seat) => {
-      if (seat.occupant && seat.occupant.type === 'guest' && seat.occupant.isAutoAssigned) {
-        const res = state.reservations.find((r) => r.id === seat.occupant.reservationId);
-        if (res) {
-          res.assignedSeatIds = res.assignedSeatIds.filter((id) => id !== seat.id);
+      const applyCustomPrivacySeat = (slotObj) => {
+        slotObj.boats[bIdx][sk][seatIdx] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: Number(g.count),
+          note: g.note,
+          autoAssigned: false
+        };
+      };
+      const afterCnt = alreadyCnt + 1;
+      const execCustomPrivacy = (shouldRebalance) => {
+        pushUndo(`${g.name}様の個別1席配置`);
+        applyCustomPrivacySeat(curSlot);
+        let rebalRes = null;
+        if (shouldRebalance) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
         }
-        seat.occupant = null;
-      }
-    });
-
-    // 2. 人数指定済み荷物のグループ一覧を把握（すでに席を押さえている枠として扱う）
-    const luggageGroupSizes = new Map();
-    state.seats.forEach((seat) => {
-      if (seat.occupant && seat.occupant.type === 'luggage' && seat.occupant.groupSize > 1) {
-        luggageGroupSizes.set(seat.occupant.groupId, seat.occupant.groupSize);
-      }
-    });
-    const reservedLuggageCounts = Array.from(luggageGroupSizes.values());
-
-    // 3. 未配置の予約を人数が多い順（複数枠優先）にソート
-    const unassignedReservations = state.reservations
-      .filter((r) => r.assignedSeatIds.length < r.partySize)
-      .sort((a, b) => b.partySize - a.partySize);
-
-    for (const res of unassignedReservations) {
-      const needed = res.partySize - res.assignedSeatIds.length;
-      if (needed <= 0) continue;
-
-      // すでに同人数分の荷物グループで場所が押さえられている場合は、二重で別枠を自動配置しない
-      const matchingLuggageIdx = reservedLuggageCounts.indexOf(needed);
-      if (matchingLuggageIdx !== -1) {
-        reservedLuggageCounts.splice(matchingLuggageIdx, 1);
-        continue;
-      }
-
-      // 左舷・右舷それぞれの連続空席を探して配置
-      const block = findContiguousEmptySeats(needed);
-      if (block.length === needed) {
-        block.forEach((seat) => {
-          seat.occupant = {
-            type: 'guest',
-            reservationId: res.id,
-            name: res.name,
-            partySize: res.partySize,
-            isAutoAssigned: true
-          };
-          res.assignedSeatIds.push(seat.id);
-        });
-      }
-    }
-
-    render();
-  }
-
-  function findContiguousEmptySeats(count) {
-    const sides = ['port', 'starboard'];
-    for (const side of sides) {
-      const sideSeats = state.seats
-        .filter((s) => s.side === side)
-        .sort((a, b) => a.number - b.number);
-
-      let streak = [];
-      for (const seat of sideSeats) {
-        if (seat.occupant === null) {
-          streak.push(seat);
-          if (streak.length === count) {
-            return streak;
+        if (afterCnt >= Number(g.count)) {
+          selectGuestForSeatAssignment(null);
+          save();
+          render();
+          if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
+          } else {
+            toast(`${g.name}様（全${g.count}名）の座席を確定しました`);
           }
         } else {
-          streak = [];
+          save();
+          render();
+          toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
         }
+      };
+      const simCheck = (afterCnt >= Number(g.count))
+        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomPrivacySeat)
+        : { active: false, canRebalance: true, unplacedSizes: [] };
+      if (simCheck.active && !simCheck.canRebalance) {
+        showCustomConfirm(
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+          () => execCustomPrivacy(true)
+        );
+        return;
+      }
+      execCustomPrivacy(simCheck.active);
+      return;
+    }
+
+    const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
+    if (cnt > currentLen) {
+      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えてください`);
+      return;
+    }
+
+    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする
+    if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+      const blk = findShopBlockById(cur.blockId, curSlot);
+      if (blk && !blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
+        seatIdx = blk.indices[0];
       }
     }
-    return [];
-  }
 
-  // --- 描画処理 ---
-  function render() {
-    renderToolbar();
-    renderSeats();
-    renderReservations();
-  }
+    let st = seatIdx;
+    if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-  function renderToolbar() {
-    // 荷物ボタンのアクティブ表示
-    if (state.luggageMode || state.pendingLuggageGroup) {
-      el.btnLuggageMode.classList.remove('bg-amber-600', 'text-slate-950');
-      el.btnLuggageMode.classList.add('bg-amber-400', 'text-slate-950', 'ring-2', 'ring-white');
-    } else {
-      el.btnLuggageMode.classList.add('bg-amber-600', 'text-slate-950');
-      el.btnLuggageMode.classList.remove('bg-amber-400', 'ring-2', 'ring-white');
-    }
-
-    // 複数人分の荷物選択ガイド帯
-    if (state.pendingLuggageGroup) {
-      const { targetCount, selectedSeatIds } = state.pendingLuggageGroup;
-      el.bannerSelection.classList.remove('hidden');
-      el.textSelection.textContent = `どの席を ${targetCount} つ選びますか？（${selectedSeatIds.length} / ${targetCount} 席 選択中）`;
-    } else {
-      el.bannerSelection.classList.add('hidden');
-    }
-
-    // 予約割り当て中インジケーター
-    if (state.selectedReservationId) {
-      const res = state.reservations.find((r) => r.id === state.selectedReservationId);
-      if (res) {
-        el.activeGuestIndicator.classList.remove('hidden');
-        el.activeGuestIndicator.classList.add('inline-flex');
-        el.activeGuestLabel.textContent = `席をタップして確定: ${res.name}様（${res.assignedSeatIds.length}/${res.partySize}名）`;
+    for (let i = st; i < st + cnt; i++) {
+      if (!isSelectableInPrivacyMode(curSlot.boats[bIdx][sk][i])) {
+        toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由配置」にしてください`);
+        return;
       }
-    } else {
-      el.activeGuestIndicator.classList.add('hidden');
-      el.activeGuestIndicator.classList.remove('inline-flex');
     }
 
-    // お客様表示トグルボタン
-    el.btnPrivacyToggle.textContent = state.privacyMode ? '船長表示に戻す' : 'お客様表示 (〇/×)';
-  }
-
-  function renderSeats() {
-    const portSeats = state.seats.filter((s) => s.side === 'port').sort((a, b) => a.number - b.number);
-    const starboardSeats = state.seats.filter((s) => s.side === 'starboard').sort((a, b) => a.number - b.number);
-
-    el.portContainer.innerHTML = portSeats.map((seat) => createSeatCardHtml(seat)).join('');
-    el.starboardContainer.innerHTML = starboardSeats.map((seat) => createSeatCardHtml(seat)).join('');
-
-    const occupiedCount = state.seats.filter((s) => s.occupant !== null).length;
-    el.seatSummaryText.textContent = `使用中 ${occupiedCount} / 全 ${state.seats.length} 席`;
-  }
-
-  function createSeatCardHtml(seat) {
-    const isPendingSelected =
-      state.pendingLuggageGroup && state.pendingLuggageGroup.selectedSeatIds.includes(seat.id);
-
-    // お客様向けプライバシー表示モード（〇 / ×）
-    if (state.privacyMode) {
-      const isEmpty = seat.occupant === null;
-      return `
-        <div class="p-3 rounded-xl border ${
-          isEmpty ? 'bg-slate-800/80 border-emerald-500/50' : 'bg-slate-900 border-slate-700'
-        } flex items-center justify-between">
-          <span class="font-bold text-slate-400 text-base">${seat.number}番</span>
-          <span class="text-2xl font-black ${isEmpty ? 'text-emerald-400' : 'text-rose-400'}">
-            ${isEmpty ? '〇' : '×'}
-          </span>
-        </div>
-      `;
+    const ev = evalPlace(bIdx, sk, st, g);
+    if (!ev.valid) {
+      toast(`配置できません。別の○をタップするか「自由配置」にしてください`);
+      return;
     }
 
-    // 船長管理モード
-    let cardClass = 'bg-slate-800/70 border-slate-700 hover:border-slate-500';
-    let badgeHtml = '<span class="text-slate-500 text-sm font-semibold">空席</span>';
+    const applyPrivacyGroupToSlot = (slotObj) => {
+      removeGuestFromSlot(slotObj, g.id);
+      const targetArr = slotObj.boats[bIdx][sk];
+      for (let i = st; i < st + cnt; i++) {
+        targetArr[i] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: cnt,
+          note: g.note,
+          autoAssigned: false
+        };
+      }
+    };
 
-    if (seat.occupant) {
-      if (seat.occupant.type === 'luggage') {
-        const sizeLabel =
-          seat.occupant.groupSize > 1 ? `■ 荷物 (${seat.occupant.groupSize}人分)` : '■ 荷物';
-        cardClass = isPendingSelected
-          ? 'bg-amber-500/30 border-amber-300 ring-2 ring-amber-400'
-          : 'bg-amber-950/70 border-amber-500/80';
-        badgeHtml = `<span class="text-amber-300 font-extrabold text-sm">${sizeLabel}</span>`;
-      } else if (seat.occupant.type === 'guest') {
-        if (seat.occupant.isAutoAssigned) {
-          cardClass = 'bg-sky-950/70 border-sky-500/80';
-          badgeHtml = `
-            <span class="text-sky-200 font-bold text-sm">
-              ${seat.occupant.name}様 <span class="text-xs px-1.5 py-0.5 rounded bg-sky-800 text-sky-200 ml-1">仮(${seat.occupant.partySize}名)</span>
-            </span>
-          `;
+    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyPrivacyGroupToSlot);
+
+    const execAssignInPrivacyMode = () => {
+      pushUndo(`${g.name}様の配置`);
+      applyPrivacyGroupToSlot(curSlot);
+      let rebalRes = null;
+      if (simCheck.active) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      }
+      selectGuestForSeatAssignment(null);
+      save();
+      render();
+      if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+      } else {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました`);
+      }
+    };
+
+    if (simCheck.active && !simCheck.canRebalance) {
+      showCustomConfirm(
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`,
+        execAssignInPrivacyMode
+      );
+      return;
+    }
+
+    if (!ev.fits) {
+      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignInPrivacyMode);
+      return;
+    }
+
+    execAssignInPrivacyMode();
+    return;
+  }
+
+  if (state.markMode) {
+    if (cur && cur.type === "ASSIGNED") { toast("確定済みの席です"); return; }
+
+    if (state.markMode === "SHOP" && !state.selId && state.shopSlotSize) {
+      const sz = Number(state.shopSlotSize);
+      const currentLen = curSlot.boats[bIdx][sk].length;
+
+      if (state.customSplitMode) {
+        let draftBlk = state.activeShopDraftBlockId ? findShopBlockById(state.activeShopDraftBlockId, curSlot) : null;
+        if (!draftBlk || draftBlk.size !== sz || draftBlk.actualLen >= sz) {
+          draftBlk = null;
+          state.activeShopDraftBlockId = null;
+        }
+
+        if (cur && isShopSeat(cur) && cur.blockId && draftBlk && String(cur.blockId) === String(draftBlk.blockId)) {
+          pushUndo(`店取り ${sz}名枠の1席解除`);
+          curSlot.boats[bIdx][sk][seatIdx] = null;
+          const afterBlk = findShopBlockById(draftBlk.blockId, curSlot);
+          if (!afterBlk) state.activeShopDraftBlockId = null;
+          save(); render();
+          toast(`${sz}名枠の1席を解除（現在 ${afterBlk ? afterBlk.actualLen : 0}/${sz}席）`);
+          return;
+        }
+
+        if (cur && isMarkSeat(cur)) {
+          toast("すでに他の荷物・店取りが入っている席です"); return;
+        }
+
+        const blockIdToUse = draftBlk ? draftBlk.blockId : makeUniqueId("sblk");
+        const nextPos = draftBlk ? (draftBlk.actualLen + 1) : 1;
+        pushUndo(`店取り ${sz}名枠の自由配置(${nextPos}/${sz})`);
+        curSlot.boats[bIdx][sk][seatIdx] = {
+          type: "SHOP",
+          blockId: blockIdToUse,
+          blockSize: sz,
+          blockPos: nextPos,
+          autoPlaced: false,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
+        };
+
+        if (nextPos >= sz) {
+          resetShopModeState();
+          save(); render();
+          toast(`${sz}名枠（全${sz}席）の確保が完了しました`);
         } else {
-          cardClass = 'bg-emerald-950/70 border-emerald-500/80';
-          badgeHtml = `
-            <span class="text-emerald-200 font-extrabold text-sm">
-              ${seat.occupant.name}様 <span class="text-xs px-1.5 py-0.5 rounded bg-emerald-800 text-emerald-100 ml-1">確定</span>
-            </span>
-          `;
+          state.activeShopDraftBlockId = blockIdToUse;
+          save(); render();
+          toast(`${sz}名枠：${nextPos}/${sz}席 確保（残り ${sz - nextPos}席）`);
         }
-      }
-    }
-
-    return `
-      <button type="button" data-seat-id="${seat.id}"
-        class="seat-card w-full p-3.5 rounded-xl border-2 ${cardClass} flex items-center justify-between text-left transition-all active:scale-[0.99]">
-        <span class="font-extrabold text-slate-200 text-base">${seat.number}</span>
-        <div>${badgeHtml}</div>
-      </button>
-    `;
-  }
-
-  function renderReservations() {
-    el.reservationContainer.innerHTML = state.reservations
-      .map((res) => {
-        const isSelected = state.selectedReservationId === res.id;
-        const isComplete = res.assignedSeatIds.length >= res.partySize;
-
-        let statusBadge = `<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">未確定 (${res.assignedSeatIds.length}/${res.partySize})</span>`;
-        if (isComplete) {
-          statusBadge = `<span class="text-xs px-2 py-0.5 rounded bg-emerald-900 text-emerald-200 font-bold">配置済</span>`;
-        }
-
-        return `
-          <button type="button" data-reservation-id="${res.id}"
-            class="reservation-item w-full p-3 rounded-xl border-2 text-left transition-all ${
-              isSelected
-                ? 'bg-emerald-950/80 border-emerald-400 ring-2 ring-emerald-400/50'
-                : 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
-            }">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-extrabold text-base text-slate-100">${res.name}様（${res.partySize}名）</span>
-              ${statusBadge}
-            </div>
-            <div class="text-xs text-slate-400 font-semibold">${res.codes || ''}</div>
-          </button>
-        `;
-      })
-      .join('');
-  }
-
-  // --- イベントリスナー登録 ---
-  function bindEvents() {
-    // 「■ 荷物」ボタン押下時
-    el.btnLuggageMode.addEventListener('click', () => {
-      // お客様割り当て選択中なら解除
-      state.selectedReservationId = null;
-
-      // すでに複数人分の席を選択中にもう一度「■ 荷物」を押した場合は途中キャンセルして1人分へ戻る
-      if (state.pendingLuggageGroup) {
-        cancelPendingLuggageGroup(false);
         return;
       }
 
-      const count = getSanitizedLuggageCount();
-      state.luggageTargetCount = count;
-      el.inputLuggageCount.value = String(count);
+      if (sz > currentLen) {
+        toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません。「自由配置」に切り替えてください`); return;
+      }
+      if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+        state.markMode = null;
+        state.shopSlotSize = null;
+        state.selShopBlockId = String(cur.blockId);
+        render();
+        const blk = findShopBlockById(state.selShopBlockId, curSlot);
+        toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
+        return;
+      }
 
-      if (count >= 2) {
-        // 2人分以上なら「どの席を〇つ選びますか？」の選択モードへ移行
-        state.luggageMode = true;
-        state.pendingLuggageGroup = {
-          groupId: generateId('lug'),
-          targetCount: count,
-          selectedSeatIds: []
+      let st = seatIdx;
+      if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
+      if (!canPlaceShopBlockAt(bIdx, sk, st, sz, null, null)) {
+        toast(`他の確定客や荷物・店取りと重なるため ${sz}名枠を置けません`); return;
+      }
+
+      const newBlockId = makeUniqueId("sblk");
+      pushUndo(`店取り ${sz}名枠の配置`);
+      const targetArr = curSlot.boats[bIdx][sk];
+      for (let i = st; i < st + sz; i++) {
+        targetArr[i] = {
+          type: "SHOP",
+          blockId: newBlockId,
+          blockSize: sz,
+          blockPos: i - st + 1,
+          autoPlaced: false,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
         };
-      } else {
-        // 1人分の場合は通常の荷物モードON/OFFを切り替え
-        state.luggageMode = !state.luggageMode;
+      }
+      resetShopModeState();
+      save(); render();
+      toast(`${boat.name} ${sideLabel}${st + 1}番〜 に「${sz}名枠」を確保しました`);
+      return;
+    }
+
+    const selHolder = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+    if (state.markMode === "SHOP" && selHolder) {
+      const holderName = selHolder.name, holderCount = Number(selHolder.count) || 1;
+      const currentLen = curSlot.boats[bIdx][sk].length;
+
+      if (state.customSplitMode) {
+        if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
+          pushUndo(`${holderName}様の店取り1席解除`);
+          curSlot.boats[bIdx][sk][seatIdx] = null;
+          save(); render();
+          toast(`${holderName}様の店取り1席を解除（現在 ${countShopSeatsForGuest(selHolder.id)}/${holderCount}席）`);
+          return;
+        }
+        if (countShopSeatsForGuest(selHolder.id) >= holderCount) {
+          toast(`${holderName} 様の店取りは上限（${holderCount}席）に達しています`); return;
+        }
+        const execCustomHolderShop = () => {
+          pushUndo(`${holderName}様の店取り1席入力`);
+          curSlot.boats[bIdx][sk][seatIdx] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
+          const afterShop = countShopSeatsForGuest(selHolder.id);
+          if (afterShop >= holderCount) {
+            selectGuestForSeatAssignment(null);
+            resetShopModeState();
+            save(); render();
+            toast(`${holderName}様（全${holderCount}名）の店取りが完了しました`);
+          } else {
+            save(); render();
+            toast(`${holderName}様：店取り ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
+          }
+        };
+        if (cur && isMarkSeat(cur)) {
+          showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」を「${holderName}(${holderCount})」に変更しますか？`, execCustomHolderShop);
+          return;
+        }
+        execCustomHolderShop();
+        return;
       }
 
-      render();
-    });
-
-    // 人数入力欄の変更時（途中選択中に1へ戻された場合はリセット）
-    el.inputLuggageCount.addEventListener('input', () => {
-      const val = parseInt(el.inputLuggageCount.value, 10);
-      if (state.pendingLuggageGroup && val === 1) {
-        cancelPendingLuggageGroup(true);
+      if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
+        showCustomConfirm(`${holderName}様（${holderCount}名）の店取りをすべて解除しますか？`, () => {
+          pushUndo(`${holderName}様の店取り解除`);
+          clearMarksForGuestInSlot(curSlot, selHolder.id);
+          selectGuestForSeatAssignment(null);
+          resetShopModeState();
+          save(); render();
+          toast(`${holderName}様の店取りを解除しました`);
+        });
+        return;
       }
-    });
 
-    el.inputLuggageCount.addEventListener('blur', () => {
-      const sanitized = getSanitizedLuggageCount();
-      el.inputLuggageCount.value = String(sanitized);
-      state.luggageTargetCount = sanitized;
-    });
+      if (holderCount > currentLen) {
+        toast(`${holderName}様は${holderCount}名のため片舷に入りきりません。「自由配置」に切り替えてください`); return;
+      }
 
-    // 複数人分荷物選択の「やめる（1人分に戻す）」ボタン
-    el.btnCancelGroup.addEventListener('click', () => {
-      cancelPendingLuggageGroup(false);
-    });
+      let st = seatIdx;
+      if (st + holderCount > currentLen) st = Math.max(0, currentLen - holderCount);
+      if (!canPlaceShopBlockAt(bIdx, sk, st, holderCount, null, selHolder.id)) {
+        toast(`他の確定客や荷物・店取りと重なるため一括確保できません。分ける場合は「自由配置」に切り替えてください`); return;
+      }
 
-    // 座席タップ（イベント委譲）
-    const handleBoardClick = (e) => {
-      const seatBtn = e.target.closest('.seat-card');
-      if (!seatBtn) return;
-      handleSeatClick(seatBtn.dataset.seatId);
+      pushUndo(`${holderName}様(${holderCount}名)の店取り一括確保`);
+      clearMarksForGuestInSlot(curSlot, selHolder.id);
+      const targetArr = curSlot.boats[bIdx][sk];
+      for (let i = st; i < st + holderCount; i++) {
+        targetArr[i] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
+      }
+      selectGuestForSeatAssignment(null);
+      resetShopModeState();
+      save(); render();
+      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に店取り確保しました`);
+      return;
+    }
+
+    if (state.markMode === "SHOP") {
+      if (cur && isShopSeat(cur)) {
+        if (cur.blockId && !cur.holderId) {
+          state.markMode = null;
+          state.shopSlotSize = null;
+          state.selShopBlockId = String(cur.blockId);
+          render();
+          const blk = findShopBlockById(state.selShopBlockId, curSlot);
+          toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
+          return;
+        }
+        const oldDesc = formatMarkLabel(cur);
+        showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を解除しますか？`, () => {
+          pushUndo(`${oldDesc}の解除`);
+          curSlot.boats[bIdx][sk][seatIdx] = null;
+          save(); render();
+          toast(`${oldDesc}を解除しました`);
+        });
+        return;
+      }
+      toast("上の人数枠をタップするか、「複数枠を自動配置」を押してください");
+      return;
+    }
+
+    // 荷物モード（名前なしの「■ 荷物」専用）
+    if (cur && cur.type === "BAG") {
+      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「■ 荷物」を解除しますか？`, () => {
+        pushUndo("■ 荷物の解除");
+        curSlot.boats[bIdx][sk][seatIdx] = null;
+        save(); render();
+        toast("■ 荷物を解除しました");
+      });
+      return;
+    }
+    const execApplyBagMark = () => {
+      const newMark = { type: "BAG", holderId: "", holderName: "", holderCount: 0 };
+      pushUndo("■ 荷物の入力");
+      curSlot.boats[bIdx][sk][seatIdx] = newMark;
+      save(); render();
+      toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を記録`);
     };
-    el.portContainer.addEventListener('click', handleBoardClick);
-    el.starboardContainer.addEventListener('click', handleBoardClick);
-
-    // 予約リストタップ（イベント委譲）
-    el.reservationContainer.addEventListener('click', (e) => {
-      const resBtn = e.target.closest('.reservation-item');
-      if (!resBtn) return;
-
-      // 荷物選択中なら解除
-      if (state.pendingLuggageGroup) {
-        cancelPendingLuggageGroup(false);
-      }
-      state.luggageMode = false;
-
-      const resId = resBtn.dataset.reservationId;
-      state.selectedReservationId = state.selectedReservationId === resId ? null : resId;
-      render();
-    });
-
-    // お客様割り当て解除ボタン
-    el.btnClearActiveGuest.addEventListener('click', () => {
-      state.selectedReservationId = null;
-      render();
-    });
-
-    // 複数枠 自動配置ボタン
-    el.btnAutoAssign.addEventListener('click', () => {
-      if (state.pendingLuggageGroup) {
-        cancelPendingLuggageGroup(false);
-      }
-      state.luggageMode = false;
-      state.selectedReservationId = null;
-      runAutoAssign();
-    });
-
-    // お客様表示（〇/×）切替
-    el.btnPrivacyToggle.addEventListener('click', () => {
-      state.privacyMode = !state.privacyMode;
-      render();
-    });
-
-    // 再配置確認モーダル：やり直す
-    el.btnRecalcConfirm.addEventListener('click', () => {
-      el.recalcModal.classList.add('hidden');
-      runAutoAssign();
-    });
-
-    // 再配置確認モーダル：そのままにする
-    el.btnRecalcSkip.addEventListener('click', () => {
-      el.recalcModal.classList.add('hidden');
-    });
+    if (cur && isMarkSeat(cur) && cur.type !== "BAG") {
+      const oldDesc = formatMarkLabel(cur);
+      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を「■ 荷物」に変更しますか？`, execApplyBagMark);
+      return;
+    }
+    execApplyBagMark();
+    return;
   }
 
-  // 初期化
-  bindEvents();
-  render();
-})();
+  if (state.selShopBlockId) {
+    const blk = findShopBlockById(state.selShopBlockId, curSlot);
+    if (!blk) { state.selShopBlockId = null; render(); return; }
+
+    if (cur && isShopSeat(cur) && String(cur.blockId) === String(blk.blockId)) {
+      showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りを解除しますか？`, () => {
+        pushUndo(`店取り ${blk.size}名枠の解除`);
+        removeShopBlockById(curSlot, blk.blockId);
+        state.selShopBlockId = null;
+        save(); render();
+        toast(`${blk.size}名枠の店取りを解除しました`);
+      });
+      return;
+    }
+
+    const sz = blk.actualLen;
+    const currentLen = curSlot.boats[bIdx][sk].length;
+    if (sz > currentLen) {
+      toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません`); return;
+    }
+    let st = seatIdx;
+    if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
+    if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
+      toast(`他の確定客や荷物・店取りと重なるため移動できません`); return;
+    }
+
+    pushUndo(`店取り ${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動`);
+    removeShopBlockById(curSlot, blk.blockId);
+    const targetArr = curSlot.boats[bIdx][sk];
+    for (let i = st; i < st + sz; i++) {
+      targetArr[i] = {
+        type: "SHOP",
+        blockId: blk.blockId,
+        blockSize: blk.size,
+        blockPos: i - st + 1,
+        autoPlaced: false,
+        holderId: "",
+        holderName: "",
+        holderCount: 0
+      };
+    }
+    state.selShopBlockId = null;
+    save(); render();
+    toast(`${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動しました`);
+    return;
+  }
+
+  if (state.selId) {
+    const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+    if (!g) { selectGuestForSeatAssignment(null); render(); return; }
+
+    if (state.customSplitMode) {
+      if (cur && cur.type === "ASSIGNED" && String(cur.guestId) === String(g.id)) {
+        pushUndo(`${g.name}様の1席解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
+        toast(`${g.name}様の1席を解除（現在 ${countAssignedSeatsForGuest(g.id)}/${g.count}名）`); return;
+      }
+      if (cur && cur.type === "ASSIGNED") { toast(`${cur.name}様が確定済みの席です`); return; }
+      const alreadyCnt = countAssignedSeatsForGuest(g.id);
+      if (alreadyCnt >= Number(g.count)) { toast(`${g.name}様はすでに全員分（${g.count}名）配置済みです`); return; }
+
+      const applyCustomSingleSeat = (slotObj) => {
+        slotObj.boats[bIdx][sk][seatIdx] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: Number(g.count),
+          note: g.note,
+          autoAssigned: false
+        };
+      };
+
+      const afterCnt = alreadyCnt + 1;
+      const execCustomGuestSeat = (shouldRebalance) => {
+        pushUndo(`${g.name}様の個別1席配置`);
+        applyCustomSingleSeat(curSlot);
+        let rebalRes = null;
+        if (shouldRebalance) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
+        if (afterCnt >= Number(g.count)) {
+          selectGuestForSeatAssignment(null);
+          save();
+          render();
+          if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
+          } else {
+            toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
+          }
+        } else {
+          save();
+          render();
+          toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+        }
+      };
+
+      const simCheck = (afterCnt >= Number(g.count))
+        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomSingleSeat)
+        : { active: false, canRebalance: true, unplacedSizes: [] };
+
+      if (simCheck.active && !simCheck.canRebalance) {
+        showCustomConfirm(
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+          () => execCustomGuestSeat(true)
+        );
+        return;
+      }
+
+      if (isMarkSeat(cur) && !cur.autoPlaced) {
+        showCustomConfirm(
+          `${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」に ${g.name}様（1名分）をそのまま確定しますか？`,
+          () => execCustomGuestSeat(simCheck.active)
+        );
+        return;
+      }
+      execCustomGuestSeat(simCheck.active);
+      return;
+    }
+
+    if (cur && cur.type === "ASSIGNED" && String(cur.guestId) === String(g.id)) {
+      showCustomConfirm(`${g.name}様（${g.count}名）の座席確定を解除しますか？`, () => {
+        pushUndo(`${g.name}様の解除`); removeGuest(g.id); selectGuestForSeatAssignment(null); save(); render();
+        toast(`${g.name}様を解除しました`);
+      });
+      return;
+    }
+
+    const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
+    const tappedBagDirectly = Boolean(cur && cur.type === "BAG");
+
+    // 1. 店取り枠（身代わり枠）のどのマスをタップした場合でも、その枠全体（blockId）を基準に処理する
+    if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+      const blk = findShopBlockById(cur.blockId, curSlot);
+      if (blk) {
+        if (blk.actualLen === cnt) {
+          const execConfirmExactShopBlock = () => {
+            pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
+            removeGuest(g.id);
+            blk.locs.forEach(loc => {
+              curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+                type: "ASSIGNED",
+                guestId: String(g.id),
+                name: g.name,
+                count: cnt,
+                note: g.note,
+                autoAssigned: false
+              };
+            });
+            selectGuestForSeatAssignment(null);
+            save(); render();
+            toast(`${g.name}様(${cnt}名)を本席確定しました`);
+          };
+          if (blk.autoPlaced) {
+            execConfirmExactShopBlock();
+          } else {
+            showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, execConfirmExactShopBlock);
+          }
+          return;
+        }
+        if (!blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
+          seatIdx = blk.indices[0];
+        }
+      }
+    }
+
+    if (cnt > currentLen) {
+      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えて左右に分けてください`); return;
+    }
+
+    // 連続した「■ 荷物」をタップした場合、つながっている荷物の先頭から人数分を対象にする
+    if (tappedBagDirectly) {
+      let bagStart = seatIdx;
+      while (bagStart > 0 && curSlot.boats[bIdx][sk][bagStart - 1] && curSlot.boats[bIdx][sk][bagStart - 1].type === "BAG") {
+        bagStart--;
+      }
+      let bagEnd = seatIdx;
+      while (bagEnd < currentLen - 1 && curSlot.boats[bIdx][sk][bagEnd + 1] && curSlot.boats[bIdx][sk][bagEnd + 1].type === "BAG") {
+        bagEnd++;
+      }
+      const bagRunLen = bagEnd - bagStart + 1;
+      if (bagRunLen >= cnt) {
+        seatIdx = bagStart;
+      } else if (bagStart + cnt <= currentLen) {
+        seatIdx = bagStart;
+      }
+    }
+
+    let st = seatIdx;
+    if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
+
+    // 「■ 荷物」を直接タップした場合は上の空席へスライドせず、その荷物の位置にそのまま確定する
+    if (!tappedBagDirectly) {
+      const hasObstacleInRange = (startPos) => {
+        for (let i = startPos; i < startPos + cnt; i++) {
+          const cell = curSlot.boats[bIdx][sk][i];
+          if (!cell) continue;
+          if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
+          if (isMarkSeat(cell) && !cell.autoPlaced) return true;
+        }
+        return false;
+      };
+      if (hasObstacleInRange(st)) {
+        for (let trySt = st - 1; trySt >= 0; trySt--) {
+          if (!hasObstacleInRange(trySt)) {
+            st = trySt;
+            break;
+          }
+        }
+      }
+    }
+
+    const ev = evalPlace(bIdx, sk, st, g);
+    if (!ev.valid) {
+      toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由配置」に切り替えてください`); return;
+    }
+
+    const applyGroupPlacementToSlot = (slotObj) => {
+      removeGuestFromSlot(slotObj, g.id);
+      const targetArr = slotObj.boats[bIdx][sk];
+      for (let i = st; i < st + cnt; i++) {
+        targetArr[i] = {
+          type: "ASSIGNED",
+          guestId: String(g.id),
+          name: g.name,
+          count: cnt,
+          note: g.note,
+          autoAssigned: false
+        };
+      }
+    };
+
+    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyGroupPlacementToSlot);
+
+    const execAssignGuestGroup = () => {
+      pushUndo(`${g.name}様の配置`);
+      applyGroupPlacementToSlot(curSlot);
+      let rebalRes = null;
+      if (simCheck.active) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      }
+      selectGuestForSeatAssignment(null);
+      save();
+      render();
+      if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+      } else {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
+      }
+    };
+
+    let bagCount = 0;
+    let manualShopCount = 0;
+    for (let i = st; i < st + cnt; i++) {
+      const cell = curSlot.boats[bIdx][sk][i];
+      if (!isMarkSeat(cell)) continue;
+      if (cell.type === "BAG") bagCount++;
+      else if (!cell.autoPlaced) manualShopCount++;
+    }
+
+    if (simCheck.active && !simCheck.canRebalance) {
+      showCustomConfirm(
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
+        execAssignGuestGroup
+      );
+      return;
+    }
+
+    if (!ev.fits) {
+      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignGuestGroup);
+      return;
+    }
+
+    if (bagCount > 0 && manualShopCount === 0) {
+      const bagLabel = cnt === 1
+        ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
+        : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
+      showCustomConfirm(bagLabel, execAssignGuestGroup);
+      return;
+    }
+
+    if (bagCount + manualShopCount > 0) {
+      showCustomConfirm(`この場所には「荷物」または「店取り」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+      return;
+    }
+
+    execAssignGuestGroup();
+    return;
+  }
+
+  if (cur && cur.type === "ASSIGNED") {
+    const assignedNow = countAssignedSeatsForGuest(cur.guestId);
+    const gObj = getActiveGuests(curSlot).find(x => String(x.id) === String(cur.guestId));
+    const isPartialSplit = !!(gObj && assignedNow > 0 && assignedNow < Number(gObj.count));
+    selectGuestForSeatAssignment(String(cur.guestId), { customSplitMode: isPartialSplit });
+    render();
+    toast(`${cur.name}様を選択中（移動先タップ、または再タップで解除）`); return;
+  }
+
+  if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+    state.selShopBlockId = String(cur.blockId);
+    selectGuestForSeatAssignment(null);
+    const blk = findShopBlockById(state.selShopBlockId, curSlot);
+    render();
+    toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
+    return;
+  }
+
+  if (isMarkSeat(cur)) {
+    const label = formatMarkLabel(cur);
+    if (isShopSeat(cur) && cur.holderId) {
+      const cntHolder = countShopSeatsForGuest(cur.holderId);
+      showCustomConfirm(`「${label}」（${cntHolder}席分）の店取りを解除しますか？`, () => {
+        pushUndo(`${label}の店取り解除`);
+        clearMarksForGuestInSlot(curSlot, cur.holderId);
+        save(); render();
+        toast(`${label}の店取りを解除しました`);
+      });
+      return;
+    }
+    showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
+      pushUndo(`${label}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
+      toast(`${label}を解除しました`);
+    });
+    return;
+  }
+
+  toast("下の「予約一覧」からお名前を選ぶか、「店取り」で人数枠を確保してください");
+}
+
+function formatMarkLabel(c) {
+  if (!c) return "";
+  if (c.type === "BAG") {
+    return "■ 荷物";
+  }
+  if (c.blockId && !c.holderName) {
+    return `${c.blockSize || ""}名枠`;
+  }
+  return c.holderName ? (c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`) : "店取り";
+}
+
+function removeGuestFromSlot(slot, id) {
+  const targetId = String(id);
+  (slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    for (let i = 0; i < b[sk].length; i++) {
+      if (b[sk][i] && b[sk][i].type === "ASSIGNED" && String(b[sk][i].guestId) === targetId) b[sk][i] = null;
+    }
+  }));
+}
+function removeGuest(id) { removeGuestFromSlot(getCur(), id); }
+
+function getFullyPlacedIds() {
+  const cur = getCur(), ids = new Set();
+  getActiveGuests(cur).forEach(g => {
+    const cnt = getBoardGuestCount(g);
+    if (cnt !== null && countAssignedSeatsForGuest(g.id) >= cnt) ids.add(String(g.id));
+  });
+  return ids;
+}
+
+function getGuestAssignedBoats(guestId) {
+  const cur = getCur(), targetId = String(guestId), names = [];
+  sortBoatsByStandardOrder(cur.boats).forEach(b => {
+    const found = b.leftSeats.some(c => c && c.type === "ASSIGNED" && String(c.guestId) === targetId)
+      || b.rightSeats.some(c => c && c.type === "ASSIGNED" && String(c.guestId) === targetId);
+    if (found) names.push(b.name.replace("船", ""));
+  });
+  return names.join("・");
+}
+
+function changeCap(bIdx, side, d) {
+  const cur = getCur(), b = cur.boats[bIdx], k = side === "left" ? "leftCap" : "rightCap", sk = side === "left" ? "leftSeats" : "rightSeats";
+  const sideLabel = side === "left" ? "左舷" : "右舷";
+  const nxt = Number(b[k]) + d;
+  if (nxt < 0 || nxt > 15) return;
+  if (nxt === 0) {
+    const otherCap = side === "left" ? (Number(b.rightCap) || 0) : (Number(b.leftCap) || 0);
+    if (otherCap <= 0) { toast("左右の両方を0にはできません"); return; }
+  }
+  if (d < 0) {
+    const shrinkRes = shrinkSeatsPreservingOccupied(b[sk], nxt);
+    if (!shrinkRes.ok) {
+      toast(`${b.name} ${sideLabel}には確定済み・店取り・荷物が${shrinkRes.occupiedCount}席入っているため減らせません`);
+      return;
+    }
+    pushUndo(`${b.name}の人数変更`);
+    b[k] = nxt;
+    b[sk] = shrinkRes.seats;
+    save(); render();
+    return;
+  }
+  pushUndo(`${b.name}の人数変更`);
+  b[k] = nxt;
+  while (b[sk].length < nxt) b[sk].push(null);
+  save(); render();
+}
+
+function swapCaps(bIdx) {
+  const cur = getCur(), b = cur.boats[bIdx];
+  const nextLeftCap = Number(b.rightCap);
+  const nextRightCap = Number(b.leftCap);
+  const leftRes = shrinkSeatsPreservingOccupied(b.leftSeats, nextLeftCap);
+  const rightRes = shrinkSeatsPreservingOccupied(b.rightSeats, nextRightCap);
+  if (!leftRes.ok || !rightRes.ok) {
+    toast("確定済み・店取り・荷物の席数が移動先の定員を超えるため入れ替えできません");
+    return;
+  }
+  pushUndo(`${b.name}の左右入替`);
+  b.leftCap = nextLeftCap;
+  b.rightCap = nextRightCap;
+  b.leftSeats = leftRes.seats;
+  b.rightSeats = rightRes.seats;
+  save(); render(); toast("左右の定員を入れ替えました");
+}
+
+function blkTitle(blk) {
+  return `${blk.size}名枠`;
+}
+
+function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
+  const editMode = !state.menuCollapsed && state.seatEditMode;
+  let html = "";
+  seatsArr.forEach((c, i) => {
+    if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${i})">＋ ${i + 1}番の前に1席挿入</button>`;
+    html += `<div class="seat-row-box">${seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`])}${editMode ? `<button type="button" class="del-slot-btn" onclick="deleteSeatAt(${bi},'${sk}',${i})">− ${i + 1}番を削除して詰める</button>` : ""}</div>`;
+  });
+  if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${seatsArr.length})">＋ オオドモ（最後尾）に1席追加</button>`;
+  return html;
+}
+
+function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
+  if (state.menuCollapsed) {
+    if (!isSelectableInPrivacyMode(c)) {
+      return `<button type="button" class="mini-seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<span class="mini-seat-num" style="position:relative;z-index:2;">${i + 1}</span><span style="flex:1;"></span></button>`;
+    }
+    if (isAutoPlacedShopSeat(c)) {
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      let cls = "mini-seat priv-auto-slot";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-auto-inline" style="flex:1;"><span class="priv-auto-circle">○</span><span>${szLabel}</span></span></button>`;
+    }
+    let cls = "mini-seat priv-open";
+    if (h) cls += " " + h;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-open-circle" style="flex:1;text-align:center;">○</span></button>`;
+  }
+
+  let cls = "mini-seat", txt = "空";
+  if (c) {
+    if (c.type === "BAG") {
+      cls += " bag";
+      txt = "■ 荷物";
+    } else if (c.type === "SHOP" || c.type === "HOLD") {
+      cls += " shop";
+      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
+        cls += " is-cont";
+        txt = `<span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})`;
+      } else if (c.holderName) {
+        const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
+        txt = `<span class="shop-dot-mark">●</span> ${label}`;
+      } else if (c.blockId) {
+        txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠`;
+      } else {
+        txt = `<span class="shop-dot-mark">●</span> 店取り`;
+      }
+    } else {
+      cls += " assigned";
+      if (c.autoAssigned) cls += " auto-assigned";
+      txt = formatAssignedGuestLabel(seatsArr, c, i);
+    }
+  } else if (h) {
+    cls += " " + h;
+    if (h === "fit-shop-ok") txt = "+ 確保OK";
+    else txt = h === "fit-ok" ? "+ 案内OK" : "並び不可";
+  }
+  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
+}
+
+function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
+  const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
+
+  if (state.menuCollapsed) {
+    if (!isSelectableInPrivacyMode(c)) {
+      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${pos}</div></button>`;
+    }
+    if (isAutoPlacedShopSeat(c)) {
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      let cls = "seat priv-auto-slot";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-auto-wrap"><span class="priv-auto-circle">○</span><span class="priv-auto-label">${szLabel}</span></div></button>`;
+    }
+    let cls = "seat priv-open";
+    if (h) cls += " " + h;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
+  }
+
+  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+  if (c) {
+    if (c.type === "BAG") {
+      cls += " bag";
+      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">■ 荷物</div>`;
+    } else if (c.type === "SHOP" || c.type === "HOLD") {
+      cls += " shop";
+      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      const seq = getSeatSequenceInfo(seatsArr, i);
+      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
+        cls += " is-cont";
+        body = `<div class="s-holder-cont"><span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})</div>`;
+      } else if (c.holderName) {
+        const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${label}</div></div>`;
+      } else if (c.blockId) {
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠</div></div>`;
+      } else {
+        body = `<div class="s-shop-center"><div class="s-shop-dot"><span class="shop-dot-mark">●</span> 店取り</div></div>`;
+      }
+    } else {
+      cls += " assigned";
+      if (c.autoAssigned) cls += " auto-assigned";
+      const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
+      const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
+      const seatCleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
+      const bdg = seatCleanNote ? seatCleanNote.split("/").map(n => `<span class="badge">${n.trim()}</span>`).join("") : "";
+      body = `<div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}`;
+    }
+  } else if (h) {
+    cls += " " + h;
+    if (h === "fit-shop-ok") {
+      body = `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 確保OK</div>`;
+    } else {
+      body = h === "fit-ok" ? `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 案内OK</div>` : `<div class="s-warn-msg">この配置だと後続グループが並んで座れません</div>`;
+    }
+  }
+  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div>${body}</button>`;
+}
+
+function render() {
+  installModeAutoOffHooks();
+  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
+    resetShopModeState();
+  }
+
+  const prevSeatsAnchor = document.getElementById("seatsArea");
+  const prevSeatsTop = prevSeatsAnchor ? prevSeatsAnchor.getBoundingClientRect().top : null;
+  const prevScrollY = window.scrollY;
+
+  applyBoatBodyTheme();
+  renderFishTabsBar();
+
+  const cur = getCur(), topBars = document.getElementById("topBars"), bottomGuestBar = document.getElementById("quickGuestBar"), main = document.getElementById("main");
+  const staffHeaderBtns = document.getElementById("staffHeaderBtns"), menuToggleBtn = document.getElementById("menuToggleBtn");
+
+  menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
+  menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
+  staffHeaderBtns.style.display = state.menuCollapsed ? "none" : "grid";
+
+  const undoBtn = document.getElementById("undoBtn");
+  const canHist = cur.step === "verify" || cur.step === "seats";
+  undoBtn.disabled = !canHist || undoStack.length === 0;
+  undoBtn.textContent = (canHist && undoStack.length > 0) ? `↩(${undoStack.length})` : "↩";
+
+  const redoBtn = document.getElementById("redoBtn");
+  redoBtn.disabled = !canHist || redoStack.length === 0;
+  redoBtn.textContent = (canHist && redoStack.length > 0) ? `↪(${redoStack.length})` : "↪";
+
+  if (cur.step === "verify") {
+    topBars.style.display = "none";
+    bottomGuestBar.style.display = "none";
+    syncBagFixedTopBanner();
+    if (!state.ocrLoaded && cur.guests.length === 0) {
+      main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約表の読込</div><div class="empty-ocr-box"><div class="empty-ocr-msg">予約表を読み込んでください</div><div class="empty-ocr-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">手書きの予約表を撮影・選択すると、書かれている釣り物（カワハギ・アジ・アマダイ等、「皮」一文字はカワハギ）と人数・名前・下の記号（C1/T/BY/JK等）をAIが自動で振り分けます。</div><button type="button" class="primary" style="width:100%; padding:15px; font-size:18px; font-weight:400;" onclick="openModal('ocrModal')">予約表の画像から追加する</button></div><button type="button" style="width:100%; padding:13px; font-size:17px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 写真を使わず手入力で1組ずつ追加する</button></div>`;
+      return;
+    }
+
+    const activeGuests = getActiveGuests(cur);
+    const totCnt = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
+    const unconfirmedGuests = activeGuests.filter(g => isBoardGuestNameUnknown(g) || isBoardGuestCountUnknown(g));
+    const hasUnconfirmed = unconfirmedGuests.length > 0;
+    const writtenNum = (cur.ocrWrittenTotal !== null && cur.ocrWrittenTotal !== undefined && cur.ocrWrittenTotal !== "" && !isNaN(Number(cur.ocrWrittenTotal))) ? Number(cur.ocrWrittenTotal) : null;
+    const writtenInfo = writtenNum !== null ? `（予約表の記載合計：${writtenNum}名）` : "";
+    const isMismatch = writtenNum !== null && writtenNum !== totCnt;
+    const diffNum = isMismatch ? (totCnt - writtenNum) : 0;
+
+    const unconfirmedBannerHtml = hasUnconfirmed
+      ? `<div style="margin:10px 0 6px; padding:11px 13px; border-radius:10px; background:rgba(239,68,68,0.22); border:1.5px solid rgba(248,113,113,0.85); color:#fecaca; font-size:16px; font-weight:400; line-height:1.55;">⚠ 名前または人数が未確定の予約が ${unconfirmedGuests.length}件 あります。赤枠の行をタップして入力してください。</div>`
+      : "";
+
+    const mismatchBannerHtml = isMismatch
+      ? `<div style="margin:10px 0 6px; padding:11px 13px; border-radius:10px; background:rgba(239,68,68,0.18); border:1px solid rgba(248,113,113,0.72); color:#fecaca; font-size:16px; font-weight:400; line-height:1.55;">⚠ 紙の記載合計（${writtenNum}名）と計算合計（${totCnt}名）が ${Math.abs(diffNum)}名 異なります（${diffNum > 0 ? `+${diffNum}` : diffNum}名）。計算合計を基準に確認・配船します。</div>`
+      : "";
+
+    const isUnknownFish = cur.fish === "不明" || cur.fish === "乗合";
+    const hasOrigImg = Boolean(lastOcrImageDataUrl || state.ocrImage);
+    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
+      const isC = isGuestCancelled(g);
+      const isUnknownName = !isC && isBoardGuestNameUnknown(g);
+      const isUnknownCnt = !isC && isBoardGuestCountUnknown(g);
+      const isUnconfirmed = isUnknownName || isUnknownCnt;
+      const cntVal = getBoardGuestCount(g);
+      const cntText = isUnknownCnt ? "?名" : `${cntVal || 1}名`;
+      const displayName = isUnknownName ? "名前未確認" : g.name;
+      const tagsHtml = renderVerifyTagsHtml(g);
+      const rowCls = `verify-row ${isUnconfirmed ? "is-unconfirmed" : ""}`;
+      const rowStyle = isC ? "border-color:#b91c1c; background:#1c1014;" : "";
+      const badgeBg = isC
+        ? "rgba(185,28,28,0.28)"
+        : (isUnknownCnt ? "rgba(239,68,68,0.3)" : ((cntVal || 1) >= 2 ? "rgba(59,130,246,0.28)" : "rgba(148,163,184,0.2)"));
+      const badgeColor = isC ? "#fca5a5" : (isUnknownCnt ? "#fecaca" : ((cntVal || 1) >= 2 ? "#93c5fd" : "#e2e8f0"));
+      const badgeBorder = isUnknownCnt ? "border:1px solid rgba(248,113,113,0.85);" : "";
+      const confirmTag = isUnconfirmed
+        ? `<span class="unconfirmed-badge">${[isUnknownName ? "名前要確認" : "", isUnknownCnt ? "人数要確認" : ""].filter(Boolean).join("・")}</span>`
+        : "";
+      return `<div class="${rowCls}" style="${rowStyle}"><div class="verify-info" onclick="openEdit('${g.id}')"><div class="verify-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${isC ? 'text-decoration:line-through; color:#fca5a5;' : (isUnknownName ? 'color:#fecaca;' : '')}"><span>${displayName}</span><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:15px; font-weight:400; background:${badgeBg}; color:${badgeColor}; ${badgeBorder}">${cntText}</span>${confirmTag}</div>${isC ? `<div class="verify-note" style="color:#fca5a5; font-size:15px; font-weight:400;">✕ キャンセル済</div>` : (tagsHtml ? `<div class="verify-note" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">${tagsHtml}</div>` : `<div style="font-size:15px; font-weight:400; color:var(--sub); margin-top:2px;">メモ・記号なし</div>`)}</div><div class="verify-ctrl"><button type="button" style="padding:8px 14px; font-size:16px; font-weight:400; ${isUnconfirmed ? 'border-color:#ef4444; color:#fecaca;' : ''}" onclick="openEdit('${g.id}')">${isUnconfirmed ? "入力" : "編集"}</button></div></div>`;
+    }).join("")}<button type="button" class="success" style="width:100%; padding:15px; font-size:19px; font-weight:400; margin-top:12px;" ${hasUnconfirmed ? "disabled" : ""} onclick="confirmVerifiedGuests()">${hasUnconfirmed ? `未確定の ${unconfirmedGuests.length}件 を入力してから次へ` : `「${cur.fish}」（計${totCnt}名）を確定して船を選ぶ ▶`}</button></div>`;
+    return;
+  }
+
+  if (cur.step === "boats") {
+    topBars.style.display = "none";
+    bottomGuestBar.style.display = "none";
+    syncBagFixedTopBanner();
+    const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
+    const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0), diff = totalCap - totalGuests;
+
+    let matchClass = "match-box", matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
+    if (draftBoats.length === 0) matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 出船する船を選択してください`;
+    else if (totalGuests > 0) {
+      if (diff === 0) { matchClass += " ok"; matchText = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`; }
+      else if (diff > 0) { matchClass += " ok"; matchText = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`; }
+      else { matchClass += " warn"; matchText = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`; }
+    }
+
+    const otherFishBoatMap = new Map();
+    state.fishList.forEach(f => {
+      if (f === state.activeFish) return;
+      const fd = state.fishData[f];
+      if (fd && fd.boats) fd.boats.forEach(b => otherFishBoatMap.set(b.name, f));
+    });
+
+    const canStart = draftBoats.length > 0 && draftBoats.every(b => ((Number(b.leftCap) || 0) + (Number(b.rightCap) || 0)) > 0);
+
+    main.innerHTML = `<form autocomplete="off" onsubmit="return false;"><div class="step-card"><div class="step-badge">ステップ 2 / 2：配船と人数指定【${cur.fish}】</div><div class="w-title">「${cur.fish}」に出船する船を指定</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船する船をタップして選び、各船の左舷・右舷の人数を入力してください（0も入力でき、片舷寄せにできます）。</div><div class="boat-grid">${BOAT_LIST.map(n => { const on = draftBoats.some(b => b.name === n), usedBy = otherFishBoatMap.get(n); return `<button type="button" class="b-pick ${on ? 'on' : (usedBy ? 'in-other-fish' : '')}" onclick="toggleDraftBoat('${n}')"><span>${n}</span>${usedBy ? `<span class="b-pick-used">${usedBy}で使用中</span>` : ""}</button>`; }).join("")}</div>${draftBoats.length === 0 ? `<div style="text-align:center; padding:18px 12px; font-size:16.5px; font-weight:400; line-height:1.55; color:var(--sub); background:var(--inp); border-radius:10px; border:1px dashed var(--bd);">上の船名ボタンをタップすると、左右の人数入力欄が表示されます</div>` : draftBoats.map((b, i) => { const lc = Number(b.leftCap) || 0, rc = Number(b.rightCap) || 0, leftFlat = i * 2, rightFlat = i * 2 + 1; return `<div class="w-boat-row"><div class="w-boat-top"><span>${b.name}（${cur.fish}）</span><span id="boat-tot-${i}" style="font-size:17px;color:#38bdf8;">計 ${lc + rc}名枠</span></div><div class="w-caps"><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">左舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'left',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${leftFlat}" name="ship_cap_l_${i}_${Date.now()}" autocomplete="off" enterkeyhint="next" class="cap-num-inp" value="${lc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'left',this)" onkeydown="handleCapEnter(event,${i},'left',${leftFlat})" onkeypress="handleCapEnter(event,${i},'left',${leftFlat})" /><button type="button" onclick="changeDraftCap(${i},'left',1)">＋</button></div></div><div class="w-cap-box"><div style="font-size:16px;color:var(--sub);">右舷</div><div class="w-cap-ctrl"><button type="button" onclick="changeDraftCap(${i},'right',-1)">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" id="cap-inp-${rightFlat}" name="ship_cap_r_${i}_${Date.now()}" autocomplete="off" enterkeyhint="${i === draftBoats.length - 1 ? 'done' : 'next'}" class="cap-num-inp" value="${rc}" placeholder="0" oninput="onDraftCapLiveInput(${i},'right',this)" onkeydown="handleCapEnter(event,${i},'right',${rightFlat})" onkeypress="handleCapEnter(event,${i},'right',${rightFlat})" /><button type="button" onclick="changeDraftCap(${i},'right',1)">＋</button></div></div></div></div>`; }).join("")}<div id="draftMatchBox" class="${matchClass}" style="margin-top:12px;">${matchText}</div><div style="display:flex; gap:8px; margin-top:12px;"><button type="button" style="padding:14px 12px; font-weight:400;" onclick="goStep('verify')">◀ 予約確認</button><button type="button" id="startWithDraftBtn" class="primary" style="flex:1; padding:15px; font-size:19px; font-weight:400;" ${canStart ? "" : "disabled"} onclick="startWithDraft()">「${cur.fish}」の座席表を開始する</button></div></div></form>`;
+    return;
+  }
+
+  cur.boats = sortBoatsByStandardOrder(cur.boats);
+  topBars.style.display = "block";
+  bottomGuestBar.style.display = "block";
+  document.getElementById("staffModeBar").style.display = state.menuCollapsed ? "none" : "flex";
+
+  const bagBtn = document.getElementById("bagModeBtn");
+  bagBtn.className = state.markMode === "BAG" ? "bag-btn on" : "bag-btn";
+  bagBtn.textContent = state.markMode === "BAG" ? "■ 荷物：ON" : "■ 荷物：off";
+
+  const shopBtn = document.getElementById("shopModeBtn");
+  shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
+  shopBtn.textContent = state.markMode === "SHOP" ? "● 店取り：ON" : "● 店取り：off";
+
+  let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
+  cur.boats.forEach(b => {
+    const emp = b.leftSeats.filter(x => !x).length + b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
+    tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${b.name}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空${emp}</span></button>`;
+  });
+  document.getElementById("boatTabs").innerHTML = tabsHtml;
+
+  const activeGuests = getActiveGuests(cur);
+  updateBottomGuestBarDisplay();
+
+  const selG = activeGuests.find(g => String(g.id) === String(state.selId)) || null;
+  const selBlk = (!state.menuCollapsed && !selG && state.selShopBlockId) ? findShopBlockById(state.selShopBlockId, cur) : null;
+
+  let selBannerHtml = "";
+  if (!state.menuCollapsed && state.markMode === "SHOP" && !selG) {
+    const frameSummary = getShopFrameSummary(cur);
+    const excessItems = frameSummary.filter(item => item.excessBlocks > 0);
+    const mismatchNoticeHtml = excessItems.length > 0
+      ? excessItems.map(item => `
+          <div class="shop-mismatch-notice" style="font-size:16px; font-weight:400;">
+            <span>通知：${item.size}名枠が ${item.excessBlocks}枠 余分です</span>
+            <button type="button" class="shop-notice-del-btn" style="font-size:15px; font-weight:400; padding:6px 12px;" onclick="removeExcessShopBlocksBySize(${item.size})">解除</button>
+          </div>
+        `).join("")
+      : "";
+
+    const cardsHtml = frameSummary.length > 0
+      ? frameSummary.map(item => {
+          const isAct = Number(state.shopSlotSize) === item.size;
+          const isDone = item.remGroups <= 0;
+          const isSingle = item.size === 1;
+          const unit = isSingle ? "名" : "組";
+          const mainLabel = isSingle
+            ? `1名様 - 予約${item.totalGroups}名`
+            : `${item.size}名様 - 予約${item.totalGroups}組`;
+          return `
+            <button type="button" class="shop-frame-card ${isAct ? "active" : ""} ${isDone ? "is-done" : ""}" onclick="selectShopSlotSize(${item.size})">
+              <div class="shop-frame-row-top">
+                <span class="shop-frame-main">${mainLabel}</span>
+                <span class="shop-frame-sub">残あと / ${item.remGroups}${unit}</span>
+              </div>
+              <div class="shop-frame-row-bottom">
+                <span class="shop-frame-sub">来店済 / ${item.arrivedGroups}${unit}</span>
+                <span class="shop-frame-sub">店取中 / ${item.heldBlocks}${unit}</span>
+              </div>
+            </button>
+          `;
+        }).join("")
+      : `<div style="text-align:center; font-size:16px; font-weight:400; color:#ffedd5; padding:8px 4px;">表示できる人数枠がありません</div>`;
+
+    const draftBlk = state.activeShopDraftBlockId ? findShopBlockById(state.activeShopDraftBlockId, cur) : null;
+    const draftBadge = (state.customSplitMode && draftBlk)
+      ? `<span style="font-size:15px; font-weight:400; color:#fef08a;">［${draftBlk.actualLen}/${draftBlk.size}席確保中］</span>`
+      : "";
+    const guideSub = state.shopSlotSize
+      ? (state.customSplitMode
+          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップしてください`
+          : `${state.shopSlotSize}名枠を選択中：確保したい席をタップしてください`)
+      : "下の人数枠をタップして手動確保、または複数枠の自動配置を実行できます";
+
+    const remMultiGroups = frameSummary
+      .filter(item => item.size >= 2 && item.remGroups > 0)
+      .reduce((acc, item) => acc + item.remGroups, 0);
+    const existingAutoBlocks = countAutoPlacedShopBlocks(cur);
+
+    const autoActionButtonsHtml = existingAutoBlocks > 0
+      ? `
+        <div class="shop-auto-actions-wrap">
+          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
+          <div class="shop-auto-actions-row">
+            <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">
+              <span class="shop-auto-btn-main">複数枠を再配置</span>
+              <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
+            </button>
+            <button type="button" class="shop-auto-clear-btn" onclick="clearAutoPlacedShopBlocks()">
+              <span class="shop-auto-btn-main">自動枠を解除</span>
+              <span class="shop-auto-btn-sub">${existingAutoBlocks}枠</span>
+            </button>
+          </div>
+        </div>
+      `
+      : `
+        <div class="shop-auto-actions-wrap">
+          <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="runAutoPlaceMultiShopBlocks(false)">
+            <span class="shop-auto-btn-main">複数枠を自動配置</span>
+            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数枠なし"}</span>
+          </button>
+        </div>
+      `;
+
+    selBannerHtml = `
+      <div class="selected-banner shop-banner">
+        <div class="selected-banner-top">
+          <div>
+            <div class="selected-banner-info">店取り（人数枠の事前確保） ${draftBadge}</div>
+            <div class="selected-banner-sub">${guideSub}</div>
+          </div>
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
+        </div>
+        ${mismatchNoticeHtml}
+        <div class="shop-frame-summary-grid">${cardsHtml}</div>
+        ${autoActionButtonsHtml}
+        ${buildSplitSwitchHtml()}
+      </div>
+    `;
+  } else if (selBlk) {
+    selBannerHtml = `
+      <div class="selected-banner shop-banner">
+        <div class="selected-banner-top">
+          <div>
+            <div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div>
+            <div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで解除</div>
+          </div>
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
+        </div>
+        <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #facc15; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
+          <span style="color:#facc15; font-size:20px; line-height:1;">✕</span>
+          <span>この ${selBlk.size}名枠 の店取りを解除する</span>
+        </button>
+      </div>
+    `;
+  } else if (selG) {
+    const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
+    const remShopNow = Math.max(0, Number(selG.count) - shopNow);
+    const showCustomBtn = Number(selG.count) >= 2 && (state.markMode !== "BAG");
+    const isShopMode = !state.menuCollapsed && state.markMode === "SHOP";
+    const subGuide = state.menuCollapsed
+      ? (state.customSplitMode ? "1席ずつ空いている○をタップ（左右・別船に分けて配置できます）" : "空いている○をタップすると人数分が×で確定します")
+      : (state.markMode
+          ? (isShopMode
+              ? (state.customSplitMode ? `店取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `店取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
+              : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
+          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「店取り枠」をタップ"));
+    const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
+    const remBadge = state.customSplitMode
+      ? `<span style="font-size:16px; font-weight:400; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
+      : "";
+    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fb923c' : '#93c5fd'}; flex-shrink:0;">閉じる</button></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
+  }
+
+  const hl = {};
+  if (!state.menuCollapsed && state.markMode === "SHOP" && !selG && state.shopSlotSize) {
+    const sz = Number(state.shopSlotSize);
+    if (state.customSplitMode) {
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        b[sk].forEach((c, i) => { if (c === null) hl[`${bi}-${sk}-${i}`] = "fit-shop-ok"; });
+      }));
+    } else {
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i <= b[sk].length - sz; i++) {
+          if (canPlaceShopBlockAt(bi, sk, i, sz, null, null)) {
+            for (let k = i; k < i + sz; k++) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
+          }
+        }
+      }));
+    }
+  } else if (!state.menuCollapsed && state.markMode === "SHOP" && selG) {
+    const cnt = Number(selG.count) || 1;
+    if (state.customSplitMode) {
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => { b[sk].forEach((c, i) => { if (c === null) hl[`${bi}-${sk}-${i}`] = "fit-shop-ok"; }); }));
+    } else {
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i <= b[sk].length - cnt; i++) {
+          if (canPlaceShopBlockAt(bi, sk, i, cnt, null, selG.id)) {
+            for (let k = i; k < i + cnt; k++) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
+          }
+        }
+      }));
+    }
+  } else if (selBlk && !selBlk.isSplit) {
+    const sz = selBlk.actualLen;
+    cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+      for (let i = 0; i <= b[sk].length - sz; i++) {
+        if (canPlaceShopBlockAt(bi, sk, i, sz, selBlk.blockId, null)) {
+          for (let k = i; k < i + sz; k++) {
+            const c = b[sk][k];
+            if (!c) hl[`${bi}-${sk}-${k}`] = "fit-shop-ok";
+          }
+        }
+      }
+    }));
+  } else if (selG && !state.markMode) {
+    if (state.customSplitMode) {
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        b[sk].forEach((c, i) => {
+          const ok = state.menuCollapsed ? isSelectableInPrivacyMode(c) : (c === null);
+          if (ok) hl[`${bi}-${sk}-${i}`] = "fit-ok";
+        });
+      }));
+    } else if (state.menuCollapsed) {
+      const cnt = Number(selG.count) || 1;
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i <= b[sk].length - cnt; i++) {
+          let allOpen = true;
+          for (let k = i; k < i + cnt; k++) {
+            if (!isSelectableInPrivacyMode(b[sk][k])) { allOpen = false; break; }
+          }
+          if (allOpen) {
+            const ev = evalPlace(bi, sk, i, selG);
+            if (ev.valid) {
+              for (let k = i; k < i + cnt; k++) {
+                const key = `${bi}-${sk}-${k}`;
+                if (!hl[key] || ev.fits) hl[key] = ev.fits ? "fit-ok" : "fit-warn";
+              }
+            }
+          }
+        }
+      }));
+    } else {
+      const cnt = Number(selG.count) || 1;
+      cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i <= b[sk].length - cnt; i++) {
+          const ev = evalPlace(bi, sk, i, selG);
+          if (ev.valid) for (let k = i; k < i + cnt; k++) { const key = `${bi}-${sk}-${k}`; if (!hl[key] || ev.fits) hl[key] = ev.fits ? "fit-ok" : "fit-warn"; }
+        }
+      }));
+    }
+  }
+
+  let seatsSectionHtml = "";
+  if (cur.view === "overview") {
+    const totalAllocatedSeats = cur.boats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
+    const totalBookedGuests = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
+    const adjSeats = totalAllocatedSeats - totalBookedGuests;
+    const adjNoteHtml = adjSeats > 0
+      ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;"><span style="display:inline-block; padding:4px 12px; border-radius:999px; font-size:16.5px; font-weight:400; background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(203,213,225,0.45);">調整用 ${adjSeats}席</span></div>`
+      : "";
+
+    seatsSectionHtml = adjNoteHtml + cur.boats.map((b, bi) => {
+      const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
+      return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
+    }).join("");
+  } else {
+    const bi = cur.boats.findIndex(b => b.name === cur.view);
+    if (bi === -1) { cur.view = "overview"; render(); return; }
+    const b = cur.boats[bi], code = getBoatCode(b.name);
+    const seatAdjustBar = state.menuCollapsed
+      ? ""
+      : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : "釣り座 ＋ / −"}</button></div>`;
+    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
+  }
+
+  main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
+  syncBagFixedTopBanner();
+
+  const nextSeatsAnchor = document.getElementById("seatsArea");
+  if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
+    const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
+    const deltaY = nextSeatsTop - prevSeatsTop;
+    if (Math.abs(deltaY) >= 1) {
+      window.scrollBy(0, deltaY);
+    }
+  }
+}

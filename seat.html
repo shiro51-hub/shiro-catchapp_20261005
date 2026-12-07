@@ -1,146 +1,294 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
   <title>山下丸 座席管理</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    /* 数値入力のスピンボタンを非表示にして枠いっぱいに数字を大きく表示 */
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    input[type="number"] {
-      -moz-appearance: textfield;
-    }
-  </style>
+  <script>
+    (function () {
+      var ts = Date.now();
+      document.write('<link rel="stylesheet" href="./seat-style.css?t=' + ts + '" />');
+    })();
+  </script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen select-none pb-24">
-
-  <!-- ヘッダー -->
-  <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-    <div class="flex items-center gap-3">
-      <h1 class="text-xl font-bold tracking-wide text-slate-100">山下丸 座席管理</h1>
-      <span id="vessel-badge" class="px-2.5 py-0.5 rounded bg-slate-800 text-amber-400 text-sm font-semibold border border-slate-700">25号船</span>
+<body>
+  <header>
+    <div class="h-top">
+      <div class="h-brand">
+        <div class="h-emblem" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24">
+            <path d="M2 20c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
+            <path d="M4 15h16l-2-5H6l-2 5z" />
+            <path d="M12 10V4l4 3-4 3" />
+          </svg>
+        </div>
+        <span class="h-title-gold" style="font-size:24px; font-weight:400; letter-spacing:0.03em;">山下丸 座席管理</span>
+      </div>
+      <button type="button" id="menuToggleBtn" class="menu-toggle-btn" onclick="toggleMenuCollapse()" style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:7px 14px; min-height:52px; font-weight:400;">
+        <span class="menu-toggle-main" style="font-size:19px; font-weight:400; line-height:1.15;">メニュー ▲</span>
+        <span class="menu-toggle-sub" style="font-size:13px; font-weight:400; line-height:1.1; color:#cbd5e1; letter-spacing:0.08em;">○ / ×</span>
+      </button>
     </div>
-    <div class="flex items-center gap-2">
-      <button id="btn-auto-assign" type="button"
-        class="px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-bold text-base shadow">
-        複数枠 自動配置
+    <div class="h-btns" id="staffHeaderBtns">
+      <button type="button" id="undoBtn" class="h-hist-btn" onclick="undoLastAction()" disabled aria-label="戻る">↩</button>
+      <button type="button" onclick="openModal('ocrModal')">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg>
+        <span>読込</span>
       </button>
-      <button id="btn-privacy-toggle" type="button"
-        class="px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-600">
-        お客様表示 (〇/×)
+      <button type="button" onclick="openModal('setupModal')">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
       </button>
+      <button type="button" id="redoBtn" class="h-hist-btn" onclick="redoLastAction()" disabled aria-label="進む">↪</button>
     </div>
   </header>
 
-  <!-- 操作ツールバー（荷物ボタン ＋ 同系色・同サイズの人数入力エリア） -->
-  <section class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 sticky top-[57px] z-20">
-    <div class="flex flex-wrap items-center gap-3">
+  <div class="fish-bar" id="fishTabsBar" style="display:none;"></div>
 
-      <!-- 荷物ボタンと人数入力を一体化したコントロール -->
-      <div class="inline-flex items-stretch rounded-xl overflow-hidden border-2 border-amber-500 bg-amber-950/60 shadow-md">
-        <!-- 荷物ボタン本体 -->
-        <button id="btn-luggage-mode" type="button"
-          class="px-4 py-2.5 flex items-center gap-2 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-slate-950 font-extrabold text-lg transition-colors">
-          <span>■ 荷物</span>
-        </button>
+  <div id="topBars" style="display:none;">
+    <div class="tabs" id="boatTabs"></div>
 
-        <!-- 荷物ボタンと色・高さを揃えた大きめ数字入力エリア -->
-        <label for="luggage-count-input"
-          class="flex items-center bg-amber-950/90 px-2.5 border-l-2 border-amber-500 cursor-pointer">
-          <input id="luggage-count-input" type="number" inputmode="numeric" min="1" max="30" value="1"
-            aria-label="荷物の人数分"
-            class="w-12 h-11 bg-transparent text-center text-amber-300 font-black text-3xl leading-none focus:outline-none focus:bg-amber-900/60 rounded" />
-          <span class="text-amber-300 font-bold text-base ml-1 whitespace-nowrap">人分</span>
-        </label>
-      </div>
-
-      <!-- 選択中のお客様割り当てインジケーター -->
-      <div id="active-guest-indicator" class="hidden items-center gap-2 px-3 py-2 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-200 text-sm font-bold">
-        <span id="active-guest-label">割り当て中: なし</span>
-        <button id="btn-clear-active-guest" type="button" class="px-2 py-0.5 rounded bg-emerald-800 text-white text-xs">解除</button>
-      </div>
-
-    </div>
-
-    <!-- 複数人分の荷物 選択ガイド帯 -->
-    <div id="luggage-selection-banner"
-      class="hidden mt-3 px-4 py-3 rounded-xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
-        <p id="luggage-selection-text" class="text-amber-200 font-bold text-base">
-          どの席を 2 つ選びますか？（0 / 2 席 選択中）
-        </p>
-      </div>
-      <button id="btn-cancel-luggage-group" type="button"
-        class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-sm border border-amber-500/60 shrink-0">
-        やめる（1人分に戻す）
-      </button>
-    </div>
-  </section>
-
-  <!-- メインコンテンツ：座席表 ＋ 未配置予約リスト -->
-  <main class="max-w-5xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-    <!-- 左・中央：座席表エリア（2列分） -->
-    <section class="lg:col-span-2 bg-slate-900 rounded-2xl border border-slate-800 p-4">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-sm font-bold text-slate-400">▲ ミヨシ（前）</span>
-        <span id="seat-summary-text" class="text-sm text-slate-300 font-semibold"></span>
-      </div>
-
-      <!-- 左舷・右舷の2列レイアウト -->
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <h2 class="text-center text-sm font-bold text-sky-400 mb-2 pb-1 border-b border-slate-800">左舷（ポート）</h2>
-          <div id="port-seats-container" class="space-y-2.5"></div>
-        </div>
-        <div>
-          <h2 class="text-center text-sm font-bold text-rose-400 mb-2 pb-1 border-b border-slate-800">右舷（スターボード）</h2>
-          <div id="starboard-seats-container" class="space-y-2.5"></div>
-        </div>
-      </div>
-
-      <div class="mt-3 text-left">
-        <span class="text-sm font-bold text-slate-400">▼ オオドモ（後）</span>
-      </div>
-    </section>
-
-    <!-- 右：予約リスト（タップして席へ確定／自動配置対象） -->
-    <section class="bg-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-base font-bold text-slate-100">予約リスト</h2>
-        <span class="text-xs text-slate-400">タップして席へ確定</span>
-      </div>
-      <div id="reservation-list-container" class="space-y-2.5 flex-1"></div>
-    </section>
-
-  </main>
-
-  <!-- 再配置確認モーダル（荷物人数変化で自動配置の前提が変わった際に表示） -->
-  <div id="recalc-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="bg-slate-900 border-2 border-sky-500 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-      <h3 class="text-lg font-extrabold text-sky-300 mb-2">再度、自動配置を行いますか？</h3>
-      <p id="recalc-modal-message" class="text-slate-200 text-sm leading-relaxed mb-5">
-        荷物の人数が変わったため、現在の自動配置と合わなくなる可能性があります。確定済みの席はそのまま残して、再度自動配置を行いますか？
-      </p>
-      <div class="grid grid-cols-2 gap-3">
-        <button id="btn-recalc-skip" type="button"
-          class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-base border border-slate-600">
-          そのままにしておく
-        </button>
-        <button id="btn-recalc-confirm" type="button"
-          class="py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-base shadow">
-          自動配置をやり直す
-        </button>
+    <div class="mode-bar" id="staffModeBar">
+      <div class="mark-split">
+        <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物：off</button>
+        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')">● 店取り：off</button>
       </div>
     </div>
   </div>
 
-  <script src="seat-board.js"></script>
+  <!-- 画面最下部に常時固定表示される「予約一覧」ボタン -->
+  <div class="quick-guest-bar" id="quickGuestBar" style="display:none;">
+    <div class="quick-guest-inner">
+      <button type="button" class="quick-guest-btn" id="quickGuestBtn" onclick="toggleGuestListModal()">
+        <div class="qg-row-top">
+          <svg class="ico" style="width:22px;height:22px;" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span id="quickGuestBtnText">予約一覧 カワハギ</span>
+          <span class="qg-state-badge" id="quickGuestToggleState">表示</span>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <div class="container" id="main"></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-bg" id="guestListModal">
+    <div class="modal modal-wide">
+      <div class="m-head">
+        <div class="m-head-left">
+          <span style="font-size:20px;" id="guestModalTitle">予約一覧</span>
+        </div>
+        <button type="button" class="warning" id="modalOrigImgBtn" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:900;">元画像</button>
+      </div>
+      <div id="guestListModalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-bg modal-top" id="setupModal">
+    <div class="modal">
+      <div class="m-head">
+        <span>設定</span>
+        <button type="button" class="modal-close-lg" onclick="closeModal('setupModal')">✕ 閉じる</button>
+      </div>
+
+      <div class="set-tabs" id="settingsTabsBar">
+        <button type="button" class="set-tab active" data-pane="paneSeatReset" onclick="switchSettingsTab('paneSeatReset')">船席・リセット</button>
+        <button type="button" class="set-tab" data-pane="paneAiLink" onclick="switchSettingsTab('paneAiLink')">AI・連携</button>
+      </div>
+
+      <div class="set-pane active" id="paneSeatReset">
+        <div class="set-menu-list">
+          <button type="button" class="set-menu-card" onclick="goStep('verify')">
+            <div class="set-menu-left">
+              <div class="set-menu-icon">
+                <svg class="ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              </div>
+              <div>
+                <div class="set-menu-title">読み込みの確認・修正</div>
+                <div class="set-menu-sub">読み取った予約の人数や釣り物を直す</div>
+              </div>
+            </div>
+            <span class="set-menu-arrow">›</span>
+          </button>
+
+          <button type="button" class="set-menu-card" onclick="goStep('boats')">
+            <div class="set-menu-left">
+              <div class="set-menu-icon">
+                <svg class="ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M2 20c2-1 4-1 6 0s4 1 6 0 4-1 6 0"/><path d="M4 15h16l-2-5H6l-2 5z"/></svg>
+              </div>
+              <div>
+                <div class="set-menu-title">船と席数を選び直す</div>
+                <div class="set-menu-sub">出船する船や左右の定員を変更する</div>
+              </div>
+            </div>
+            <span class="set-menu-arrow">›</span>
+          </button>
+        </div>
+
+        <div class="set-divider"></div>
+
+        <div class="set-menu-list">
+          <button type="button" class="set-menu-card warn-card" onclick="resetSeatsOnly()">
+            <div class="set-menu-left">
+              <div class="set-menu-icon">
+                <svg class="ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </div>
+              <div>
+                <div class="set-menu-title">座席配置だけリセット</div>
+                <div class="set-menu-sub">予約一覧は残し、船の席割りだけ空に戻す</div>
+              </div>
+            </div>
+            <span class="set-menu-arrow">›</span>
+          </button>
+
+          <button type="button" class="set-menu-card danger-card" onclick="resetAllNewDay()">
+            <div class="set-menu-left">
+              <div class="set-menu-icon">
+                <svg class="ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              </div>
+              <div>
+                <div class="set-menu-title">全データ消去（翌日の準備）</div>
+                <div class="set-menu-sub">予約一覧と座席をすべて消去して最初に戻す</div>
+              </div>
+            </div>
+            <span class="set-menu-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="set-pane" id="paneAiLink">
+        <div style="background:var(--inp); border:1px solid #3b82f6; border-radius:9px; padding:11px; margin-bottom:13px;">
+          <div style="font-size:16px; font-weight:800; color:#93c5fd; margin-bottom:8px;">32号船 釣果アプリ連携（座席変更時に自動共有）</div>
+          <textarea id="expArea" rows="5" readonly style="font-family:monospace; font-size:13px;"></textarea>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button type="button" class="primary" style="flex:1; padding:9px;" onclick="copyExp()">コピー</button>
+            <button type="button" class="success" style="flex:1; padding:9px;" onclick="saveExp()">共有領域に保存</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>現在利用中のAI解析モデル</label>
+          <div class="active-model-box" id="activeModelDisplay">-</div>
+          <div class="active-model-sub">※モデル変更は「山下丸 釣果記録」アプリの設定から行います</div>
+        </div>
+
+        <form autocomplete="off" onsubmit="return false;">
+          <div class="field">
+            <label>Gemini APIキー（釣果記録アプリと共有）</label>
+            <input type="password" id="apiKeyInput" name="gemini_shared_api_key" autocomplete="new-password" placeholder="AIzaSy..." onchange="saveKey()" />
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="renameFishModal" style="z-index:115;">
+    <div class="modal">
+      <div class="m-head">
+        <span>釣り物（魚種）の変更・統合</span>
+        <button type="button" class="modal-close-lg" onclick="closeModal('renameFishModal')">✕ 閉じる</button>
+      </div>
+      <input type="hidden" id="renameFromFish" />
+      <div class="field">
+        <label id="renameFromLabel">現在の釣り物</label>
+        <input type="text" id="renameToFishInput" placeholder="例：カワハギ、アジ、アマダイ" />
+        <div class="preset-chips" id="fishPresetChips"></div>
+      </div>
+      <div style="font-size:14px; color:var(--sub); margin-bottom:12px;">
+        ※ すでに同じ釣り物がある場合は、予約グループをまとめて合流します。
+      </div>
+      <button type="button" class="primary" style="width:100%; padding:13px;" onclick="applyRenameFish()">釣り物を変更する</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="origImgModal" style="z-index:250;">
+    <div class="modal" style="max-width:540px; padding:12px;">
+      <div class="m-head">
+        <span>読み込んだ予約表（元画像）</span>
+        <button type="button" class="modal-close-lg" onclick="closeModal('origImgModal')">◀ 戻る</button>
+      </div>
+      <div id="origImgContainer" style="text-align:center;"></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="ocrModal">
+    <div class="modal">
+      <div class="m-head"><span>予約表の写真読込</span><button type="button" class="modal-close-lg" id="ocrCloseBtn" onclick="closeModal('ocrModal')">✕ 閉じる</button></div>
+      <div style="font-size:15px; color:#cbd5e1; margin-bottom:10px; line-height:1.45;">
+        ①「予約表の写真を選択」を押して写真を選び、②プレビューを確認してから「この写真でAI解析を開始する」を押してください。
+      </div>
+
+      <input type="file" id="ocrFile" accept="image/*" style="position:fixed; left:-9999px; top:-9999px; opacity:0;" onchange="onOcrFileSelected(this)" />
+
+      <div id="ocrPreviewBox" style="display:none; flex-direction:column; align-items:center; gap:8px; padding:12px; background:#0b1324; border:2px solid #38bdf8; border-radius:12px; margin-bottom:10px;">
+        <img id="ocrPreviewImg" src="" alt="選択中の予約表" class="ocr-preview-thumb" style="cursor:zoom-in;" onclick="openOrigImage()" />
+        <div style="font-size:14px; color:#7dd3fc; font-weight:800;" onclick="openOrigImage()">▲ 画像タップで大きく拡大確認</div>
+      </div>
+
+      <label for="ocrFile" class="ocr-drop-zone" id="ocrDropZone" style="min-height:86px; padding:14px;">
+        <div class="ocr-drop-title" id="ocrPickLabelText">📷 ここをタップして予約表の写真を選択</div>
+        <div class="ocr-drop-sub" id="ocrPickSubText">※ 選択後に下のボタンからAI解析を開始します</div>
+      </label>
+
+      <button type="button" class="primary" style="width:100%; padding:14px; font-size:17px; font-weight:900;" id="ocrBtn" onclick="runOcr()" disabled>この写真でAI解析を開始する</button>
+      <div id="ocrSpinnerBox" class="ocr-spinner-box" style="display:none;">
+        <div class="ocr-spinner-ring"></div>
+        <div class="ocr-spinner-text" id="ocrSpinnerText">AIで予約表を読み取っています...</div>
+        <div class="ocr-spinner-sub">完了すると自動で予約確認画面へ切り替わります</div>
+      </div>
+      <div id="ocrMsg" style="margin-top:10px; font-size:16px;"></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="addModal">
+    <div class="modal">
+      <div class="m-head"><span>予約グループ追加</span><button type="button" class="modal-close-lg" onclick="closeModal('addModal')">✕ 閉じる</button></div>
+      <div class="field"><label>釣り物（魚種）</label><input type="text" id="addFish" placeholder="例：カワハギ" /></div>
+      <div class="field"><label>代表者名</label><input type="text" id="addName" placeholder="例：井部" /></div>
+      <div class="field"><label>来船・装備記号（C1/C2=車・T=電車・BY=二輪車・JK=ライジャケ）</label><input type="text" id="addSub" placeholder="例：C1 / T / BY / JK" /></div>
+      <div class="field"><label>人数</label><input type="number" id="addCount" value="1" min="1" max="15" /></div>
+      <div class="field"><label>メモ（前日場所取 / 竿 / カラ）</label><input type="text" id="addNote" /></div>
+      <button type="button" class="primary" style="width:100%; padding:13px;" onclick="addGuest()">追加する</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="editModal">
+    <div class="modal">
+      <div class="m-head"><span>予約の修正・キャンセル・削除</span><button type="button" class="modal-close-lg" onclick="closeModal('editModal')">✕ 閉じる</button></div>
+      <input type="hidden" id="editId" />
+      <div class="field">
+        <label>釣り物（魚種）</label>
+        <input type="text" id="editFish" list="editFishDatalist" placeholder="例：カワハギ、アジ" />
+        <datalist id="editFishDatalist"></datalist>
+      </div>
+      <div class="field"><label>代表者名</label><input type="text" id="editName" /></div>
+      <div class="field"><label>来船・装備記号（C1/C2=車・T=電車・BY=二輪車・JK=ライジャケ）</label><input type="text" id="editSub" placeholder="例：C1 / T / BY / JK" /></div>
+      <div class="field">
+        <label>人数</label>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button type="button" style="padding:11px 20px; font-size:21px;" onclick="stepEdit(-1)">−</button>
+          <input type="number" id="editCount" min="1" max="15" style="text-align:center; font-weight:800;" />
+          <button type="button" style="padding:11px 20px; font-size:21px;" onclick="stepEdit(1)">＋</button>
+        </div>
+      </div>
+      <div class="field"><label>メモ（前日場所取 / 竿 / カラ）</label><input type="text" id="editNote" /></div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" class="warning" id="toggleCancelBtn" style="width:100%; padding:13px; font-weight:900;" onclick="toggleCancelGuest()">✕ キャンセル（×印をつける）</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="danger" style="flex:1; padding:12px;" onclick="delGuest()">完全削除</button>
+          <button type="button" class="primary" style="flex:1; padding:12px;" onclick="saveEdit()">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var ts = Date.now();
+      document.write('<script src="./seat-board.js?t=' + ts + '"><\/script>');
+      document.write('<script src="./seat-scan.js?t=' + ts + '"><\/script>');
+    })();
+  </script>
 </body>
 </html>
