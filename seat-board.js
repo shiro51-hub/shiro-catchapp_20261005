@@ -293,6 +293,9 @@ let shopLongPressFired = false;
         font-size: 16.5px !important;
       }
       #staffModeBar button {
+        font-size: 20px !important;
+      }
+      #staffModeBar button {
         font-size: 19.5px !important;
       }
       #boatTabs .tab .tab-ship-label {
