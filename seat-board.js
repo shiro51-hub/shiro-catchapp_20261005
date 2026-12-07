@@ -3040,12 +3040,30 @@ function render() {
   document.getElementById("staffModeBar").style.display = state.menuCollapsed ? "none" : "flex";
 
   const bagBtn = document.getElementById("bagModeBtn");
-  bagBtn.className = state.markMode === "BAG" ? "bag-btn on" : "bag-btn";
-  bagBtn.textContent = state.markMode === "BAG" ? "■ 荷物：ON" : "■ 荷物：off";
+  const bagGroup = document.getElementById("bagControlGroup");
+  const isBagActive = state.markMode === "BAG" || Boolean(pendingBagGroup);
+  bagBtn.className = isBagActive ? "bag-btn on" : "bag-btn";
+  bagBtn.textContent = "■ 荷物";
+
+  if (bagGroup) {
+    if (isBagActive) {
+      bagGroup.style.border = "2.5px solid var(--bag-bd, #38bdf8)";
+      bagGroup.style.background = "var(--bag, #0c4a6e)";
+      bagGroup.style.padding = "2px";
+      bagBtn.style.border = "none";
+      bagBtn.style.background = "transparent";
+    } else {
+      bagGroup.style.border = "2px solid transparent";
+      bagGroup.style.background = "transparent";
+      bagGroup.style.padding = "0";
+      bagBtn.style.border = "";
+      bagBtn.style.background = "";
+    }
+  }
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
-  shopBtn.textContent = state.markMode === "SHOP" ? "● 店取り：ON" : "● 店取り：off";
+  shopBtn.textContent = "● 店取り";
 
   let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
