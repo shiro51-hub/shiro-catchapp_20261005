@@ -298,31 +298,54 @@ let shopLongPressFired = false;
       .bag-control-group {
         display: flex !important;
         align-items: center !important;
-        gap: 4px !important;
+        gap: 6px !important;
         flex: 1.45 !important;
         min-width: 0 !important;
         min-height: 52px !important;
-        border-radius: 12px !important;
-        border: 2px solid transparent !important;
         background: transparent !important;
+        border: none !important;
         padding: 0 !important;
         box-sizing: border-box !important;
-        transition: border-color 0.15s ease, background 0.15s ease !important;
       }
       .bag-control-group .bag-btn {
         flex: 1 !important;
         min-width: 0 !important;
-        min-height: 48px !important;
-        padding: 8px 8px !important;
+        min-height: 52px !important;
+        padding: 8px 10px !important;
         font-size: 20px !important;
         font-weight: 400 !important;
         white-space: nowrap !important;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+      }
+      /* 荷物ON時：荷物ボタン単体だけを明るい水色の背景・太枠・白文字で囲う */
+      .bag-control-group .bag-btn.on {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+        border: 2.5px solid #7dd3fc !important;
+        color: #ffffff !important;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.45) !important;
+      }
+      /* 最上部固定帯も同じ明るい水色に統一 */
+      #bagFixedTopBanner,
+      .bag-mode-fixed-top-banner {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+        border: 2.5px solid #7dd3fc !important;
+      }
+      /* 店取りON時：一番左の荷物ボタン＆文字をもっと明るい水色に変化させる */
+      .bag-control-group.is-shop-active .bag-btn {
+        background: rgba(14, 116, 144, 0.58) !important;
+        border-color: #7dd3fc !important;
+        color: #e0f2fe !important;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.35) !important;
+      }
+      .bag-control-group.is-shop-active .bag-count-label input,
+      .bag-control-group.is-shop-active .bag-count-label span {
+        color: #bae6fd !important;
       }
       .bag-control-group .bag-count-label {
         display: inline-flex !important;
         align-items: baseline !important;
         justify-content: center !important;
-        padding: 2px 8px 2px 2px !important;
+        padding: 2px 4px 2px 2px !important;
         border: none !important;
         background: transparent !important;
         cursor: pointer !important;
@@ -347,17 +370,6 @@ let shopLongPressFired = false;
         color: var(--bag-tx, #7dd3fc) !important;
         margin-left: 2px !important;
         white-space: nowrap !important;
-      }}
-      .bag-control-group.is-on {
-        border: 2.5px solid var(--bag-bd, #38bdf8) !important;
-        background: var(--bag, #0c4a6e) !important;
-        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25) !important;
-      }
-      .bag-control-group.is-on .bag-btn,
-      .bag-control-group.is-on .bag-btn.on {
-        border: none !important;
-        background: transparent !important;
-        box-shadow: none !important;
       }
       #bagPersonCountInput::-webkit-inner-spin-button,
       #bagPersonCountInput::-webkit-outer-spin-button {
@@ -837,11 +849,115 @@ let shopLongPressFired = false;
   }
 })();
 
-// 最上部に固定表示する荷物モード解除帯の同期（元の荷物オンボタン風・太枠・四角マーク・タップでオフ）
+let pendingBagGroup = null; // { groupId, targetCount, selectedCoords: [{ bIdx, sk, idx }] }
+
+function getBagTargetCount() {
+  const inp = typeof document !== "undefined" ? document.getElementById("bagPersonCountInput") : null;
+  if (!inp) return 1;
+  const n = parseInt(inp.value, 10);
+  if (Number.isNaN(n) || n < 1) return 1;
+  return Math.min(30, n);
+}
+
+function setBagTargetCount(val) {
+  const clamped = Math.min(30, Math.max(1, parseInt(val, 10) || 1));
+  const inp = typeof document !== "undefined" ? document.getElementById("bagPersonCountInput") : null;
+  if (inp) inp.value = String(clamped);
+  return clamped;
+}
+
+function resetBagCountToDefault() {
+  setBagTargetCount(1);
+}
+
+function clearPendingBagSelectionsInSlot(slot) {
+  if (!pendingBagGroup || !slot) return;
+  pendingBagGroup.selectedCoords.forEach(pt => {
+    const b = slot.boats[pt.bIdx];
+    if (b && b[pt.sk] && b[pt.sk][pt.idx] && b[pt.sk][pt.idx].type === "BAG" && b[pt.sk][pt.idx].bagGroupId === pendingBagGroup.groupId) {
+      b[pt.sk][pt.idx] = null;
+    }
+  });
+}
+
+function cancelPendingBagGroup(keepBagMode = false, resetCountToOne = true) {
+  if (pendingBagGroup) {
+    clearPendingBagSelectionsInSlot(getCur());
+    pendingBagGroup = null;
+  }
+  if (!keepBagMode) deactivateBagMode();
+  if (resetCountToOne) resetBagCountToDefault();
+}
+
+function onBagCountInput(inputEl) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value || "").replace(/[^0-9]/g, "");
+  if (raw === "") return;
+  const num = Math.min(30, Math.max(1, parseInt(raw, 10) || 1));
+  if (inputEl.value !== String(num)) inputEl.value = String(num);
+  if (pendingBagGroup && num === 1) {
+    cancelPendingBagGroup(true, false);
+    render();
+    toast("1人分に戻し、途中選択を解除しました");
+  } else if (pendingBagGroup) {
+    render();
+  }
+}
+
+function onBagCountBlur(inputEl) {
+  if (!inputEl) return;
+  inputEl.value = String(getBagTargetCount());
+}
+
+function getBagGroupSize(c) {
+  if (!c || c.type !== "BAG") return 1;
+  const n = Number(c.bagGroupSize);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+function formatBagSeatLabel(c) {
+  const sz = getBagGroupSize(c);
+  return sz > 1 ? `■ 荷物 (${sz}人分)` : "■ 荷物";
+}
+
+function recalculateBagGroupCount(slot, bagGroupId) {
+  if (!slot || !bagGroupId) return 0;
+  const matchingSeats = [];
+  (slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(cell => {
+      if (cell && cell.type === "BAG" && cell.bagGroupId === bagGroupId) matchingSeats.push(cell);
+    });
+  }));
+  const newSize = matchingSeats.length;
+  matchingSeats.forEach(cell => { cell.bagGroupSize = newSize; });
+  return newSize;
+}
+
+function checkAndPromptReassignAfterBagDecrease(slot, oldSize, newSize) {
+  if (!slot || oldSize <= newSize || oldSize < 2) return;
+  const hasAuto = (slot.boats || []).some(b => ["leftSeats", "rightSeats"].some(sk =>
+    (b[sk] || []).some(cell => cell && ((cell.type === "ASSIGNED" && cell.autoAssigned) || isAutoPlacedShopSeat(cell)))
+  ));
+  if (!hasAuto) return;
+  const hasUnplacedMatchingParty = getActiveGuests(slot).some(g => {
+    const cnt = getBoardGuestCount(g);
+    return cnt === oldSize && countAssignedSeatsForGuestInSlot(slot, g.id) < cnt;
+  });
+  if (hasUnplacedMatchingParty) return;
+  const detail = newSize > 0
+    ? `${oldSize}人分の荷物が残り ${newSize}人分 になりました。`
+    : `${oldSize}人分の荷物が解除されました。`;
+  showCustomConfirm(
+    `${detail}\nこれまでの自動配置と合わなくなる可能性があります。再度、自動配置を行いますか？`,
+    () => { runAutoPlaceMultiShopBlocks(true); }
+  );
+}
+
+// 最上部に固定表示する荷物モード解除帯の同期
 function syncBagFixedTopBanner() {
   if (typeof document === "undefined") return;
   const cur = getCur();
-  const shouldShow = Boolean(cur && cur.step === "seats" && state.markMode === "BAG");
+  const shouldShow = Boolean(cur && cur.step === "seats" && (state.markMode === "BAG" || pendingBagGroup));
   let banner = document.getElementById("bagFixedTopBanner");
 
   if (!shouldShow) {
@@ -855,13 +971,19 @@ function syncBagFixedTopBanner() {
     banner.type = "button";
     banner.id = "bagFixedTopBanner";
     banner.className = "bag-mode-fixed-top-banner";
-    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
     banner.onclick = () => turnOffBagModeFromBanner();
     document.body.appendChild(banner);
   }
+
+  if (pendingBagGroup) {
+    const picked = pendingBagGroup.selectedCoords.length;
+    const total = pendingBagGroup.targetCount;
+    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">どの席を ${total} つ選びますか？</span><span class="bag-mode-on-chars">（${picked}/${total}席）</span></span><span class="bag-mode-fixed-line2">タップしてキャンセル（1人分に戻す）</span>`;
+  } else {
+    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
+  }
   document.body.classList.add("has-bag-fixed-banner");
 }
-
 function enhanceGuestListModalLayout() {
   // 予約一覧の描画と区切り線は seat-scan.js の renderGuestListModal() で一元管理
 }
@@ -1842,32 +1964,66 @@ function toast(msg) {
 }
 
 function toggleMarkMode(mode) {
-  state.markMode = (state.markMode === mode) ? null : mode;
+  if (mode === "BAG") {
+    if (state.markMode === "BAG" || pendingBagGroup) {
+      const hadPending = Boolean(pendingBagGroup);
+      cancelPendingBagGroup(false, true);
+      render();
+      toast(hadPending ? "選択をキャンセルし、1人分に戻しました" : "荷物をオフにしました");
+      return;
+    }
+    const targetCount = getBagTargetCount();
+    state.markMode = "BAG";
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.shopSlotSize = null;
+    state.customSplitMode = false;
+    state.selId = null;
+
+    if (targetCount >= 2) {
+      pendingBagGroup = {
+        groupId: makeUniqueId("baggrp"),
+        targetCount,
+        selectedCoords: []
+      };
+      render();
+      toast(`どの席を ${targetCount} つ選びますか？（0/${targetCount}席）`);
+    } else {
+      pendingBagGroup = null;
+      render();
+      toast("■ 荷物モード：荷物が置いてある席をタップしてください");
+    }
+    return;
+  }
+
+  if (pendingBagGroup) {
+    cancelPendingBagGroup(false, true);
+  }
+  const wasShop = state.markMode === "SHOP";
+  state.markMode = wasShop ? null : mode;
   state.selShopBlockId = null;
   state.activeShopDraftBlockId = null;
   state.shopSlotSize = null;
   state.customSplitMode = false;
-  if (state.markMode === "SHOP" || state.markMode === "BAG") {
+  if (state.markMode === "SHOP") {
     state.selId = null;
   }
   render();
-  if (state.markMode === "BAG") toast("■ 荷物モード：荷物が置いてある席をタップしてください");
-  else if (state.markMode === "SHOP") {
+  if (state.markMode === "SHOP") {
     toast("店取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
   } else {
-    toast("席マーク入力をoffにしました");
+    toast("店取りをオフにしました");
   }
 }
 
 function turnOffBagModeFromBanner() {
-  if (state.markMode !== "BAG") return;
-  state.markMode = null;
-  state.customSplitMode = false;
+  if (state.markMode !== "BAG" && !pendingBagGroup) return;
+  const hadPending = Boolean(pendingBagGroup);
+  cancelPendingBagGroup(false, true);
   render();
-  toast("荷物モードをオフにしました");
+  toast(hadPending ? "選択をキャンセルし、1人分に戻しました" : "荷物をオフにしました");
 }
 window.turnOffBagModeFromBanner = turnOffBagModeFromBanner;
-
 function selectShopSlotSize(sz) {
   const num = Number(sz);
   state.shopSlotSize = (state.shopSlotSize === num) ? null : num;
@@ -2431,18 +2587,77 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 荷物モード（名前なしの「■ 荷物」専用）
-    if (cur && cur.type === "BAG") {
-      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「■ 荷物」を解除しますか？`, () => {
-        pushUndo("■ 荷物の解除");
+    // 荷物モード（1人分および複数人分の選択・解除）
+    if (pendingBagGroup) {
+      const existingIdx = pendingBagGroup.selectedCoords.findIndex(
+        pt => pt.bIdx === bIdx && pt.sk === sk && pt.idx === seatIdx
+      );
+      if (existingIdx >= 0) {
         curSlot.boats[bIdx][sk][seatIdx] = null;
-        save(); render();
-        toast("■ 荷物を解除しました");
+        pendingBagGroup.selectedCoords.splice(existingIdx, 1);
+        render();
+        toast(`選択を取り消しました（${pendingBagGroup.selectedCoords.length}/${pendingBagGroup.targetCount}席）`);
+        return;
+      }
+      if (cur && cur.type === "BAG") {
+        toast("すでに荷物が置かれている席です。別の空席を選んでください");
+        return;
+      }
+      if (cur && isMarkSeat(cur)) {
+        toast("店取りが入っている席です。別の空席を選んでください");
+        return;
+      }
+
+      curSlot.boats[bIdx][sk][seatIdx] = {
+        type: "BAG",
+        holderId: "",
+        holderName: "",
+        holderCount: 0,
+        bagGroupId: pendingBagGroup.groupId,
+        bagGroupSize: pendingBagGroup.targetCount
+      };
+      pendingBagGroup.selectedCoords.push({ bIdx, sk, idx: seatIdx });
+
+      const picked = pendingBagGroup.selectedCoords.length;
+      const total = pendingBagGroup.targetCount;
+      if (picked >= total) {
+        pendingBagGroup = null;
+        deactivateBagMode();
+        resetBagCountToDefault();
+        save();
+        render();
+        toast(`${total}人分の荷物を配置しました`);
+      } else {
+        render();
+        toast(`どの席を ${total} つ選びますか？（${picked}/${total}席）`);
+      }
+      return;
+    }
+
+    if (cur && cur.type === "BAG") {
+      const grpId = cur.bagGroupId || null;
+      const oldSize = getBagGroupSize(cur);
+      const label = formatBagSeatLabel(cur);
+      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
+        pushUndo(`${label}の解除`);
+        curSlot.boats[bIdx][sk][seatIdx] = null;
+        let newSize = 0;
+        if (grpId && oldSize > 1) {
+          newSize = recalculateBagGroupCount(curSlot, grpId);
+        }
+        save();
+        render();
+        if (grpId && oldSize > 1) {
+          toast(newSize > 0 ? `1席解除し、残りを「${newSize}人分」に更新しました` : `${oldSize}人分の荷物をすべて解除しました`);
+          checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, newSize);
+        } else {
+          toast("■ 荷物を解除しました");
+        }
       });
       return;
     }
     const execApplyBagMark = () => {
-      const newMark = { type: "BAG", holderId: "", holderName: "", holderCount: 0 };
+      const newMark = { type: "BAG", holderId: "", holderName: "", holderCount: 0, bagGroupId: null, bagGroupSize: 1 };
       pushUndo("■ 荷物の入力");
       curSlot.boats[bIdx][sk][seatIdx] = newMark;
       save(); render();
@@ -2689,9 +2904,26 @@ function handleSeatClick(bIdx, sk, idx) {
 
     const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyGroupPlacementToSlot);
 
-    const execAssignGuestGroup = () => {
+   const execAssignGuestGroup = () => {
+      const affectedBagGroups = new Map();
+      for (let i = st; i < st + cnt; i++) {
+        const prevCell = curSlot.boats[bIdx][sk][i];
+        if (prevCell && prevCell.type === "BAG" && prevCell.bagGroupId) {
+          affectedBagGroups.set(prevCell.bagGroupId, getBagGroupSize(prevCell));
+        }
+      }
+
       pushUndo(`${g.name}様の配置`);
       applyGroupPlacementToSlot(curSlot);
+
+      const decreasedSummaries = [];
+      affectedBagGroups.forEach((oldSize, grpId) => {
+        if (oldSize > 1) {
+          const newSize = recalculateBagGroupCount(curSlot, grpId);
+          decreasedSummaries.push({ oldSize, newSize });
+        }
+      });
+
       let rebalRes = null;
       if (simCheck.active) {
         rebalRes = computeMultiShopPlacementOnSlot(curSlot);
@@ -2701,9 +2933,17 @@ function handleSeatClick(bIdx, sk, idx) {
       render();
       if (rebalRes && rebalRes.placedCount > 0) {
         toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+      } else if (decreasedSummaries.length > 0) {
+        const s = decreasedSummaries[0];
+        toast(s.newSize > 0
+          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました`
+          : `${g.name}様(${cnt}名)を確定しました`);
       } else {
         toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
       }
+      decreasedSummaries.forEach(s => {
+        checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
+      });
     };
 
     let bagCount = 0;
@@ -2788,7 +3028,7 @@ function handleSeatClick(bIdx, sk, idx) {
 function formatMarkLabel(c) {
   if (!c) return "";
   if (c.type === "BAG") {
-    return "■ 荷物";
+    return formatBagSeatLabel(c);
   }
   if (c.blockId && !c.holderName) {
     return `${c.blockSize || ""}名枠`;
@@ -2906,7 +3146,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
-      txt = "■ 荷物";
+      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
       if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
@@ -3110,15 +3350,16 @@ function render() {
 
   const bagBtn = document.getElementById("bagModeBtn");
   const bagGroup = document.getElementById("bagControlGroup");
-  const isBagActive = state.markMode === "BAG" || (typeof pendingBagGroup !== "undefined" && Boolean(pendingBagGroup));
+  const isBagActive = state.markMode === "BAG" || Boolean(pendingBagGroup);
+  const isShopActive = state.markMode === "SHOP";
   bagBtn.className = isBagActive ? "bag-btn on" : "bag-btn";
   bagBtn.textContent = "■ 荷物";
   if (bagGroup) {
-    bagGroup.classList.toggle("is-on", isBagActive);
+    bagGroup.classList.toggle("is-shop-active", isShopActive && !isBagActive);
   }
 
   const shopBtn = document.getElementById("shopModeBtn");
-  shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
+  shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
   shopBtn.textContent = "● 店取り";
 
   let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
