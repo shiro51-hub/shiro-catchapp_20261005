@@ -701,14 +701,14 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
 
-   /* 各船ごとの座席表背景：中央が明るく輝き、左右の座席側は元の落ち着いた濃い色で引き締める逆転グラデーション */
+   /* 各船ごとの座席表背景：中央の明るい帯を広め（38%〜62%）にとり、左右の端に向かって元の濃い色へ引き締めるグラデーション */
       /* 31号船（ローズピンク系） */
       body.theme-31 {
         background: #36132b !important;
       }
       .ov-card.card-31,
       .single-boat-frame.frame-31 {
-        background: linear-gradient(90deg, #4e1c3e 0%, #5c2249 26%, #9d437e 50%, #5c2249 74%, #4e1c3e 100%) !important;
+        background: linear-gradient(90deg, #4e1c3e 0%, #63254f 14%, #9d437e 38%, #9d437e 62%, #63254f 86%, #4e1c3e 100%) !important;
         border: 2px solid #f9a8d4 !important;
         box-shadow: inset 0 0 18px rgba(249, 168, 212, 0.16) !important;
       }
@@ -716,7 +716,7 @@ let shopLongPressFired = false;
       /* 32号船（ブルー系） */
       .ov-card.card-32,
       .single-boat-frame.frame-32 {
-        background: linear-gradient(90deg, #17336b 0%, #1d4085 26%, #3b82f6 50%, #1d4085 74%, #17336b 100%) !important;
+        background: linear-gradient(90deg, #17336b 0%, #1e428a 14%, #3b82f6 38%, #3b82f6 62%, #1e428a 86%, #17336b 100%) !important;
         border: 2px solid #93c5fd !important;
         box-shadow: inset 0 0 18px rgba(147, 197, 253, 0.16) !important;
       }
@@ -724,7 +724,7 @@ let shopLongPressFired = false;
       /* 27号船（エメラルドグリーン系） */
       .ov-card.card-27,
       .single-boat-frame.frame-27 {
-        background: linear-gradient(90deg, #0d4a46 0%, #115e59 26%, #14b8a6 50%, #115e59 74%, #0d4a46 100%) !important;
+        background: linear-gradient(90deg, #0d4a46 0%, #115e59 14%, #14b8a6 38%, #14b8a6 62%, #115e59 86%, #0d4a46 100%) !important;
         border: 2px solid #5eead4 !important;
         box-shadow: inset 0 0 18px rgba(94, 234, 212, 0.16) !important;
       }
@@ -732,7 +732,7 @@ let shopLongPressFired = false;
       /* 25号船（パープル系） */
       .ov-card.card-25,
       .single-boat-frame.frame-25 {
-        background: linear-gradient(90deg, #3f187d 0%, #4e1f99 26%, #8b5cf6 50%, #4e1f99 74%, #3f187d 100%) !important;
+        background: linear-gradient(90deg, #3f187d 0%, #5220a1 14%, #8b5cf6 38%, #8b5cf6 62%, #5220a1 86%, #3f187d 100%) !important;
         border: 2px solid #c4b5fd !important;
         box-shadow: inset 0 0 18px rgba(196, 181, 253, 0.16) !important;
       }
@@ -740,7 +740,7 @@ let shopLongPressFired = false;
       /* 智丸・その他（スチールネイビー系） */
       .ov-card:not(.card-31):not(.card-32):not(.card-27):not(.card-25),
       .single-boat-frame:not(.frame-31):not(.frame-32):not(.frame-27):not(.frame-25) {
-        background: linear-gradient(90deg, #192233 0%, #222e45 26%, #475569 50%, #222e45 74%, #192233 100%) !important;
+        background: linear-gradient(90deg, #192233 0%, #24314a 14%, #475569 38%, #475569 62%, #24314a 86%, #192233 100%) !important;
         border: 2px solid #cbd5e1 !important;
         box-shadow: inset 0 0 18px rgba(203, 213, 225, 0.14) !important;
       }
