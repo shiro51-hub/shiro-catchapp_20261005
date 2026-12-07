@@ -1611,15 +1611,51 @@ function countUnnamedBagSeatsInSlot(slot) {
 
 function findShopBlockById(blockId, slot) {
   if (!blockId) return null;
-  return getPlacedShopBlocks(slot).find(x => String(x.blockId) === String(blockId)) || null;
+  const s = slot || getCur();
+  const blocks = getPlacedShopBlocks(s);
+  const baseBlk = blocks.find(x => String(x.blockId) === String(blockId)) || null;
+  if (!baseBlk) return null;
+
+  if (baseBlk.splitGroupId) {
+    const pairBlocks = blocks.filter(b => b.splitGroupId && String(b.splitGroupId) === String(baseBlk.splitGroupId));
+    if (pairBlocks.length >= 2) {
+      const allLocs = pairBlocks.flatMap(b => b.locs);
+      const boatNames = [...new Set(allLocs.map(x => x.boatName))];
+      const totalSize = Number(baseBlk.splitTotalSize) || allLocs.length;
+      return {
+        ...baseBlk,
+        size: totalSize,
+        actualLen: allLocs.length,
+        isSplit: true,
+        isSplitPair: true,
+        pairBlockIds: pairBlocks.map(b => String(b.blockId)),
+        locs: allLocs,
+        boatSummary: boatNames.join("・")
+      };
+    }
+  }
+  return baseBlk;
+}
+
+function isShopCellInSelectedBlock(c, selectedBlockId, slot) {
+  if (!c || !isShopSeat(c) || !c.blockId || !selectedBlockId) return false;
+  if (String(c.blockId) === String(selectedBlockId)) return true;
+  if (!c.splitGroupId) return false;
+  const selBlk = findShopBlockById(selectedBlockId, slot || getCur());
+  return Boolean(selBlk && selBlk.splitGroupId && String(selBlk.splitGroupId) === String(c.splitGroupId));
 }
 
 function removeShopBlockById(slot, blockId) {
   const targetId = String(blockId);
+  const blk = findShopBlockById(targetId, slot);
+  const targetBlockIds = (blk && Array.isArray(blk.pairBlockIds) && blk.pairBlockIds.length > 0)
+    ? new Set(blk.pairBlockIds.map(String))
+    : new Set([targetId]);
+
   (slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
     for (let i = 0; i < b[sk].length; i++) {
       const c = b[sk][i];
-      if (isShopSeat(c) && String(c.blockId) === targetId) b[sk][i] = null;
+      if (isShopSeat(c) && c.blockId && targetBlockIds.has(String(c.blockId))) b[sk][i] = null;
     }
   }));
 }
@@ -1686,7 +1722,22 @@ function getShopFrameSummary(slot) {
 function removeExcessShopBlocksBySize(size) {
   const curSlot = getCur();
   const targetSize = Number(size);
-  const matchingBlocks = getPlacedShopBlocks(curSlot).filter(blk => blk.size === targetSize);
+  const rawBlocks = getPlacedShopBlocks(curSlot);
+  const seenSplitGroups = new Set();
+  const matchingBlocks = [];
+
+  rawBlocks.forEach(blk => {
+    if (blk.splitGroupId && Number(blk.splitTotalSize) === targetSize) {
+      const sgid = String(blk.splitGroupId);
+      if (!seenSplitGroups.has(sgid)) {
+        seenSplitGroups.add(sgid);
+        matchingBlocks.push(findShopBlockById(blk.blockId, curSlot));
+      }
+    } else if (!blk.splitGroupId && blk.size === targetSize) {
+      matchingBlocks.push(blk);
+    }
+  });
+
   const summaryItem = getShopFrameSummary(curSlot).find(x => x.size === targetSize);
   const removeCount = summaryItem ? summaryItem.excessBlocks : 0;
   if (removeCount <= 0 || matchingBlocks.length === 0) return;
@@ -1694,7 +1745,7 @@ function removeExcessShopBlocksBySize(size) {
   const toRemove = matchingBlocks.slice(-removeCount);
   pushUndo(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除`);
   toRemove.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
-  if (state.selShopBlockId && toRemove.some(blk => String(blk.blockId) === String(state.selShopBlockId))) {
+  if (state.selShopBlockId && toRemove.some(blk => isShopCellInSelectedBlock({ type: "SHOP", blockId: state.selShopBlockId, splitGroupId: blk.splitGroupId }, blk.blockId, curSlot))) {
     state.selShopBlockId = null;
   }
   save();
@@ -2946,7 +2997,7 @@ function handleSeatClick(bIdx, sk, idx) {
     const blk = findShopBlockById(state.selShopBlockId, curSlot);
     if (!blk) { state.selShopBlockId = null; render(); return; }
 
-    if (cur && isShopSeat(cur) && String(cur.blockId) === String(blk.blockId)) {
+    if (cur && isShopSeat(cur) && isShopCellInSelectedBlock(cur, state.selShopBlockId, curSlot)) {
       showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の店取りを解除しますか？`, () => {
         pushUndo(`店取り ${blk.size}名枠の解除`);
         removeShopBlockById(curSlot, blk.blockId);
@@ -2960,9 +3011,10 @@ function handleSeatClick(bIdx, sk, idx) {
     const sz = blk.actualLen;
     const currentLen = curSlot.boats[bIdx][sk].length;
     if (sz > currentLen) {
-      toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません`); return;
+      toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません（解除する場合は枠を再タップしてください）`); return;
     }
-    let st = seatIdx;
+   
+ let st = seatIdx;
     if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
     if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
       toast(`他の確定客や荷物・店取りと重なるため移動できません`); return;
@@ -3459,7 +3511,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       txt = formatBagSeatLabel(c);
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
-      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      if (isShopCellInSelectedBlock(c, state.selShopBlockId)) cls += " slot-selected";
       const seq = getSeatSequenceInfo(seatsArr, i);
       if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
         cls += " is-cont";
@@ -3512,7 +3564,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
-      if (c.blockId && state.selShopBlockId && String(c.blockId) === String(state.selShopBlockId)) cls += " slot-selected";
+      if (isShopCellInSelectedBlock(c, state.selShopBlockId)) cls += " slot-selected";
       const seq = getSeatSequenceInfo(seatsArr, i);
       if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
         cls += " is-cont";
@@ -3776,18 +3828,21 @@ function render() {
       </div>
     `;
   } else if (selBlk) {
+    const selBlkGuide = selBlk.isSplitPair
+      ? `左右分割枠（計${selBlk.actualLen}席）：再タップまたは下のボタンで8席まとめて解除`
+      : "移動先の点線枠（他の船も可）をタップ、または再タップで解除";
     selBannerHtml = `
       <div class="selected-banner shop-banner">
         <div class="selected-banner-top">
           <div>
             <div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div>
-            <div class="selected-banner-sub">移動先の点線枠（他の船も可）をタップ、または再タップで解除</div>
+            <div class="selected-banner-sub">${selBlkGuide}</div>
           </div>
           <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
         </div>
         <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #facc15; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
           <span style="color:#facc15; font-size:20px; line-height:1;">✕</span>
-          <span>この ${selBlk.size}名枠 の店取りを解除する</span>
+          <span>この ${selBlk.size}名枠（全${selBlk.actualLen}席）の店取りを解除する</span>
         </button>
       </div>
     `;
