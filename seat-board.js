@@ -43,13 +43,16 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-     /* ヘッダー2段目：display:grid を明示し、一番右の「設定」を1段目の「メニュー」と完全に同じ横幅に固定 */
+     /* ヘッダー1段目・2段目の左右ボックス計算を統一し、右端の「設定」を上の「メニュー」と完全に同じ横幅・高さにする */
+      header .h-top,
+      #staffHeaderBtns {
+        box-sizing: border-box !important;
+        width: 100% !important;
+      }
       #staffHeaderBtns {
         display: grid !important;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--menu-btn-w, 114px) !important;
         align-items: stretch !important;
         gap: 8px !important;
-        width: 100% !important;
       }
       #staffHeaderBtns button {
         display: inline-flex !important;
@@ -58,8 +61,8 @@ let shopLongPressFired = false;
         gap: 5px !important;
         width: 100% !important;
         min-width: 0 !important;
-        min-height: 48px !important;
-        padding: 9px 6px !important;
+        min-height: 52px !important;
+        padding: 8px 6px !important;
         font-size: 18px !important;
         font-weight: 400 !important;
         border-radius: 11px !important;
@@ -67,10 +70,8 @@ let shopLongPressFired = false;
         box-sizing: border-box !important;
       }
       #staffHeaderBtns button[onclick*="setupModal"] {
-        width: var(--menu-btn-w, 114px) !important;
-        min-width: var(--menu-btn-w, 114px) !important;
-        max-width: var(--menu-btn-w, 114px) !important;
-        border: 1.5px solid #64748b !important;
+        font-size: 19px !important;
+        border: 1.5px solid #94a3b8 !important;
         box-shadow: none !important;
       }
 
@@ -3669,21 +3670,20 @@ function render() {
   const cur = getCur(), topBars = document.getElementById("topBars"), bottomGuestBar = document.getElementById("quickGuestBar"), main = document.getElementById("main");
   const staffHeaderBtns = document.getElementById("staffHeaderBtns"), menuToggleBtn = document.getElementById("menuToggleBtn");
 
-  menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
+ menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
   if (state.menuCollapsed) {
     staffHeaderBtns.style.setProperty("display", "none", "important");
   } else {
-    const measuredMenuW = menuToggleBtn.getBoundingClientRect().width;
-    const menuWStr = measuredMenuW > 0 ? `${measuredMenuW.toFixed(1)}px` : "114px";
+    const exactMenuW = menuToggleBtn.offsetWidth || Math.round(menuToggleBtn.getBoundingClientRect().width) || 128;
     staffHeaderBtns.style.setProperty("display", "grid", "important");
-    staffHeaderBtns.style.setProperty("grid-template-columns", `minmax(0, 1fr) minmax(0, 1fr) ${menuWStr}`, "important");
+    staffHeaderBtns.style.setProperty("grid-template-columns", `minmax(0, 1fr) minmax(0, 1fr) ${exactMenuW}px`, "important");
     staffHeaderBtns.style.setProperty("gap", "8px", "important");
     const setupBtn = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
     if (setupBtn) {
-      setupBtn.style.setProperty("width", "100%", "important");
-      setupBtn.style.setProperty("min-width", "0", "important");
-      setupBtn.style.setProperty("max-width", "none", "important");
+      setupBtn.style.setProperty("width", `${exactMenuW}px`, "important");
+      setupBtn.style.setProperty("min-width", `${exactMenuW}px`, "important");
+      setupBtn.style.setProperty("max-width", `${exactMenuW}px`, "important");
     }
   }
 
