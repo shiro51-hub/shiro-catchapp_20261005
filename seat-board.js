@@ -330,29 +330,29 @@ let shopLongPressFired = false;
         color: #ffffff !important;
         box-shadow: 0 0 0 1.5px #e0f2fe, 0 0 14px rgba(125, 211, 252, 0.72) !important;
       }
-      /* 右半分：人数入力エリア（左側はまっすぐ連結・右側だけ角丸） */
+      /* 右半分：人数入力エリア（左側はまっすぐ連結・右側だけ角丸・色褪せ解消＆ズレ補正） */
       .bag-control-group .bag-count-label {
         display: inline-flex !important;
-        align-items: center !important;
+        align-items: baseline !important;
         justify-content: center !important;
         min-height: 52px !important;
-        padding: 0 10px 0 8px !important;
+        padding: 13px 10px 0 7px !important;
         margin-left: -2px !important;
         border-radius: 0 12px 12px 0 !important;
         border: 2px solid #7dd3fc !important;
-        border-left: 1.5px solid rgba(125, 211, 252, 0.55) !important;
-        background: rgba(12, 74, 110, 0.42) !important;
+        border-left: 1.5px solid rgba(125, 211, 252, 0.65) !important;
+        background: #0c3b5e !important;
         cursor: pointer !important;
         flex-shrink: 0 !important;
         box-sizing: border-box !important;
       }
       .bag-control-group .bag-count-label:focus-within {
         border-color: #e0f2fe !important;
-        background: rgba(2, 132, 199, 0.45) !important;
+        background: #075985 !important;
       }
       .bag-control-group .bag-count-label input {
-        width: 28px !important;
-        height: 32px !important;
+        width: 34px !important;
+        height: auto !important;
         background: transparent !important;
         border: none !important;
         border-bottom: none !important;
@@ -360,18 +360,20 @@ let shopLongPressFired = false;
         -webkit-user-select: none !important;
         user-select: none !important;
         -webkit-touch-callout: none !important;
-        color: #e0f2fe !important;
-        font-size: 20px !important;
+        color: #ffffff !important;
+        font-size: 24px !important;
         font-weight: 400 !important;
         text-align: right !important;
-        line-height: 1.2 !important;
-        padding: 0 1px 0 0 !important;
+        line-height: 1 !important;
+        padding: 0 !important;
+        margin: 0 !important;
         outline: none !important;
       }
       .bag-control-group .bag-count-label span {
-        font-size: 20px !important;
+        font-size: 16px !important;
         font-weight: 400 !important;
-        color: #bae6fd !important;
+        color: #e0f2fe !important;
+        line-height: 1 !important;
         margin-left: 3px !important;
         white-space: nowrap !important;
       }
