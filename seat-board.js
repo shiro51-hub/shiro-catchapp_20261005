@@ -1541,6 +1541,8 @@ function getPlacedShopBlocks(slot) {
           map.set(bid, {
             blockId: bid,
             size: Number(c.blockSize) || 1,
+            splitGroupId: c.splitGroupId ? String(c.splitGroupId) : null,
+            splitTotalSize: Number(c.splitTotalSize) || 0,
             autoPlaced: Boolean(c.autoPlaced),
             bIdx,
             boatName: b.name,
@@ -1551,6 +1553,8 @@ function getPlacedShopBlocks(slot) {
         }
         const entry = map.get(bid);
         if (c.autoPlaced) entry.autoPlaced = true;
+        if (c.splitGroupId) entry.splitGroupId = String(c.splitGroupId);
+        if (c.splitTotalSize) entry.splitTotalSize = Number(c.splitTotalSize) || entry.splitTotalSize;
         if (entry.bIdx === bIdx && entry.sk === sk) entry.indices.push(i);
         entry.locs.push({ bIdx, boatName: b.name, sk, index: i });
       }
@@ -1566,6 +1570,11 @@ function getPlacedShopBlocks(slot) {
       boatSummary: boatNames.join("・")
     };
   });
+}
+
+function getSplitPairBlocks(splitGroupId, slot) {
+  if (!splitGroupId) return [];
+  return getPlacedShopBlocks(slot).filter(b => b.splitGroupId && String(b.splitGroupId) === String(splitGroupId));
 }
 
 function countAutoPlacedShopBlocks(slot) {
@@ -1634,8 +1643,15 @@ function getShopFrameSummary(slot) {
   });
 
   const placedBlocksBySize = new Map();
+  const countedSplitGroups = new Set();
   blocks.forEach(blk => {
-    if (blk.actualLen >= blk.size) {
+    if (blk.splitGroupId && blk.splitTotalSize >= 2) {
+      const sgid = String(blk.splitGroupId);
+      if (!countedSplitGroups.has(sgid)) {
+        countedSplitGroups.add(sgid);
+        placedBlocksBySize.set(blk.splitTotalSize, (placedBlocksBySize.get(blk.splitTotalSize) || 0) + 1);
+      }
+    } else if (blk.actualLen >= blk.size) {
       placedBlocksBySize.set(blk.size, (placedBlocksBySize.get(blk.size) || 0) + 1);
     }
   });
@@ -1684,7 +1700,7 @@ function removeExcessShopBlocksBySize(size) {
   toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の店取りを解除しました`);
 }
 
-// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン
+// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン（最大人数最優先・片舷超え半分分割対応）
 function computeMultiShopPlacementOnSlot(targetSlot) {
   clearAutoPlacedShopBlocksInSlot(targetSlot);
 
@@ -1699,7 +1715,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
   });
 
   if (sizesToPlace.length === 0) {
-    return { ok: true, placedCount: 0, unplacedSizes: [] };
+    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [] };
   }
 
   const singleItem = frameSummary.find(item => item.size === 1);
@@ -1783,8 +1799,122 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     return candidates[0];
   };
 
+  // 片舷に収まらない大人数を半分（例：8名→4名＋4名、7名→4名＋3名）に分割して配置するヘルパー
+  const tryPlaceHalfSplitGroup = (boatsArr, totalSz) => {
+    const halfA = Math.ceil(totalSz / 2);
+    const halfB = Math.floor(totalSz / 2);
+    if (halfB < 1) return false;
+
+    const splitGrpId = makeUniqueId("splitgrp");
+
+    // 1. まず「同じ船の左右向かい合わせ」で置ける組み合わせを優先探索
+    const sameBoatPairs = [];
+    boatsArr.forEach((b, bIdx) => {
+      const rank = getBoatPriorityRank(b.name);
+      const easyBoat = isEasyBoardingBoat(b.name);
+      const pairsToTry = halfA === halfB
+        ? [{ lSz: halfA, rSz: halfB }]
+        : [{ lSz: halfA, rSz: halfB }, { lSz: halfB, rSz: halfA }];
+
+      pairsToTry.forEach(({ lSz, rSz }) => {
+        const lLen = b.leftSeats.length;
+        const rLen = b.rightSeats.length;
+        if (lSz > lLen || rSz > rLen) return;
+        for (let lSt = 0; lSt <= lLen - lSz; lSt++) {
+          if (!canPlaceInBoats(boatsArr, bIdx, "leftSeats", lSt, lSz)) continue;
+          for (let rSt = 0; rSt <= rLen - rSz; rSt++) {
+            if (!canPlaceInBoats(boatsArr, bIdx, "rightSeats", rSt, rSz)) continue;
+            let score = rank * 15000 + (easyBoat ? 2000 : 0);
+            if (lSt + lSz === lLen) score += 50000;
+            if (rSt + rSz === rLen) score += 50000;
+            score += Math.abs((lLen - (lSt + lSz)) - (rLen - (rSt + rSz))) * 300;
+            sameBoatPairs.push({ bIdx, lSt, lSz, rSt, rSz, score });
+          }
+        }
+      });
+    });
+
+    if (sameBoatPairs.length > 0) {
+      sameBoatPairs.sort((a, b) => a.score - b.score);
+      const chosen = sameBoatPairs[0];
+      const bidLeft = makeUniqueId("sblk");
+      const bidRight = makeUniqueId("sblk");
+      for (let i = chosen.lSt; i < chosen.lSt + chosen.lSz; i++) {
+        boatsArr[chosen.bIdx].leftSeats[i] = {
+          type: "SHOP",
+          blockId: bidLeft,
+          blockSize: chosen.lSz,
+          blockPos: i - chosen.lSt + 1,
+          splitGroupId: splitGrpId,
+          splitTotalSize: totalSz,
+          autoPlaced: true,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
+        };
+      }
+      for (let i = chosen.rSt; i < chosen.rSt + chosen.rSz; i++) {
+        boatsArr[chosen.bIdx].rightSeats[i] = {
+          type: "SHOP",
+          blockId: bidRight,
+          blockSize: chosen.rSz,
+          blockPos: i - chosen.rSt + 1,
+          splitGroupId: splitGrpId,
+          splitTotalSize: totalSz,
+          autoPlaced: true,
+          holderId: "",
+          holderName: "",
+          holderCount: 0
+        };
+      }
+      return { partA: halfA, partB: halfB, boatName: boatsArr[chosen.bIdx].name };
+    }
+
+    // 2. 同じ船の左右が無理な場合は、空きスコア順に半分ずつ個別に配置
+    const backup = JSON.parse(JSON.stringify(boatsArr));
+    const cand1 = findBestCandidateForSize(boatsArr, halfA, 0);
+    if (!cand1) return false;
+    const bid1 = makeUniqueId("sblk");
+    for (let i = cand1.st; i < cand1.st + halfA; i++) {
+      boatsArr[cand1.bIdx][cand1.sk][i] = {
+        type: "SHOP",
+        blockId: bid1,
+        blockSize: halfA,
+        blockPos: i - cand1.st + 1,
+        splitGroupId: splitGrpId,
+        splitTotalSize: totalSz,
+        autoPlaced: true,
+        holderId: "",
+        holderName: "",
+        holderCount: 0
+      };
+    }
+    const cand2 = findBestCandidateForSize(boatsArr, halfB, 0);
+    if (!cand2) {
+      boatsArr.splice(0, boatsArr.length, ...backup);
+      return false;
+    }
+    const bid2 = makeUniqueId("sblk");
+    for (let i = cand2.st; i < cand2.st + halfB; i++) {
+      boatsArr[cand2.bIdx][cand2.sk][i] = {
+        type: "SHOP",
+        blockId: bid2,
+        blockSize: halfB,
+        blockPos: i - cand2.st + 1,
+        splitGroupId: splitGrpId,
+        splitTotalSize: totalSz,
+        autoPlaced: true,
+        holderId: "",
+        holderName: "",
+        holderCount: 0
+      };
+    }
+    return { partA: halfA, partB: halfB, boatName: boatsArr[cand1.bIdx].name };
+  };
+
   let placedCount = 0;
   const unplacedSizes = [];
+  const splitNotices = [];
 
   for (const sz of sizesToPlace) {
     let best = findBestCandidateForSize(targetSlot.boats, sz, effectiveSingleReserve);
@@ -1809,14 +1939,21 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
       }
       placedCount++;
     } else {
-      unplacedSizes.push(`${sz}名枠`);
+      const splitRes = tryPlaceHalfSplitGroup(targetSlot.boats, sz);
+      if (splitRes) {
+        placedCount++;
+        splitNotices.push(`${sz}名様 → ${splitRes.partA}名＋${splitRes.partB}名（${splitRes.boatName}）`);
+      } else {
+        unplacedSizes.push(`${sz}名枠`);
+      }
     }
   }
 
   return {
     ok: unplacedSizes.length === 0,
     placedCount,
-    unplacedSizes
+    unplacedSizes,
+    splitNotices
   };
 }
 
@@ -1861,9 +1998,16 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     return;
   }
 
+  // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
+  const previewSim = JSON.parse(JSON.stringify(simSlot));
+  const previewRes = computeMultiShopPlacementOnSlot(previewSim);
+  const splitWarningText = previewRes.splitNotices.length > 0
+    ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
+    : "";
+
   const confirmMsg = isRecalc
-    ? `自動配置した枠（${existingAutoCount}枠）をリセットし、最新の空き状況で再度割り振りしますか？`
-    : `未確保の複数枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？`;
+    ? `自動配置した枠をリセットし、最新の空き状況で再度割り振りしますか？${splitWarningText}`
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
 
   showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
@@ -1878,6 +2022,8 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
 
     if (!res.ok) {
       toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
+    } else if (res.splitNotices.length > 0) {
+      toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
     } else {
       toast(isRecalc
         ? `複数枠 ${res.placedCount}組を再度割り振りしました`
@@ -1885,7 +2031,6 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     }
   });
 }
-
 function clearAutoPlacedShopBlocks() {
   const curSlot = getCur();
   const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
@@ -1938,7 +2083,10 @@ function getSeatSequenceInfo(seatsArr, idx) {
     while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].blockId) === String(cur.blockId)) start--;
     let end = idx;
     while (end < seatsArr.length - 1 && isShopSeat(seatsArr[end + 1]) && String(seatsArr[end + 1].blockId) === String(cur.blockId)) end++;
-    const label = `${cur.blockSize || (end - start + 1)}名枠`;
+    const baseSz = cur.blockSize || (end - start + 1);
+    const label = (cur.splitTotalSize && Number(cur.splitTotalSize) > Number(baseSz))
+      ? `${baseSz}名枠（${cur.splitTotalSize}名分）`
+      : `${baseSz}名枠`;
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
   }
 
@@ -2396,9 +2544,34 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする
+    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする（半分分割ペアも一括対応）
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
+      if (blk && blk.splitGroupId) {
+        const pairBlocks = getSplitPairBlocks(blk.splitGroupId, curSlot);
+        const totalPairSeats = pairBlocks.reduce((acc, b) => acc + b.actualLen, 0);
+        if (totalPairSeats === cnt) {
+          pushUndo(`${g.name}様(${cnt}名)を分割枠へ一括確定`);
+          removeGuestFromSlot(curSlot, g.id);
+          pairBlocks.forEach(pb => {
+            pb.locs.forEach(loc => {
+              curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+                type: "ASSIGNED",
+                guestId: String(g.id),
+                name: g.name,
+                count: cnt,
+                note: g.note,
+                autoAssigned: false
+              };
+            });
+          });
+          selectGuestForSeatAssignment(null);
+          save();
+          render();
+          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
+          return;
+        }
+      }
       if (blk && !blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
         seatIdx = blk.indices[0];
       }
@@ -2876,10 +3049,35 @@ function handleSeatClick(bIdx, sk, idx) {
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
     const tappedBagDirectly = Boolean(cur && cur.type === "BAG");
 
-    // 1. 店取り枠（身代わり枠）のどのマスをタップした場合でも、その枠全体（blockId）を基準に処理する
+   // 1. 店取り枠（身代わり枠）のどのマスをタップした場合でも、その枠全体（blockId・分割ペア含む）を基準に処理する
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
       if (blk) {
+        if (blk.splitGroupId) {
+          const pairBlocks = getSplitPairBlocks(blk.splitGroupId, curSlot);
+          const totalPairSeats = pairBlocks.reduce((acc, b) => acc + b.actualLen, 0);
+          if (totalPairSeats === cnt) {
+            pushUndo(`${g.name}様(${cnt}名)を分割枠へ本席確定`);
+            removeGuest(g.id);
+            pairBlocks.forEach(pb => {
+              pb.locs.forEach(loc => {
+                curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+                  type: "ASSIGNED",
+                  guestId: String(g.id),
+                  name: g.name,
+                  count: cnt,
+                  note: g.note,
+                  autoAssigned: false
+                };
+              });
+            });
+            selectGuestForSeatAssignment(null);
+            save();
+            render();
+            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました`);
+            return;
+          }
+        }
         if (blk.actualLen === cnt) {
           const execConfirmExactShopBlock = () => {
             pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
@@ -3248,7 +3446,8 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         txt = `<span class="shop-dot-mark">●</span> ${label}`;
       } else if (c.blockId) {
-        txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠`;
+        const splitSuffix = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? `（${c.splitTotalSize}名分）` : "";
+        txt = `<span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠${splitSuffix}`;
       } else {
         txt = `<span class="shop-dot-mark">●</span> 店取り`;
       }
@@ -3300,7 +3499,8 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${label}</div></div>`;
       } else if (c.blockId) {
-        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠</div></div>`;
+        const splitSuffix = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? `（${c.splitTotalSize}名分）` : "";
+        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${c.blockSize || ""}名枠${splitSuffix}</div></div>`;
       } else {
         body = `<div class="s-shop-center"><div class="s-shop-dot"><span class="shop-dot-mark">●</span> 店取り</div></div>`;
       }
