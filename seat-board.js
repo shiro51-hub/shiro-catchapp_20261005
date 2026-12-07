@@ -43,21 +43,33 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-     /* ヘッダー2段目：一番右の「設定」を1段目の「メニュー」と完全に同じ横幅にし、残りを「戻る」「進む」で均等分割 */
+     /* ヘッダー2段目：display:grid を明示し、一番右の「設定」を1段目の「メニュー」と完全に同じ横幅に固定 */
       #staffHeaderBtns {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--menu-btn-w, 108px) !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--menu-btn-w, 114px) !important;
+        align-items: stretch !important;
         gap: 8px !important;
+        width: 100% !important;
       }
       #staffHeaderBtns button {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 5px !important;
+        width: 100% !important;
+        min-width: 0 !important;
         min-height: 48px !important;
-        padding: 9px 8px !important;
+        padding: 9px 6px !important;
         font-size: 18px !important;
         font-weight: 400 !important;
         border-radius: 11px !important;
         white-space: nowrap !important;
+        box-sizing: border-box !important;
       }
       #staffHeaderBtns button[onclick*="setupModal"] {
-        width: 100% !important;
+        width: var(--menu-btn-w, 114px) !important;
+        min-width: var(--menu-btn-w, 114px) !important;
+        max-width: var(--menu-btn-w, 114px) !important;
         border: 1.5px solid #64748b !important;
         box-shadow: none !important;
       }
@@ -3660,8 +3672,11 @@ function render() {
   menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span><span class="menu-toggle-sub">○ / ×</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
   staffHeaderBtns.style.display = state.menuCollapsed ? "none" : "grid";
-  const measuredMenuW = Math.round(menuToggleBtn.getBoundingClientRect().width);
-  if (measuredMenuW > 0) staffHeaderBtns.style.setProperty("--menu-btn-w", `${measuredMenuW}px`);
+  const measuredMenuW = menuToggleBtn.getBoundingClientRect().width;
+  if (measuredMenuW > 0) {
+    const wPx = `${measuredMenuW.toFixed(1)}px`;
+    staffHeaderBtns.style.setProperty("--menu-btn-w", wPx);
+  }
 
   const undoBtn = document.getElementById("undoBtn");
   const canHist = cur.step === "verify" || cur.step === "seats";
