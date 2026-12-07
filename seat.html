@@ -51,16 +51,16 @@
 
     <div class="mode-bar" id="staffModeBar">
       <div class="mark-split" style="display:flex; align-items:center; gap:8px; width:100%;">
-        <!-- 左：荷物ボタン ＋ 枠なしの青い数字「1 人分」（ON時のみ全体を四角枠で囲む） -->
-        <div id="bagControlGroup" style="display:flex; align-items:center; gap:6px; flex:1.35; min-width:0; border-radius:12px; border:2px solid transparent; background:transparent; padding:0; transition:all 0.15s ease;">
-          <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')" style="flex:1; min-width:0; min-height:50px; padding:8px 10px; font-size:20px !important; font-weight:400; white-space:nowrap;">■ 荷物</button>
-          <label for="bagPersonCountInput" style="display:inline-flex; align-items:baseline; justify-content:center; padding:2px 6px 2px 2px; border:none; background:transparent; cursor:pointer; flex-shrink:0;">
-            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="1" max="30" value="1" aria-label="荷物の人数分" onfocus="this.select()" onclick="this.select()" oninput="onBagCountInput(this)" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();this.blur();}" onblur="onBagCountBlur(this)" style="width:42px; height:42px; background:transparent; border:none; color:var(--bag-tx, #7dd3fc); font-size:30px; font-weight:400; text-align:right; line-height:1; padding:0; outline:none;" />
-            <span style="font-size:16.5px; font-weight:400; color:var(--bag-tx, #7dd3fc); margin-left:3px; white-space:nowrap;">人分</span>
+        <!-- 左：荷物ボタン ＋ 人数入力（ON時のみ「人分」まで全体を青い縁取りで囲む） -->
+        <div id="bagControlGroup" class="bag-control-group">
+          <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物</button>
+          <label for="bagPersonCountInput" class="bag-count-label">
+            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="1" max="30" value="1" aria-label="荷物の人数分" onfocus="this.select()" onclick="this.select()" oninput="onBagCountInput(this)" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();this.blur();}" onblur="onBagCountBlur(this)" />
+            <span>人分</span>
           </label>
         </div>
         <!-- 右：店取りボタン -->
-        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')" style="flex:1; min-width:0; min-height:50px; padding:8px 10px; font-size:20px !important; font-weight:400; white-space:nowrap;">● 店取り</button>
+        <button type="button" id="shopModeBtn" class="shop-btn" onclick="toggleMarkMode('SHOP')" style="flex:1; min-width:0; min-height:52px; padding:8px 10px; font-size:20px !important; font-weight:400; white-space:nowrap;">● 店取り</button>
       </div>
     </div>
   </div>

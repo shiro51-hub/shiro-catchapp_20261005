@@ -288,10 +288,84 @@ let shopLongPressFired = false;
         box-shadow: none !important;
       }
 
-      /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
-      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]),
-      #staffModeBar button {
+     /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
+      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]) {
         font-size: 16.5px !important;
+      }
+      #staffModeBar button {
+        font-size: 20px !important;
+      }
+      .bag-control-group {
+        display: flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        flex: 1.45 !important;
+        min-width: 0 !important;
+        min-height: 52px !important;
+        border-radius: 12px !important;
+        border: 2px solid transparent !important;
+        background: transparent !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        transition: border-color 0.15s ease, background 0.15s ease !important;
+      }
+      .bag-control-group .bag-btn {
+        flex: 1 !important;
+        min-width: 0 !important;
+        min-height: 48px !important;
+        padding: 8px 8px !important;
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+      }
+      .bag-control-group .bag-count-label {
+        display: inline-flex !important;
+        align-items: baseline !important;
+        justify-content: center !important;
+        padding: 2px 8px 2px 2px !important;
+        border: none !important;
+        background: transparent !important;
+        cursor: pointer !important;
+        flex-shrink: 0 !important;
+      }
+      .bag-control-group .bag-count-label input {
+        width: 42px !important;
+        height: 40px !important;
+        background: transparent !important;
+        border: none !important;
+        color: var(--bag-tx, #7dd3fc) !important;
+        font-size: 30px !important;
+        font-weight: 400 !important;
+        text-align: right !important;
+        line-height: 1 !important;
+        padding: 0 !important;
+        outline: none !important;
+      }
+      .bag-control-group .bag-count-label span {
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        color: var(--bag-tx, #7dd3fc) !important;
+        margin-left: 3px !important;
+        white-space: nowrap !important;
+      }
+      .bag-control-group.is-on {
+        border: 2.5px solid var(--bag-bd, #38bdf8) !important;
+        background: var(--bag, #0c4a6e) !important;
+        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25) !important;
+      }
+      .bag-control-group.is-on .bag-btn,
+      .bag-control-group.is-on .bag-btn.on {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+      #bagPersonCountInput::-webkit-inner-spin-button,
+      #bagPersonCountInput::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      #bagPersonCountInput {
+        -moz-appearance: textfield;
       }
       #boatTabs .tab .tab-ship-label {
         font-size: 17px !important;
@@ -3035,12 +3109,17 @@ function render() {
   document.getElementById("staffModeBar").style.display = state.menuCollapsed ? "none" : "flex";
 
   const bagBtn = document.getElementById("bagModeBtn");
-  bagBtn.className = state.markMode === "BAG" ? "bag-btn on" : "bag-btn";
-  bagBtn.textContent = state.markMode === "BAG" ? "■ 荷物：ON" : "■ 荷物：off";
+  const bagGroup = document.getElementById("bagControlGroup");
+  const isBagActive = state.markMode === "BAG" || (typeof pendingBagGroup !== "undefined" && Boolean(pendingBagGroup));
+  bagBtn.className = isBagActive ? "bag-btn on" : "bag-btn";
+  bagBtn.textContent = "■ 荷物";
+  if (bagGroup) {
+    bagGroup.classList.toggle("is-on", isBagActive);
+  }
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = state.markMode === "SHOP" ? "shop-btn on" : "shop-btn";
-  shopBtn.textContent = state.markMode === "SHOP" ? "● 店取り：ON" : "● 店取り：off";
+  shopBtn.textContent = "● 店取り";
 
   let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
