@@ -3676,14 +3676,26 @@ function render() {
     staffHeaderBtns.style.setProperty("display", "none", "important");
   } else {
     const exactMenuW = menuToggleBtn.offsetWidth || Math.round(menuToggleBtn.getBoundingClientRect().width) || 128;
-    staffHeaderBtns.style.setProperty("display", "grid", "important");
-    staffHeaderBtns.style.setProperty("grid-template-columns", `minmax(0, 1fr) minmax(0, 1fr) ${exactMenuW}px`, "important");
+    staffHeaderBtns.style.setProperty("display", "flex", "important");
     staffHeaderBtns.style.setProperty("gap", "8px", "important");
+    staffHeaderBtns.style.setProperty("width", "100%", "important");
+    const undoEl = document.getElementById("undoBtn");
+    const redoEl = document.getElementById("redoBtn");
     const setupBtn = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
+    [undoEl, redoEl].forEach(btn => {
+      if (!btn) return;
+      btn.style.setProperty("flex", "1 1 0%", "important");
+      btn.style.setProperty("width", "auto", "important");
+      btn.style.setProperty("min-width", "0", "important");
+      btn.style.setProperty("min-height", "52px", "important");
+    });
     if (setupBtn) {
+      setupBtn.style.setProperty("flex", `0 0 ${exactMenuW}px`, "important");
       setupBtn.style.setProperty("width", `${exactMenuW}px`, "important");
       setupBtn.style.setProperty("min-width", `${exactMenuW}px`, "important");
       setupBtn.style.setProperty("max-width", `${exactMenuW}px`, "important");
+      setupBtn.style.setProperty("min-height", "52px", "important");
+      setupBtn.style.setProperty("border", "1.5px solid #94a3b8", "important");
     }
   }
 
