@@ -330,17 +330,6 @@ let shopLongPressFired = false;
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
         border: 2.5px solid #7dd3fc !important;
       }
-      /* 店取りON時：一番左の荷物ボタン＆文字をもっと明るい水色に変化させる */
-      .bag-control-group.is-shop-active .bag-btn {
-        background: rgba(14, 116, 144, 0.58) !important;
-        border-color: #7dd3fc !important;
-        color: #e0f2fe !important;
-        box-shadow: 0 0 8px rgba(56, 189, 248, 0.35) !important;
-      }
-      .bag-control-group.is-shop-active .bag-count-label input,
-      .bag-control-group.is-shop-active .bag-count-label span {
-        color: #bae6fd !important;
-      }
       .bag-control-group .bag-count-label {
         display: inline-flex !important;
         align-items: baseline !important;
@@ -3349,14 +3338,10 @@ function render() {
   document.getElementById("staffModeBar").style.display = state.menuCollapsed ? "none" : "flex";
 
   const bagBtn = document.getElementById("bagModeBtn");
-  const bagGroup = document.getElementById("bagControlGroup");
   const isBagActive = state.markMode === "BAG" || Boolean(pendingBagGroup);
   const isShopActive = state.markMode === "SHOP";
   bagBtn.className = isBagActive ? "bag-btn on" : "bag-btn";
   bagBtn.textContent = "■ 荷物";
-  if (bagGroup) {
-    bagGroup.classList.toggle("is-shop-active", isShopActive && !isBagActive);
-  }
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
