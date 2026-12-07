@@ -701,17 +701,48 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
 
-      /* 31号船：落ち着いたローズピンク背景 ＋ 1段階明るいピンク（#f9a8d4）の縁取り */
+     /* 各船ごとの座席表背景：中央が一番濃く、左右の舷側に向かって薄くなる立体グラデーション */
+      /* 31号船（ローズピンク系） */
       body.theme-31 {
         background: #36132b !important;
       }
-      .ov-card.card-31 {
-        background: linear-gradient(180deg, #592147 0%, #431835 100%) !important;
-        border: 2px solid #f9a8d4 !important;
-      }
+      .ov-card.card-31,
       .single-boat-frame.frame-31 {
-        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        background: linear-gradient(90deg, #6e2957 0%, #521d40 28%, #38112b 50%, #521d40 72%, #6e2957 100%) !important;
         border: 2px solid #f9a8d4 !important;
+        box-shadow: inset 0 0 24px rgba(249, 168, 212, 0.14) !important;
+      }
+
+      /* 32号船（ディープブルー系） */
+      .ov-card.card-32,
+      .single-boat-frame.frame-32 {
+        background: linear-gradient(90deg, #1d4ed8 0%, #16377a 28%, #0b1c42 50%, #16377a 72%, #1d4ed8 100%) !important;
+        border: 2px solid #60a5fa !important;
+        box-shadow: inset 0 0 24px rgba(96, 165, 250, 0.14) !important;
+      }
+
+      /* 27号船（エメラルドグリーン系） */
+      .ov-card.card-27,
+      .single-boat-frame.frame-27 {
+        background: linear-gradient(90deg, #115e59 0%, #0d4542 28%, #072927 50%, #0d4542 72%, #115e59 100%) !important;
+        border: 2px solid #5eead4 !important;
+        box-shadow: inset 0 0 24px rgba(94, 234, 212, 0.14) !important;
+      }
+
+      /* 25号船（ロイヤルパープル系） */
+      .ov-card.card-25,
+      .single-boat-frame.frame-25 {
+        background: linear-gradient(90deg, #5b21b6 0%, #411882 28%, #260d4f 50%, #411882 72%, #5b21b6 100%) !important;
+        border: 2px solid #c4b5fd !important;
+        box-shadow: inset 0 0 24px rgba(196, 181, 253, 0.14) !important;
+      }
+
+      /* 智丸・その他（スチールネイビー系） */
+      .ov-card:not(.card-31):not(.card-32):not(.card-27):not(.card-25),
+      .single-boat-frame:not(.frame-31):not(.frame-32):not(.frame-27):not(.frame-25) {
+        background: linear-gradient(90deg, #27364f 0%, #1a263b 28%, #0d1524 50%, #1a263b 72%, #27364f 100%) !important;
+        border: 2px solid #94a3b8 !important;
+        box-shadow: inset 0 0 24px rgba(148, 163, 184, 0.12) !important;
       }
 
       /* 店取りパネル背景・ボタン・座席の店取り表示を1段階暗くして色調統一 */
