@@ -54,7 +54,7 @@
         <div id="bagControlGroup" class="bag-control-group">
           <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')">■ 荷物</button>
           <label for="bagPersonCountInput" class="bag-count-label">
-            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="1" max="30" value="1" aria-label="荷物の人数分" onfocus="this.select()" onclick="this.select()" oninput="onBagCountInput(this)" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();onBagCountConfirm(this);}" onblur="onBagCountBlur(this)" />
+            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="1" max="30" value="1" aria-label="荷物の人数分" oncontextmenu="return false;" onfocus="this.value='';" oninput="onBagCountInput(this)" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();onBagCountConfirm(this);}" onblur="onBagCountBlur(this)" />
             <span>人分</span>
           </label>
         </div>
