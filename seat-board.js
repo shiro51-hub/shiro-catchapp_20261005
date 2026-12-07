@@ -3025,12 +3025,6 @@ function handleSeatClick(bIdx, sk, idx) {
     });
     return;
   }
-    showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
-      pushUndo(`${label}の解除`); curSlot.boats[bIdx][sk][seatIdx] = null; save(); render();
-      toast(`${label}を解除しました`);
-    });
-    return;
-  }
 
   toast("下の「予約一覧」からお名前を選ぶか、「店取り」で人数枠を確保してください");
 }
