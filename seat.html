@@ -51,12 +51,12 @@
 
     <div class="mode-bar" id="staffModeBar">
       <div class="mark-split" style="display:flex; flex-direction:column; gap:8px; width:100%;">
-        <!-- 上段：荷物ボタン ＋ 枠なしの人数数字・人分 -->
+        <!-- 上段：荷物ボタン ＋ 枠なしの人数数字・人分（オリジナルカラーの青統一・Enterでカーソル消去） -->
         <div style="display:flex; align-items:center; gap:10px; width:100%;">
           <button type="button" id="bagModeBtn" class="bag-btn" onclick="toggleMarkMode('BAG')" style="flex:1.6; min-width:0; min-height:54px; padding:10px 12px; font-size:20px !important; font-weight:400; white-space:nowrap;">■ 荷物：off</button>
           <label for="bagPersonCountInput" style="flex:1; min-width:96px; max-width:140px; display:inline-flex; align-items:baseline; justify-content:center; padding:4px 6px; border:none; background:transparent; cursor:pointer;">
-            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" min="1" max="30" value="1" aria-label="荷物の人数分" onfocus="this.select()" onclick="this.select()" style="width:46px; height:44px; background:transparent; border:none; color:#ffffff; font-size:32px; font-weight:400; text-align:right; line-height:1; padding:0; outline:none;" />
-            <span style="font-size:17px; font-weight:400; color:#cbd5e1; margin-left:4px; white-space:nowrap;">人分</span>
+            <input type="number" id="bagPersonCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="1" max="30" value="1" aria-label="荷物の人数分" onfocus="this.select()" onclick="this.select()" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();this.blur();}" onblur="if(!this.value||parseInt(this.value,10)<1){this.value='1';}" style="width:46px; height:44px; background:transparent; border:none; color:var(--bag-tx, #7dd3fc); font-size:32px; font-weight:400; text-align:right; line-height:1; padding:0; outline:none;" />
+            <span style="font-size:17px; font-weight:400; color:var(--bag-tx, #7dd3fc); margin-left:4px; white-space:nowrap;">人分</span>
           </label>
         </div>
         <!-- 下段：店取りボタン（横幅いっぱい） -->
