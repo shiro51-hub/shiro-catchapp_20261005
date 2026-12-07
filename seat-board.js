@@ -289,9 +289,11 @@ let shopLongPressFired = false;
       }
 
       /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
-      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]),
-      #staffModeBar button {
+      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]) {
         font-size: 16.5px !important;
+      }
+      #staffModeBar button {
+        font-size: 19.5px !important;
       }
       #boatTabs .tab .tab-ship-label {
         font-size: 17px !important;
