@@ -893,11 +893,63 @@ function onBagCountInput(inputEl) {
   }
 }
 
-function onBagCountBlur(inputEl) {
-  if (!inputEl) return;
-  inputEl.value = String(getBagTargetCount());
+function activateBagModeWithTargetCount(targetCount) {
+  const count = Math.min(30, Math.max(1, parseInt(targetCount, 10) || 1));
+  setBagTargetCount(count);
+
+  if (pendingBagGroup) {
+    clearPendingBagSelectionsInSlot(getCur());
+    pendingBagGroup = null;
+  }
+
+  state.markMode = "BAG";
+  state.selShopBlockId = null;
+  state.activeShopDraftBlockId = null;
+  state.shopSlotSize = null;
+  state.customSplitMode = false;
+  state.selId = null;
+
+  if (count >= 2) {
+    pendingBagGroup = {
+      groupId: makeUniqueId("baggrp"),
+      targetCount: count,
+      selectedCoords: []
+    };
+    render();
+    toast(`どの席を ${count} つ選びますか？（0/${count}席）`);
+  } else {
+    pendingBagGroup = null;
+    render();
+    toast("■ 荷物モード：荷物が置いてある席をタップしてください");
+  }
 }
 
+let _bagConfirmLock = false;
+function onBagCountConfirm(inputEl) {
+  if (!inputEl || _bagConfirmLock) return;
+  _bagConfirmLock = true;
+  try {
+    const count = getBagTargetCount();
+    inputEl.value = String(count);
+    if (document.activeElement === inputEl) {
+      inputEl.blur();
+    }
+    if (count >= 2) {
+      activateBagModeWithTargetCount(count);
+    } else if (pendingBagGroup) {
+      cancelPendingBagGroup(false, true);
+      render();
+      toast("1人分に戻し、荷物をオフにしました");
+    }
+  } finally {
+    setTimeout(() => { _bagConfirmLock = false; }, 120);
+  }
+}
+
+function onBagCountBlur(inputEl) {
+  if (!inputEl) return;
+  onBagCountConfirm(inputEl);
+}
 function getBagGroupSize(c) {
   if (!c || c.type !== "BAG") return 1;
   const n = Number(c.bagGroupSize);
