@@ -2080,7 +2080,7 @@ function getSeatSequenceInfo(seatsArr, idx) {
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label: `${cleanName}(${total})`, cleanName, total, isUnnamedFrame: false };
   }
 
-if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
+  if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
     let start = idx;
     while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].blockId) === String(cur.blockId)) start--;
     let end = idx;
@@ -2113,10 +2113,6 @@ if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
   }
 
-    const label = `${baseSz}名枠`;
-    return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
-  }
-
   if (isShopSeat(cur) && cur.holderId) {
     let start = idx;
     while (start > 0 && isShopSeat(seatsArr[start - 1]) && String(seatsArr[start - 1].holderId) === String(cur.holderId)) start--;
@@ -2128,7 +2124,6 @@ if (isShopSeat(cur) && cur.blockId && !cur.holderId) {
 
   return null;
 }
-
 function getGuestMemberOrderInSlot(slot, seatsArr, c, i) {
   const total = Number(c.count) || 1;
   if (total <= 1) return 1;
