@@ -1266,7 +1266,7 @@ function extractSeatAndExportNote(rawNote) {
     .join(" / ");
 }
 
-// 釣果記録アプリ（乗船名簿）への転送専用：貸し竿（竿○）のみを抽出し、前日場所取・殻・C/W/BY/T・船指定などは送らない
+// 釣果記録アプリ（乗船名簿）への転送専用：貸し竿（竿○）のみを抽出し、前日場所取・殻・C/W/BY/T/JK・船指定などは送らない
 function extractExportOnlyNote(rawNote) {
   return String(rawNote || "")
     .split(/[\/／、,\s]+/)
@@ -1275,7 +1275,7 @@ function extractExportOnlyNote(rawNote) {
       if (!s) return false;
       if (s.includes("前日場所取") || s.includes("場所取")) return false;
       if (s === "カラ" || s === "殻" || s.includes("殻")) return false;
-      if (/^(?:C\d*|W|BY|T)$/i.test(s)) return false;
+      if (/^(?:C\d*|W|BY|T|JK\d*)$/i.test(s)) return false;
       return /^竿\d*$/.test(s);
     })
     .join(" / ");
