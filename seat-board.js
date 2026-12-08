@@ -2264,7 +2264,7 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   if (cap.emptySeats < totalIncomingNeeded) {
     const shortSeats = totalIncomingNeeded - cap.emptySeats;
     const totalNeededSeats = cap.totalSeats + shortSeats;
-    toast(`座席数が ${shortSeats}席 足りません（座席設定数 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
+    toast(`座席数が ${shortSeats}席 足りません（船の定員 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
     return;
   }
   // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
@@ -2276,7 +2276,17 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
 
   const confirmMsg = isRecalc
     ? `自動配置した枠をリセットし、最新の空き状況で再度割り振りしますか？${splitWarningText}`
-    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`; < totalIncomingNeeded) {
+    const shortSeats = totalIncomingNeeded - cap.emptySeats;
+    const totalNeededSeats = cap.totalSeats + shortSeats;
+    toast(`座席数が ${shortSeats}席 足りません（座席設定数 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
+    return;
+  }
+  // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
+  const previewSim = JSON.parse(JSON.stringify(simSlot));
+  const previewRes = computeMultiShopPlacementOnSlot(previewSim);
+  const splitWarningText = previewRes.splitNotices.length > 0
+    ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
 
   showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
@@ -2521,14 +2531,10 @@ function toggleMarkMode(mode) {
   state.activeShopDraftBlockId = null;
   state.shopSlotSize = null;
   state.customSplitMode = false;
-  if (state.markMode === "SHOP") {
-    state.selId = null;
-  }
-  render();
-  if (state.markMode === "SHOP") {
-    toast("店取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
+ if (state.markMode === "SHOP") {
+    toast("仮席取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
   } else {
-    toast("店取りをオフにしました");
+    toast("仮席取りをオフにしました");
   }
 }
 
@@ -3940,7 +3946,7 @@ function render() {
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
-  shopBtn.textContent = "● 店取り";
+  shopBtn.textContent = "● 仮席取り";
 
   let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
@@ -3985,7 +3991,7 @@ function render() {
               </div>
               <div class="shop-frame-row-bottom">
                 <span class="shop-frame-sub">来店済 / ${item.arrivedGroups}${unit}</span>
-                <span class="shop-frame-sub">店取中 / ${item.heldBlocks}${unit}</span>
+                <span class="shop-frame-sub">仮席取 / ${item.heldBlocks}${unit}</span>
               </div>
             </button>
           `;
@@ -3995,12 +4001,7 @@ function render() {
     const draftBlk = state.activeShopDraftBlockId ? findShopBlockById(state.activeShopDraftBlockId, cur) : null;
     const draftBadge = (state.customSplitMode && draftBlk)
       ? `<span style="font-size:15px; font-weight:400; color:#fef08a;">［${draftBlk.actualLen}/${draftBlk.size}席確保中］</span>`
-      : "";
-    const guideSub = state.shopSlotSize
-      ? (state.customSplitMode
-          ? `${state.shopSlotSize}名枠を選択中：自由配置で1席ずつタップしてください`
-          : `${state.shopSlotSize}名枠を選択中：確保したい席をタップしてください`)
-      : "下の人数枠をタップして手動確保、または複数枠の自動配置を実行できます";
+      : `<span></span>`;
 
     const remMultiGroups = frameSummary
       .filter(item => item.size >= 2 && item.remGroups > 0)
@@ -4009,7 +4010,7 @@ function render() {
 
     const autoActionButtonsHtml = existingAutoBlocks > 0
       ? `
-        <div class="shop-auto-actions-wrap">
+        <div class="shop-auto-actions-wrap" style="margin-top:0 !important;">
           ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
           <div class="shop-auto-actions-row">
             <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">
@@ -4024,7 +4025,7 @@ function render() {
         </div>
       `
       : `
-        <div class="shop-auto-actions-wrap">
+        <div class="shop-auto-actions-wrap" style="margin-top:0 !important;">
           <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="runAutoPlaceMultiShopBlocks(false)">
             <span class="shop-auto-btn-main">複数枠を自動配置</span>
             <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数枠なし"}</span>
@@ -4034,17 +4035,14 @@ function render() {
 
     selBannerHtml = `
       <div class="selected-banner shop-banner">
-        <div class="selected-banner-top">
-          <div>
-            <div class="selected-banner-info">店取り（人数枠の事前確保） ${draftBadge}</div>
-            <div class="selected-banner-sub">${guideSub}</div>
-          </div>
-          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
+        <div class="selected-banner-top" style="align-items:center; margin-bottom:2px;">
+          ${draftBadge}
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; margin-left:auto; flex-shrink:0;">閉じる</button>
         </div>
-        ${mismatchNoticeHtml}
-        <div class="shop-frame-summary-grid">${cardsHtml}</div>
         ${autoActionButtonsHtml}
         ${buildSplitSwitchHtml()}
+        <div class="shop-frame-summary-grid">${cardsHtml}</div>
+        ${mismatchNoticeHtml}
       </div>
     `;
   } else if (selBlk) {
