@@ -3387,14 +3387,22 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    const sz = blk.actualLen;
+   const sz = blk.actualLen;
     const currentLen = curSlot.boats[bIdx][sk].length;
     if (sz > currentLen) {
       toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません（解除する場合は枠を再タップしてください）`); return;
     }
-   
- let st = seatIdx;
+
+    let st = seatIdx;
     if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
+    if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
+      for (let trySt = st - 1; trySt >= 0; trySt--) {
+        if (canPlaceShopBlockAt(bIdx, sk, trySt, sz, blk.blockId, null)) {
+          st = trySt;
+          break;
+        }
+      }
+    }
     if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
       toast(`他の確定客や荷物・店取りと重なるため移動できません`); return;
     }
@@ -3587,13 +3595,16 @@ function handleSeatClick(bIdx, sk, idx) {
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-    // 「■ 荷物」を直接タップした場合は上の空席へスライドせず、その荷物の位置にそのまま確定する
+   // 「■ 荷物」を直接タップした場合は上の空席へスライドせず、その荷物の位置にそのまま確定する
     if (!tappedBagDirectly) {
       const hasObstacleInRange = (startPos) => {
         for (let i = startPos; i < startPos + cnt; i++) {
           const cell = curSlot.boats[bIdx][sk][i];
           if (!cell) continue;
-          if (cell.type === "ASSIGNED" && String(cell.guestId) !== String(g.id)) return true;
+          if (cell.type === "ASSIGNED") {
+            if (String(cell.guestId) !== String(g.id)) return true;
+            continue;
+          }
           if (isMarkSeat(cell) && !cell.autoPlaced) return true;
         }
         return false;
@@ -4275,7 +4286,7 @@ function render() {
         }
       }));
     }
-  } else if (selBlk && !selBlk.isSplit) {
+} else if (selBlk) {
     const sz = selBlk.actualLen;
     cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
       for (let i = 0; i <= b[sk].length - sz; i++) {
@@ -4287,7 +4298,7 @@ function render() {
         }
       }
     }));
-  } else if (selG && !state.markMode) {
+  }else if (selG && !state.markMode) {
     if (state.customSplitMode) {
       cur.boats.forEach((b, bi) => ["leftSeats", "rightSeats"].forEach(sk => {
         b[sk].forEach((c, i) => {
