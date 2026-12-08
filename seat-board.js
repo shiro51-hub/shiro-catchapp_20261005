@@ -877,7 +877,7 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
       }
 
-/* 仮席取り席・確定客のフォントサイズを先頭席並みに大きく統一（既存フォント・通常ウェイト維持） */
+/* 仮席取り席のフォントサイズを確定したお客さんの名前と同じサイズに統一（既存フォント・通常ウェイト維持） */
       .seat.shop .s-shop-line {
         display: flex !important;
         align-items: center !important;
@@ -886,7 +886,7 @@ let shopLongPressFired = false;
         padding-left: 14px !important;
         padding-right: 10px !important;
         box-sizing: border-box !important;
-        font-size: 20px !important;
+        font-size: inherit !important;
         font-weight: 400 !important;
         color: #ffedd5 !important;
         line-height: 1.25 !important;
@@ -903,18 +903,17 @@ let shopLongPressFired = false;
         padding-left: 6px !important;
         padding-right: 4px !important;
         box-sizing: border-box !important;
-        font-size: 16px !important;
+        font-size: inherit !important;
         font-weight: 400 !important;
         line-height: 1.2 !important;
         white-space: nowrap !important;
       }
       .seat .s-name-cont {
-        font-size: 20px !important;
+        font-size: inherit !important;
         font-weight: 400 !important;
         line-height: 1.25 !important;
         white-space: nowrap !important;
       }
-
       /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：途切れなく1本で繋ぎ、両端だけ丸める） */
       .ov-card,
       .single-boat-frame,
