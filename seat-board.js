@@ -498,7 +498,7 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-     /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○） */
+     /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名、それ以外の空き席は○） */
       .seat.priv-open,
       .mini-seat.priv-open {
         background: rgba(15, 23, 42, 0.72) !important;
@@ -826,6 +826,122 @@ let shopLongPressFired = false;
         background: linear-gradient(180deg, #3f1c08 0%, #2d1305 100%) !important;
         border-color: rgba(180, 83, 9, 0.68) !important;
       }
+
+      /* 自動配置された仮席取り枠（点線枠＋白抜き丸で手動確保と識別） */
+      .seat.shop.is-auto-shop,
+      .mini-seat.shop.is-auto-shop {
+        border-style: dashed !important;
+        border-width: 1.5px !important;
+        border-color: rgba(251, 191, 36, 0.82) !important;
+      }
+      .seat.shop.is-cont.is-auto-shop,
+      .mini-seat.shop.is-cont.is-auto-shop {
+        border-color: rgba(217, 119, 6, 0.72) !important;
+      }
+
+      /* 仮席取り席の縦のライン・文字サイズ統一（既存フォント・通常ウェイト維持） */
+      .seat.shop .s-shop-line {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
+        padding-left: 14px !important;
+        padding-right: 12px !important;
+        box-sizing: border-box !important;
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        color: #ffedd5 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+      }
+      .seat.shop.is-cont .s-shop-line {
+        color: #fed7aa !important;
+      }
+      .mini-seat.shop .m-shop-line {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
+        padding-left: 6px !important;
+        padding-right: 5px !important;
+        box-sizing: border-box !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+      }
+      .seat .s-name-cont {
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+      }
+
+      /* 複数人グループの丸角カギ括弧（左舷＝左外側、右舷＝右外側） */
+      .seat.grp-bracket,
+      .mini-seat.grp-bracket {
+        position: relative !important;
+      }
+      .seat.grp-bracket::after,
+      .mini-seat.grp-bracket::after {
+        content: "" !important;
+        position: absolute !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+      }
+      /* 詳細表示のカギ括弧サイズ（太さ3.5px） */
+      .seat.grp-bracket::after {
+        width: 10px !important;
+      }
+      .seat.grp-port::after {
+        left: 2px !important;
+        border-left: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-stbd::after {
+        right: 2px !important;
+        border-right: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-start::after {
+        top: 5px !important;
+        border-top: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-end::after {
+        bottom: 5px !important;
+        border-bottom: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-port.grp-start::after { border-top-left-radius: 6px !important; }
+      .seat.grp-port.grp-end::after { border-bottom-left-radius: 6px !important; }
+      .seat.grp-stbd.grp-start::after { border-top-right-radius: 6px !important; }
+      .seat.grp-stbd.grp-end::after { border-bottom-right-radius: 6px !important; }
+      /* 全体表示（ミニ座席表）のカギ括弧サイズ（太さ2.5px） */
+      .mini-seat.grp-bracket::after {
+        width: 7px !important;
+      }
+      .mini-seat.grp-port::after {
+        left: 1px !important;
+        border-left: 2.5px solid var(--grp-line-color) !important;
+      }
+      .mini-seat.grp-stbd::after {
+        right: 1px !important;
+        border-right: 2.5px solid var(--grp-line-color) !important;
+      }
+      .mini-seat.grp-start::after {
+        top: 3px !important;
+        border-top: 2.5px solid var(--grp-line-color) !important;
+      }
+      .mini-seat.grp-end::after {
+        bottom: 3px !important;
+        border-bottom: 2.5px solid var(--grp-line-color) !important;
+      }
+      .mini-seat.grp-port.grp-start::after { border-top-left-radius: 4px !important; }
+      .mini-seat.grp-port.grp-end::after { border-bottom-left-radius: 4px !important; }
+      .mini-seat.grp-stbd.grp-start::after { border-top-right-radius: 4px !important; }
+      .mini-seat.grp-stbd.grp-end::after { border-bottom-right-radius: 4px !important; }
+      /* カギ括弧の色（仮席取り＝明るいアンバーオレンジ系／確定客＝明るいスカイブルー系） */
+      .grp-shop { --grp-line-color: #fbbf24; }
+      .grp-cust { --grp-line-color: #7dd3fc; }
 
       /* 名前・人数未確定（要確認）行の赤枠・目立つ表示 */
       .verify-row.is-unconfirmed {
@@ -2356,7 +2472,7 @@ function getSeatSequenceInfo(seatsArr, idx) {
 
     if (cur.splitGroupId && cur.splitTotalSize && Number(cur.splitTotalSize) > Number(baseSz)) {
       const totalSz = Number(cur.splitTotalSize);
-      const label = `${totalSz}名枠`;
+      const label = `${totalSz}名`;
       const curSlot = getCur();
       let globalPos = 0;
       let foundPos = 0;
@@ -2376,7 +2492,7 @@ function getSeatSequenceInfo(seatsArr, idx) {
       return { posInGroup: idx - start + 1, groupLen: totalSz, label, isUnnamedFrame: true };
     }
 
-    const label = `${baseSz}名枠`;
+    const label = `${baseSz}名`;
     return { posInGroup: idx - start + 1, groupLen: end - start + 1, label, isUnnamedFrame: true };
   }
 
@@ -2391,6 +2507,48 @@ function getSeatSequenceInfo(seatsArr, idx) {
 
   return null;
 }
+
+// 複数人グループの丸角カギ括弧クラス判定（左舷＝左外側、右舷＝右外側、2名以上のみ）
+function getGroupBracketInfo(seatsArr, idx, sk) {
+  const c = seatsArr[idx];
+  if (!c || c.type === "BAG") return null;
+  const isShop = isShopSeat(c);
+
+  let posInGroup = 1;
+  let groupLen = 1;
+
+  if (isShop && c.blockId && !c.holderId) {
+    let s = idx;
+    while (s > 0 && isShopSeat(seatsArr[s - 1]) && !seatsArr[s - 1].holderId && String(seatsArr[s - 1].blockId) === String(c.blockId)) s--;
+    let e = idx;
+    while (e < seatsArr.length - 1 && isShopSeat(seatsArr[e + 1]) && !seatsArr[e + 1].holderId && String(seatsArr[e + 1].blockId) === String(c.blockId)) e++;
+    posInGroup = idx - s + 1;
+    groupLen = e - s + 1;
+  } else if (isShop && c.holderId) {
+    let s = idx;
+    while (s > 0 && isShopSeat(seatsArr[s - 1]) && String(seatsArr[s - 1].holderId) === String(c.holderId)) s--;
+    let e = idx;
+    while (e < seatsArr.length - 1 && isShopSeat(seatsArr[e + 1]) && String(seatsArr[e + 1].holderId) === String(c.holderId)) e++;
+    posInGroup = idx - s + 1;
+    groupLen = e - s + 1;
+  } else if (c.type === "ASSIGNED" && c.guestId) {
+    let s = idx;
+    while (s > 0 && seatsArr[s - 1] && seatsArr[s - 1].type === "ASSIGNED" && String(seatsArr[s - 1].guestId) === String(c.guestId)) s--;
+    let e = idx;
+    while (e < seatsArr.length - 1 && seatsArr[e + 1] && seatsArr[e + 1].type === "ASSIGNED" && String(seatsArr[e + 1].guestId) === String(c.guestId)) e++;
+    posInGroup = idx - s + 1;
+    groupLen = e - s + 1;
+  }
+
+  if (groupLen < 2) return null;
+  const sideCls = (sk === "leftSeats") ? "grp-port" : "grp-stbd";
+  const typeCls = isShop ? "grp-shop" : "grp-cust";
+  let cls = `grp-bracket ${sideCls} ${typeCls}`;
+  if (posInGroup === 1) cls += " grp-start";
+  if (posInGroup === groupLen) cls += " grp-end";
+  return { cls, posInGroup, groupLen };
+}
+
 function getGuestMemberOrderInSlot(slot, seatsArr, c, i) {
   const total = Number(c.count) || 1;
   if (total <= 1) return 1;
@@ -2417,8 +2575,7 @@ function formatAssignedGuestLabel(seatsArr, c, i) {
   const total = Number(c.count) || 1;
   if (total <= 1) return `${cleanName}(1)`;
   const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
-  if (order <= 1) return `${cleanName}(${total})`;
-  return `${cleanName}(${order}/${total})`;
+  return `${cleanName} (${order}/${total})`;
 }
 
 function buildExport32JsonString() {
@@ -2766,7 +2923,7 @@ function handleSeatClick(bIdx, sk, idx) {
   let seatIdx = Number(idx);
   const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
 
-  // マルバツモード（メニュー折りたたみ中：確定名・名前付き・荷物は×、自動配置枠は○＋何名枠、それ以外の空き席は○）の処理
+  // マルバツモード（メニュー折りたたみ中：確定名・名前付き・荷物は×、自動配置枠は○＋何名、それ以外の空き席は○）の処理
   if (state.menuCollapsed) {
     if (!isSelectableInPrivacyMode(cur)) return;
 
@@ -3714,7 +3871,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     }
     if (isAutoPlacedShopSeat(c)) {
       const seq = getSeatSequenceInfo(seatsArr, i);
-      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名`;
       let cls = "mini-seat priv-auto-slot";
       if (h) cls += " " + h;
       return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-auto-inline" style="flex:1;"><span class="priv-auto-circle">○</span><span>${szLabel}</span></span></button>`;
@@ -3724,26 +3881,30 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><span class="mini-seat-num">${i + 1}</span><span class="priv-open-circle" style="flex:1;text-align:center;">○</span></button>`;
   }
 
+  const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "mini-seat", txt = "空";
+  if (brk) cls += ` ${brk.cls}`;
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
       txt = formatBagSeatLabel(c);
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
+      if (isAutoPlacedShopSeat(c)) cls += " is-auto-shop";
       if (isShopCellInSelectedBlock(c, state.selShopBlockId)) cls += " slot-selected";
+      const dotMark = isAutoPlacedShopSeat(c) ? "○" : "●";
       const seq = getSeatSequenceInfo(seatsArr, i);
-      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-        cls += " is-cont";
-        txt = `<span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})`;
+      if (seq && seq.groupLen >= 2) {
+        if (seq.posInGroup >= 2) cls += " is-cont";
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${seq.label} (${seq.posInGroup}/${seq.groupLen})</span></span>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
-        txt = `<span class="shop-dot-mark">●</span> ${label}`;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${label}</span></span>`;
       } else if (c.blockId) {
         const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
-        txt = `<span class="shop-dot-mark">●</span> ${displaySize}名枠`;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${displaySize}名</span></span>`;
       } else {
-        txt = `<span class="shop-dot-mark">●</span> 店取り`;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>仮席取り</span></span>`;
       }
     } else {
       cls += " assigned";
@@ -3767,7 +3928,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
     }
     if (isAutoPlacedShopSeat(c)) {
       const seq = getSeatSequenceInfo(seatsArr, i);
-      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名枠`;
+      const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名`;
       let cls = "seat priv-auto-slot";
       if (h) cls += " " + h;
       return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-auto-wrap"><span class="priv-auto-circle">○</span><span class="priv-auto-label">${szLabel}</span></div></button>`;
@@ -3777,26 +3938,30 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
     return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
   }
 
- let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+  const brk = getGroupBracketInfo(seatsArr, i, sk);
+  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+  if (brk) cls += ` ${brk.cls}`;
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
       body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
+      if (isAutoPlacedShopSeat(c)) cls += " is-auto-shop";
       if (isShopCellInSelectedBlock(c, state.selShopBlockId)) cls += " slot-selected";
+      const dotMark = isAutoPlacedShopSeat(c) ? "○" : "●";
       const seq = getSeatSequenceInfo(seatsArr, i);
-      if (seq && seq.groupLen >= 2 && seq.posInGroup >= 2) {
-        cls += " is-cont";
-        body = `<div class="s-holder-cont"><span class="shop-dot-mark">●</span> ${seq.label} (${seq.posInGroup}/${seq.groupLen})</div>`;
+      if (seq && seq.groupLen >= 2) {
+        if (seq.posInGroup >= 2) cls += " is-cont";
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${seq.label} (${seq.posInGroup}/${seq.groupLen})</span></div>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
-        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${label}</div></div>`;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${label}</span></div>`;
       } else if (c.blockId) {
         const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
-        body = `<div class="s-shop-center"><div class="s-holder"><span class="shop-dot-mark">●</span> ${displaySize}名枠</div></div>`;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${displaySize}名</span></div>`;
       } else {
-        body = `<div class="s-shop-center"><div class="s-shop-dot"><span class="shop-dot-mark">●</span> 店取り</div></div>`;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>仮席取り</span></div>`;
       }
     } else {
       cls += " assigned";
