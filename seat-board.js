@@ -1682,12 +1682,34 @@ function clearAutoPlacedShopBlocksInSlot(slot) {
   return removedSeats;
 }
 
-function countUnnamedBagSeatsInSlot(slot) {
+// 座席表に置かれている「複数人分の荷物グループ（bagGroupIdあり）」を一覧取得
+function getPlacedBagGroups(slot) {
+  const s = slot || getCur();
+  const map = new Map();
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => {
+      if (c && c.type === "BAG" && c.bagGroupId) {
+        const gid = String(c.bagGroupId);
+        if (!map.has(gid)) {
+          map.set(gid, { groupId: gid, declaredSize: Number(c.bagGroupSize) || 1, count: 0 });
+        }
+        map.get(gid).count += 1;
+      }
+    });
+  }));
+  return [...map.values()].map(g => ({
+    ...g,
+    size: g.count >= 2 ? g.count : g.declaredSize
+  }));
+}
+
+// 単独（1人分）の荷物席数だけをカウント（複数人分の荷物はグループ枠側で差し引くため二重計算しない）
+function countSingleBagSeatsInSlot(slot) {
   const s = slot || getCur();
   let cnt = 0;
   (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
     (b[sk] || []).forEach(c => {
-      if (c && c.type === "BAG") cnt++;
+      if (c && c.type === "BAG" && (!c.bagGroupId || getBagGroupSize(c) <= 1)) cnt++;
     });
   }));
   return cnt;
@@ -1748,6 +1770,7 @@ function getShopFrameSummary(slot) {
   const s = slot || getCur();
   const activeGuests = getActiveGuests(s);
   const blocks = getPlacedShopBlocks(s);
+  const bagGroups = getPlacedBagGroups(s);
 
   const arrivedBySize = new Map();
   const unplacedBySize = new Map();
@@ -1778,20 +1801,66 @@ function getShopFrameSummary(slot) {
     }
   });
 
+  // 2人分以上のグループ荷物（2人分〜15人分）を、その時の予約枠の人数に応じて動的に割り当てる
+  // ① まず「同じ人数の予約枠（unplacedBySize）」に未確保の残りがあれば、その人数枠から1組分として差し引く
+  // ② 同じ人数の予約枠がもう残っていない場合（例：6名予約に対して3人分＋3人分で置いた場合など）は、
+  //    より大人数の未確保予約枠から該当人数分を消化して、自動配置で席数が二重に確保されるのを防ぐ
+  const bagBlocksBySize = new Map();
+  const bagCoveredPeopleBySize = new Map();
+  const sortedBagGroups = [...bagGroups]
+    .filter(bg => bg.count >= 2 && bg.size >= 2)
+    .sort((a, b) => b.size - a.size);
+
+  sortedBagGroups.forEach(bg => {
+    const bSz = bg.size;
+    const sameSizeNeed = unplacedBySize.get(bSz) || 0;
+    const sameSizeShop = placedBlocksBySize.get(bSz) || 0;
+    const sameSizeBag = bagBlocksBySize.get(bSz) || 0;
+
+    if (sameSizeNeed > (sameSizeShop + sameSizeBag)) {
+      bagBlocksBySize.set(bSz, sameSizeBag + 1);
+    } else {
+      // 同人数の空き予約枠がない場合、それより大きい未確保の予約枠の人数から消化する
+      const largerSizes = [...unplacedBySize.keys()].filter(k => k > bSz).sort((a, b) => b - a);
+      let absorbed = false;
+      for (const lSz of largerSizes) {
+        const lNeed = unplacedBySize.get(lSz) || 0;
+        const lShop = placedBlocksBySize.get(lSz) || 0;
+        const lBag = bagBlocksBySize.get(lSz) || 0;
+        const lUnheldGroups = Math.max(0, lNeed - lShop - lBag);
+        const alreadyCoveredPeople = bagCoveredPeopleBySize.get(lSz) || 0;
+        if (lUnheldGroups * lSz - alreadyCoveredPeople >= bSz) {
+          bagCoveredPeopleBySize.set(lSz, alreadyCoveredPeople + bSz);
+          absorbed = true;
+          break;
+        }
+      }
+      if (!absorbed) {
+        bagBlocksBySize.set(bSz, sameSizeBag + 1);
+      }
+    }
+  });
+
   const sizeSet = new Set([
     ...arrivedBySize.keys(),
     ...unplacedBySize.keys(),
-    ...placedBlocksBySize.keys()
+    ...placedBlocksBySize.keys(),
+    ...bagBlocksBySize.keys()
   ]);
   const sizes = [...sizeSet].filter(n => n >= 1 && n <= 15).sort((a, b) => b - a);
 
   return sizes.map(sz => {
     const arrivedGroups = arrivedBySize.get(sz) || 0;
     const needGroups = unplacedBySize.get(sz) || 0;
-    const heldBlocks = placedBlocksBySize.get(sz) || 0;
+    const shopBlocks = placedBlocksBySize.get(sz) || 0;
+    const bagBlocks = bagBlocksBySize.get(sz) || 0;
+    const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
+    const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
+    const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags;
     const remGroups = Math.max(0, needGroups - heldBlocks);
     const totalGroups = arrivedGroups + needGroups;
-    const excessBlocks = Math.max(0, heldBlocks - needGroups);
+    // 余分通知の自動「解除」ボタンで消す対象は店取り枠（shopBlocks）のみに限定し、荷物席は勝手に消さない
+    const excessBlocks = Math.max(0, shopBlocks - Math.max(0, needGroups - bagBlocks - coveredBySmallerBags));
     return {
       size: sz,
       totalGroups,
@@ -1802,7 +1871,6 @@ function getShopFrameSummary(slot) {
     };
   });
 }
-
 function removeExcessShopBlocksBySize(size) {
   const curSlot = getCur();
   const targetSize = Number(size);
@@ -1857,8 +1925,8 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
   const singleItem = frameSummary.find(item => item.size === 1);
   const rawSingleRem = singleItem ? singleItem.remGroups : 0;
-  const unnamedBags = countUnnamedBagSeatsInSlot(targetSlot);
-  const effectiveSingleReserve = Math.max(0, rawSingleRem - unnamedBags);
+  const singleBags = countSingleBagSeatsInSlot(targetSlot);
+  const effectiveSingleReserve = Math.max(0, rawSingleRem - singleBags);
 
   const getBoatPriorityRank = (name) => {
     if (name.includes("25")) return 0;
@@ -2094,6 +2162,42 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
   };
 }
 
+// 船全体の「総座席数」「確定済」「荷物」「手動店取り」「純粋な空き席」を正確に集計するヘルパー
+function getSlotCapacityBreakdown(slot) {
+  const s = slot || getCur();
+  let totalSeats = 0;
+  let assignedSeats = 0;
+  let bagSeats = 0;
+  let manualShopSeats = 0;
+  let autoShopSeats = 0;
+  let emptySeats = 0;
+
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => {
+      totalSeats++;
+      if (!c) {
+        emptySeats++;
+      } else if (c.type === "ASSIGNED") {
+        assignedSeats++;
+      } else if (c.type === "BAG") {
+        bagSeats++;
+      } else if (isShopSeat(c)) {
+        if (c.autoPlaced && !c.holderId) autoShopSeats++;
+        else manualShopSeats++;
+      }
+    });
+  }));
+
+  return {
+    totalSeats,
+    assignedSeats,
+    bagSeats,
+    manualShopSeats,
+    autoShopSeats,
+    emptySeats
+  };
+}
+
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc) {
   const curSlot = getCur();
@@ -2109,7 +2213,10 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     clearAutoPlacedShopBlocksInSlot(simSlot);
   }
 
+  // 1. 総座席数・確定済・荷物・手動店取り・残り純粋空き席の整合性を最初にチェック
+  const cap = getSlotCapacityBreakdown(simSlot);
   const frameSummary = getShopFrameSummary(simSlot);
+
   const multiFrames = frameSummary
     .filter(item => item.size >= 2 && item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
@@ -2123,18 +2230,27 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   multiFrames.forEach(item => {
     for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
   });
-  const totalSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
+  const totalMultiSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
 
-  let totalEmptyInSim = 0;
-  simSlot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    b[sk].forEach(c => { if (c === null) totalEmptyInSim++; });
-  }));
+  // これから来る1名様分の残り人数（単独の1人分荷物で押さえ済みの分を差し引いた純粋な残り1名枠）
+  const singleItem = frameSummary.find(item => item.size === 1);
+  const rawSingleRem = singleItem ? singleItem.remGroups : 0;
+  const singleBags = countSingleBagSeatsInSlot(simSlot);
+  const remainingSingleGuests = Math.max(0, rawSingleRem - singleBags);
 
-  if (totalEmptyInSim < totalSlotsNeeded) {
-    toast(`空き席（${totalEmptyInSim}席）が複数枠の必要席数（${totalSlotsNeeded}席）より不足しています`);
+  // これから来る全お客さんの必要席数（複数枠 ＋ 残り1名枠）
+  const totalIncomingNeeded = totalMultiSlotsNeeded + remainingSingleGuests;
+
+  if (cap.emptySeats < totalMultiSlotsNeeded) {
+    toast(`空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - cap.emptySeats}席 不足しています`);
     return;
   }
 
+  if (cap.emptySeats < totalIncomingNeeded) {
+    const overSeats = totalIncomingNeeded - cap.emptySeats;
+    toast(`総座席数${cap.totalSeats}席に対し、確定(${cap.assignedSeats})＋荷物(${cap.bagSeats})＋店取(${cap.manualShopSeats})＋残り予約(${totalIncomingNeeded})で ${overSeats}席 オーバーしています`);
+    return;
+  }
   // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
   const previewSim = JSON.parse(JSON.stringify(simSlot));
   const previewRes = computeMultiShopPlacementOnSlot(previewSim);
