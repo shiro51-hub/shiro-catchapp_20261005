@@ -914,7 +914,99 @@ let shopLongPressFired = false;
         line-height: 1.25 !important;
         white-space: nowrap !important;
       }
-      /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：途切れなく1本で繋ぎ、両端だけ丸める） */
+     /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：隙間なく1本で繋ぎ、上下端だけ丸める） */
+      .ov-card,
+      .single-boat-frame,
+      .hull,
+      .mini-hull,
+      .seat-row-box,
+      .hull > div,
+      .mini-hull > div {
+        overflow: visible !important;
+      }
+      .seat.grp-bracket,
+      .mini-seat.grp-bracket {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .seat.grp-bracket::after,
+      .mini-seat.grp-bracket::after {
+        content: "" !important;
+        position: absolute !important;
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+        z-index: 30 !important;
+        background-color: var(--grp-line-color) !important;
+      }
+      /* 詳細表示（太さ4px・ボタン間の隙間を確実に埋める） */
+      .seat.grp-bracket::after {
+        width: 4px !important;
+        top: -8px !important;
+        bottom: -8px !important;
+        border-radius: 0 !important;
+      }
+      .seat.grp-port::after {
+        left: -6px !important;
+      }
+      .seat.grp-stbd::after {
+        right: -6px !important;
+      }
+      .seat.grp-start.grp-bracket::after {
+        top: 2px !important;
+        bottom: -8px !important;
+        border-top-left-radius: 4px !important;
+        border-top-right-radius: 4px !important;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+      }
+      .seat.grp-end.grp-bracket::after {
+        top: -8px !important;
+        bottom: 2px !important;
+        border-top-left-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        border-bottom-left-radius: 4px !important;
+        border-bottom-right-radius: 4px !important;
+      }
+      .seat.grp-start.grp-end.grp-bracket::after {
+        top: 2px !important;
+        bottom: 2px !important;
+        border-radius: 4px !important;
+      }
+      /* 全体表示・ミニ座席表（太さ3px・ボタン間の隙間を確実に埋める） */
+      .mini-seat.grp-bracket::after {
+        width: 3px !important;
+        top: -6px !important;
+        bottom: -6px !important;
+        border-radius: 0 !important;
+      }
+      .mini-seat.grp-port::after {
+        left: -4px !important;
+      }
+      .mini-seat.grp-stbd::after {
+        right: -4px !important;
+      }
+      .mini-seat.grp-start.grp-bracket::after {
+        top: 1px !important;
+        bottom: -6px !important;
+        border-top-left-radius: 3px !important;
+        border-top-right-radius: 3px !important;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+      }
+      .mini-seat.grp-end.grp-bracket::after {
+        top: -6px !important;
+        bottom: 1px !important;
+        border-top-left-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        border-bottom-left-radius: 3px !important;
+        border-bottom-right-radius: 3px !important;
+      }
+      .mini-seat.grp-start.grp-end.grp-bracket::after {
+        top: 1px !important;
+        bottom: 1px !important;
+        border-radius: 3px !important;
+      }
+      /* 全体表示・ミニ座席表（太さ3px・上下隙間を埋めて /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：途切れなく1本で繋ぎ、両端だけ丸める） */
       .ov-card,
       .single-boat-frame,
       .hull,
@@ -960,8 +1052,7 @@ let shopLongPressFired = false;
         bottom: 0 !important;
         border-bottom-left-radius: 999px !important;
         border-bottom-right-radius: 999px !important;
-      }
-      /* 全体表示・ミニ座席表（太さ3px・上下隙間を埋めて1本の直線に連結） */
+      }1本の直線に連結） */
       .mini-seat.grp-bracket::after {
         width: 3px !important;
         top: -4px !important;
@@ -981,7 +1072,99 @@ let shopLongPressFired = false;
       }
       .mini-seat.grp-end::after {
         bottom: 0 !important;
+        border-bo /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：途切れなく1本で繋ぎ、両端だけ丸める） */
+      .ov-card,
+      .single-boat-frame,
+      .hull,
+      .mini-hull,
+      .seat-row-box,
+      .hull > div,
+      .mini-hull > div {
+        overflow: visible !important;
+      }
+      .seat.grp-bracket,
+      .mini-seat.grp-bracket {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .seat.grp-bracket::after,
+      .mini-seat.grp-bracket::after {
+        content: "" !important;
+        position: absolute !important;
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+        z-index: 30 !important;
+        background-color: var(--grp-line-color) !important;
+      }
+      /* 詳細表示（太さ4px・上下隙間を埋めて1本の直線に連結） */
+      .seat.grp-bracket::after {
+        width: 4px !important;
+        top: -6px !important;
+        bottom: -6px !important;
+        border-radius: 0 !important;
+      }
+      .seat.grp-port::after {
+        left: -6px !important;
+      }
+      .seat.grp-stbd::after {
+        right: -6px !important;
+      }
+      .seat.grp-start::after {
+        top: 0 !important;
+        border-top-left-radius: 999px !important;
+        border-top-right-radius: 999px !important;
+      }
+      .seat.grp-end::after {
+        bottom: 0 !important;
         border-bottom-left-radius: 999px !important;
+        border-bottom-right-radius: 999px !important;
+      }tto /* 複数人グループの縦の直線バー（左舷＝左外側、右舷＝右外側：途切れなく1本で繋ぎ、両端だけ丸める） */
+      .ov-card,
+      .single-boat-frame,
+      .hull,
+      .mini-hull,
+      .seat-row-box,
+      .hull > div,
+      .mini-hull > div {
+        overflow: visible !important;
+      }
+      .seat.grp-bracket,
+      .mini-seat.grp-bracket {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .seat.grp-bracket::after,
+      .mini-seat.grp-bracket::after {
+        content: "" !important;
+        position: absolute !important;
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+        z-index: 30 !important;
+        background-color: var(--grp-line-color) !important;
+      }
+      /* 詳細表示（太さ4px・上下隙間を埋めて1本の直線に連結） */
+      .seat.grp-bracket::after {
+        width: 4px !important;
+        top: -6px !important;
+        bottom: -6px !important;
+        border-radius: 0 !important;
+      }
+      .seat.grp-port::after {
+        left: -6px !important;
+      }
+      .seat.grp-stbd::after {
+        right: -6px !important;
+      }
+      .seat.grp-start::after {
+        top: 0 !important;
+        border-top-left-radius: 999px !important;
+        border-top-right-radius: 999px !important;
+      }
+      .seat.grp-end::after {
+        bottom: 0 !important;
+        border-bottom-left-radius: 999px !important;
+        border-bottom-right-radius: 999px !important;
+      }m-left-radius: 999px !important;
         border-bottom-right-radius: 999px !important;
       }
       /* 線の色（仮席取り＝明るいアンバーオレンジ系／確定客＝明るいスカイブルー系） */
