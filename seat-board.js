@@ -2276,17 +2276,7 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
 
   const confirmMsg = isRecalc
     ? `自動配置した枠をリセットし、最新の空き状況で再度割り振りしますか？${splitWarningText}`
-    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`; < totalIncomingNeeded) {
-    const shortSeats = totalIncomingNeeded - cap.emptySeats;
-    const totalNeededSeats = cap.totalSeats + shortSeats;
-    toast(`座席数が ${shortSeats}席 足りません（座席設定数 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
-    return;
-  }
-  // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
-  const previewSim = JSON.parse(JSON.stringify(simSlot));
-  const previewRes = computeMultiShopPlacementOnSlot(previewSim);
-  const splitWarningText = previewRes.splitNotices.length > 0
-    ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
 
   showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
@@ -2531,7 +2521,8 @@ function toggleMarkMode(mode) {
   state.activeShopDraftBlockId = null;
   state.shopSlotSize = null;
   state.customSplitMode = false;
- if (state.markMode === "SHOP") {
+  if (state.markMode === "SHOP") {
+    state.selId = null;
     toast("仮席取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
   } else {
     toast("仮席取りをオフにしました");
