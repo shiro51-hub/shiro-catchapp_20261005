@@ -352,7 +352,7 @@ window.callAiText = async function({ prompt, selectedModel = null, isJson = fals
         base64Image: null,
         isJson,
         onStatusUpdate,
-        timeoutMs: 60000
+        timeoutMs: 120000
     });
 };
 
@@ -368,9 +368,8 @@ window.callAiVision = async function({ prompt, base64Image, apiKey, selectedMode
         base64Image,
         isJson: true,
         onStatusUpdate,
-        timeoutMs: 45000
+        timeoutMs: 90000
     });
-
     const clean = rawJsonText.replace(/```json/gi, '').replace(/```/g, '').trim();
     const sIdx = clean.indexOf('{');
     const eIdx = clean.lastIndexOf('}');
