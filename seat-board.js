@@ -857,12 +857,21 @@ let shopLongPressFired = false;
       .seat.shop.is-cont .s-shop-line {
         color: #fed7aa !important;
       }
+     .mini-seat .mini-seat-num {
+        display: inline-block !important;
+        width: 24px !important;
+        min-width: 24px !important;
+        flex: 0 0 24px !important;
+        text-align: left !important;
+        font-variant-numeric: tabular-nums !important;
+        box-sizing: border-box !important;
+      }
       .mini-seat.shop .m-shop-line {
         display: flex !important;
         align-items: center !important;
         justify-content: flex-start !important;
         width: 100% !important;
-        padding-left: 6px !important;
+        padding-left: 4px !important;
         padding-right: 4px !important;
         box-sizing: border-box !important;
         font-size: inherit !important;
