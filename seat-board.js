@@ -2406,14 +2406,12 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     ? `自動配置した枠をリセットし、最新の空き状況で再度割り振りしますか？${splitWarningText}`
     : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
 
-  showCustomConfirm(confirmMsg, () => {
+ showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
 
     const res = computeMultiShopPlacementOnSlot(curSlot);
 
-    state.shopSlotSize = null;
-    state.activeShopDraftBlockId = null;
-    state.selShopBlockId = null;
+    resetShopModeState();
     save();
     render();
 
