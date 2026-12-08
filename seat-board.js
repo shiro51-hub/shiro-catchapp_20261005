@@ -1266,6 +1266,21 @@ function extractSeatAndExportNote(rawNote) {
     .join(" / ");
 }
 
+// 釣果記録アプリ（乗船名簿）への転送専用：貸し竿（竿○）のみを抽出し、前日場所取・殻・C/W/BY/T・船指定などは送らない
+function extractExportOnlyNote(rawNote) {
+  return String(rawNote || "")
+    .split(/[\/／、,\s]+/)
+    .map(s => s.trim())
+    .filter(s => {
+      if (!s) return false;
+      if (s.includes("前日場所取") || s.includes("場所取")) return false;
+      if (s === "カラ" || s === "殻" || s.includes("殻")) return false;
+      if (/^(?:C\d*|W|BY|T)$/i.test(s)) return false;
+      return /^竿\d*$/.test(s);
+    })
+    .join(" / ");
+}
+
 function parseSubCodes(subText) {
   const raw = String(subText || "").trim();
   if (!raw) return { hasTrain: false, tokens: [] };
@@ -2415,11 +2430,15 @@ function buildExport32JsonString() {
 
   const mapSeatForExport = (seatsArr) => seatsArr.map((c, i) => {
     if (!c || c.type !== "ASSIGNED") return { seatNo: i + 1, name: "", note: "" };
-    const cleanName = String(c.name || "").replace(/\(分\)$/, "").trim();
+    const cleanName = String(c.name || "")
+      .replace(/\(分\)$/, "")
+      .replace(/\(\s*L\s*\)/gi, "（L）")
+      .replace(/（\s*L\s*）/gi, "（L）")
+      .trim();
     const total = Number(c.count) || 1;
     const order = getGuestMemberOrderInSlot(b32Slot, seatsArr, c, i);
     const groupTag = total >= 2 ? `${order}/${total}` : "";
-    const cleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
+    const cleanNote = order === 1 ? extractExportOnlyNote(c.note) : "";
     const mergedNote = [groupTag, cleanNote].filter(Boolean).join(" ");
     return { seatNo: i + 1, name: cleanName, note: mergedNote };
   });
