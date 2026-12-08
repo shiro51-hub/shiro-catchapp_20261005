@@ -918,6 +918,51 @@ let shopLongPressFired = false;
       /* 全体表示（ミニ座席表）のカギ括弧サイズ（太さ2.5px） */
       .mini-seat.grp-bracket::after {
         width: 7px !important;
+      /* 複数人グループの丸角カギ括弧（左舷＝左外側、右舷＝右外側：座席間の隙間をまたいで1本に連結） */
+      .seat.grp-bracket,
+      .mini-seat.grp-bracket {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .seat.grp-bracket::after,
+      .mini-seat.grp-bracket::after {
+        content: "" !important;
+        position: absolute !important;
+        pointer-events: none !important;
+        box-sizing: border-box !important;
+        z-index: 3 !important;
+      }
+      /* 詳細表示のカギ括弧サイズ（太さ3.5px・上下の隙間をまたいで連結） */
+      .seat.grp-bracket::after {
+        width: 10px !important;
+        top: -5px !important;
+        bottom: -5px !important;
+      }
+      .seat.grp-port::after {
+        left: 2px !important;
+        border-left: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-stbd::after {
+        right: 2px !important;
+        border-right: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-start::after {
+        top: 5px !important;
+        border-top: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-end::after {
+        bottom: 5px !important;
+        border-bottom: 3.5px solid var(--grp-line-color) !important;
+      }
+      .seat.grp-port.grp-start::after { border-top-left-radius: 6px !important; }
+      .seat.grp-port.grp-end::after { border-bottom-left-radius: 6px !important; }
+      .seat.grp-stbd.grp-start::after { border-top-right-radius: 6px !important; }
+      .seat.grp-stbd.grp-end::after { border-bottom-right-radius: 6px !important; }
+      /* 全体表示（ミニ座席表）のカギ括弧サイズ（太さ2.5px・上下の隙間をまたいで連結） */
+      .mini-seat.grp-bracket::after {
+        width: 7px !important;
+        top: -3px !important;
+        bottom: -3px !important;
       }
       .mini-seat.grp-port::after {
         left: 1px !important;
