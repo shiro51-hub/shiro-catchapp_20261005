@@ -877,48 +877,45 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
       }
 
-      /* 複数人グループの丸角カギ括弧（左舷＝左外側、右舷＝右外側） */
-      .seat.grp-bracket,
-      .mini-seat.grp-bracket {
-        position: relative !important;
-      }
-      .seat.grp-bracket::after,
-      .mini-seat.grp-bracket::after {
-        content: "" !important;
-        position: absolute !important;
-        top: 0 !important;
-        bottom: 0 !important;
-        pointer-events: none !important;
+      /* 仮席取り席のフォントサイズを先頭席並みに大きく統一（既存フォント・通常ウェイト維持） */
+      .seat.shop .s-shop-line {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
+        padding-left: 14px !important;
+        padding-right: 10px !important;
         box-sizing: border-box !important;
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        color: #ffedd5 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
       }
-      /* 詳細表示のカギ括弧サイズ（太さ3.5px） */
-      .seat.grp-bracket::after {
-        width: 10px !important;
+      .seat.shop.is-cont .s-shop-line {
+        color: #fed7aa !important;
       }
-      .seat.grp-port::after {
-        left: 2px !important;
-        border-left: 3.5px solid var(--grp-line-color) !important;
+      .mini-seat.shop .m-shop-line {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
+        padding-left: 6px !important;
+        padding-right: 4px !important;
+        box-sizing: border-box !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
       }
-      .seat.grp-stbd::after {
-        right: 2px !important;
-        border-right: 3.5px solid var(--grp-line-color) !important;
+      .seat .s-name-cont {
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
       }
-      .seat.grp-start::after {
-        top: 5px !important;
-        border-top: 3.5px solid var(--grp-line-color) !important;
-      }
-      .seat.grp-end::after {
-        bottom: 5px !important;
-        border-bottom: 3.5px solid var(--grp-line-color) !important;
-      }
-      .seat.grp-port.grp-start::after { border-top-left-radius: 6px !important; }
-      .seat.grp-port.grp-end::after { border-bottom-left-radius: 6px !important; }
-      .seat.grp-stbd.grp-start::after { border-top-right-radius: 6px !important; }
-      .seat.grp-stbd.grp-end::after { border-bottom-right-radius: 6px !important; }
-      /* 全体表示（ミニ座席表）のカギ括弧サイズ（太さ2.5px） */
-      .mini-seat.grp-bracket::after {
-        width: 7px !important;
-     /* 親コンテナ側のクリップ解除＆複数人グループの丸角カギ括弧（左舷＝左外側、右舷＝右外側） */
+
+      /* 複数人グループの丸角カギ括弧（左舷＝左外側、右舷＝右外側：確実に画面表示させる設定） */
       .ov-card,
       .single-boat-frame,
       .hull,
@@ -939,55 +936,55 @@ let shopLongPressFired = false;
         position: absolute !important;
         pointer-events: none !important;
         box-sizing: border-box !important;
-        z-index: 20 !important;
+        z-index: 30 !important;
       }
-      /* 詳細表示のカギ括弧サイズ（太さ3.5px・上下の隙間をまたいで連結） */
+      /* 詳細表示のカギ括弧 */
       .seat.grp-bracket::after {
-        width: 8px !important;
+        width: 10px !important;
         top: -5px !important;
         bottom: -5px !important;
       }
       .seat.grp-port::after {
-        left: -5px !important;
-        border-left: 3.5px solid var(--grp-line-color) !important;
+        left: -4px !important;
+        border-left: 4px solid var(--grp-line-color) !important;
       }
       .seat.grp-stbd::after {
-        right: -5px !important;
-        border-right: 3.5px solid var(--grp-line-color) !important;
+        right: -4px !important;
+        border-right: 4px solid var(--grp-line-color) !important;
       }
       .seat.grp-start::after {
         top: 2px !important;
-        border-top: 3.5px solid var(--grp-line-color) !important;
+        border-top: 4px solid var(--grp-line-color) !important;
       }
       .seat.grp-end::after {
         bottom: 2px !important;
-        border-bottom: 3.5px solid var(--grp-line-color) !important;
+        border-bottom: 4px solid var(--grp-line-color) !important;
       }
-      .seat.grp-port.grp-start::after { border-top-left-radius: 5px !important; }
-      .seat.grp-port.grp-end::after { border-bottom-left-radius: 5px !important; }
-      .seat.grp-stbd.grp-start::after { border-top-right-radius: 5px !important; }
-      .seat.grp-stbd.grp-end::after { border-bottom-right-radius: 5px !important; }
-      /* 全体表示（ミニ座席表）のカギ括弧サイズ（太さ2.5px・上下の隙間をまたいで連結） */
+      .seat.grp-port.grp-start::after { border-top-left-radius: 6px !important; }
+      .seat.grp-port.grp-end::after { border-bottom-left-radius: 6px !important; }
+      .seat.grp-stbd.grp-start::after { border-top-right-radius: 6px !important; }
+      .seat.grp-stbd.grp-end::after { border-bottom-right-radius: 6px !important; }
+      /* 全体表示（ミニ座席表）のカギ括弧 */
       .mini-seat.grp-bracket::after {
-        width: 6px !important;
+        width: 7px !important;
         top: -3px !important;
         bottom: -3px !important;
       }
       .mini-seat.grp-port::after {
-        left: -4px !important;
-        border-left: 2.5px solid var(--grp-line-color) !important;
+        left: -3px !important;
+        border-left: 3px solid var(--grp-line-color) !important;
       }
       .mini-seat.grp-stbd::after {
-        right: -4px !important;
-        border-right: 2.5px solid var(--grp-line-color) !important;
+        right: -3px !important;
+        border-right: 3px solid var(--grp-line-color) !important;
       }
       .mini-seat.grp-start::after {
         top: 1px !important;
-        border-top: 2.5px solid var(--grp-line-color) !important;
+        border-top: 3px solid var(--grp-line-color) !important;
       }
       .mini-seat.grp-end::after {
         bottom: 1px !important;
-        border-bottom: 2.5px solid var(--grp-line-color) !important;
+        border-bottom: 3px solid var(--grp-line-color) !important;
       }
       .mini-seat.grp-port.grp-start::after { border-top-left-radius: 4px !important; }
       .mini-seat.grp-port.grp-end::after { border-bottom-left-radius: 4px !important; }
