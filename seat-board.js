@@ -2523,6 +2523,9 @@ function toggleMarkMode(mode) {
   state.customSplitMode = false;
   if (state.markMode === "SHOP") {
     state.selId = null;
+  }
+  render();
+  if (state.markMode === "SHOP") {
     toast("仮席取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
   } else {
     toast("仮席取りをオフにしました");
