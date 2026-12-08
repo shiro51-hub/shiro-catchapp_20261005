@@ -2262,8 +2262,9 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   }
 
   if (cap.emptySeats < totalIncomingNeeded) {
-    const overSeats = totalIncomingNeeded - cap.emptySeats;
-    toast(`総座席数${cap.totalSeats}席に対し、確定(${cap.assignedSeats})＋荷物(${cap.bagSeats})＋店取(${cap.manualShopSeats})＋残り予約(${totalIncomingNeeded})で ${overSeats}席 オーバーしています`);
+    const shortSeats = totalIncomingNeeded - cap.emptySeats;
+    const totalNeededSeats = cap.totalSeats + shortSeats;
+    toast(`座席数が ${shortSeats}席 足りません（座席設定数 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
     return;
   }
   // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
