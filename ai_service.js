@@ -323,7 +323,6 @@ async function _sendSingleGeminiRequest({
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${resolvedModelId}:generateContent?key=${cleanKey}`;
         
         const parts = [{ text: prompt }];
