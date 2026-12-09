@@ -528,75 +528,7 @@ let shopLongPressFired = false;
         overflow: hidden !important;
         cursor: default !important;
       }
-      /* 全体表示（ミニ座席表）の番号位置とレイアウトを全行で完全固定 */
-      .mini-seat.priv-open,
-      .mini-seat.priv-auto-slot,
-      .mini-seat.priv-manual-slot,
-      .mini-seat.priv-closed {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-      }
-      .priv-open-circle {
-        position: absolute !important;
-        left: 50% !important;
-        top: 50% !important;
-        transform: translate(-50%, -50%) !important;
-        margin: 0 !important;
-        font-size: 25px !important;
-        font-weight: 400 !important;
-        color: #e2e8f0 !important;
-        line-height: 1 !important;
-        text-align: center !important;
-        pointer-events: none !important;
-      }
-      .mini-seat .priv-open-circle {
-        font-size: 19px !important;
-      }
-      /* 人数表示（4名・3名・2名など）の有無に関係なく、丸（○または●）だけをマスのど真ん中に固定 */
-      .priv-slot-center-wrap {
-        position: static !important;
-        width: 0 !important;
-        height: 0 !important;
-      }
-      .mini-seat .priv-slot-center-wrap {
-        position: static !important;
-        width: 0 !important;
-        height: 0 !important;
-      }
-      .priv-slot-sym {
-        position: absolute !important;
-        left: 50% !important;
-        top: 50% !important;
-        transform: translate(-50%, -50%) !important;
-        margin: 0 !important;
-        font-size: 25px !important;
-        font-weight: 400 !important;
-        line-height: 1 !important;
-        text-align: center !important;
-        pointer-events: none !important;
-      }
-      .mini-seat .priv-slot-sym {
-        font-size: 19px !important;
-      }
-      .priv-auto-slot .priv-slot-sym {
-        color: #6ee7b7 !important;
-      }
-      .priv-manual-slot .priv-slot-sym {
-        color: #fbbf24 !important;
-      }
-      .priv-slot-cnt {
-        position: absolute !important;
-        left: calc(50% + 18px) !important;
-        top: 50% !important;
-        transform: translateY(-50%) !important;
-        font-size: 25px !important;
-        font-weight: 400 !important;
-        line-height: 1 !important;
-        white-space: nowrap !important;
-        poin
-        
-       /* 全体表示・詳細表示ともに左端に席番号を固定し、マスのど真ん中に丸（○/●）、右脇に同サイズの人数を配置 */
+      /* 全体表示・詳細表示ともに左端に席番号を固定し、マスのど真ん中に丸（○/●）、右脇に同サイズの人数を配置 */
       .seat.priv-open,
       .seat.priv-auto-slot,
       .seat.priv-manual-slot,
@@ -618,6 +550,18 @@ let shopLongPressFired = false;
       .mini-seat.priv-auto-slot,
       .mini-seat.priv-manual-slot {
         overflow: visible !important;
+      }
+      .seat.priv-closed {
+        height: 74px !important;
+        min-height: 74px !important;
+        max-height: 74px !important;
+        overflow: hidden !important;
+      }
+      .mini-seat.priv-closed {
+        height: 56px !important;
+        min-height: 56px !important;
+        max-height: 56px !important;
+        overflow: hidden !important;
       }
       .seat.priv-open .s-pos,
       .seat.priv-auto-slot .s-pos,
@@ -720,7 +664,15 @@ let shopLongPressFired = false;
         left: calc(50% + 14px) !important;
         font-size: 19px !important;
       }
-      /* 連結棒をプライバシーモード中でも確実に最前面へ表示 */
+      .priv-auto-slot .priv-slot-cnt {
+        color: #a7f3d0 !important;
+      }
+      .priv-manual-slot .priv-slot-cnt {
+        color: #fde68a !important;
+      }
+      /* プライバシーモード中の連結棒の色と最前面表示 */
+      .priv-auto-slot.grp-bracket { --grp-line-color: #34d399; }
+      .priv-manual-slot.grp-bracket { --grp-line-color: #fbbf24; }
       .seat.grp-bracket .grp-corner-line,
       .mini-seat.grp-bracket .grp-corner-line {
         display: block !important;
@@ -728,15 +680,6 @@ let shopLongPressFired = false;
         opacity: 1 !important;
         z-index: 60 !important;
       }
-      .priv-auto-slot .priv-slot-cnt {
-        color: #a7f3d0 !important;
-      }
-      .priv-manual-slot .priv-slot-cnt {
-        color: #fde68a !important;
-      }
-      /* プライバシーモード中の連結棒の色 */
-      .priv-auto-slot.grp-bracket { --grp-line-color: #34d399; }
-      .priv-manual-slot.grp-bracket { --grp-line-color: #fbbf24; }
       .priv-full-x-svg {
         position: absolute !important;
         inset: 0 !important;
