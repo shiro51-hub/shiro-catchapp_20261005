@@ -891,12 +891,12 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 18px rgba(134, 239, 172, 0.2) !important;
       }
 
-      /* 25号船（若草色系：爽やかな黄緑ベース＋白文字が映える明るめトーン） */
+      /* 25号船（モスグリーン系：落ち着いた深い苔緑ベース＋中央明るめ） */
       .ov-card.card-25,
       .single-boat-frame.frame-25 {
-        background: linear-gradient(90deg, #2d4714 0%, #3f6212 14%, #65a30d 38%, #65a30d 62%, #3f6212 86%, #2d4714 100%) !important;
-        border: 2px solid #bef264 !important;
-        box-shadow: inset 0 0 18px rgba(190, 242, 100, 0.18) !important;
+        background: linear-gradient(90deg, #1b331d 0%, #264728 14%, #3d6b35 38%, #3d6b35 62%, #264728 86%, #1b331d 100%) !important;
+        border: 2px solid #86efac !important;
+        box-shadow: inset 0 0 18px rgba(134, 239, 172, 0.16) !important;
       }
 
       /* 智丸・その他（スチールネイビー系） */
