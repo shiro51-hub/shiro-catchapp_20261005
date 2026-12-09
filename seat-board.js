@@ -538,37 +538,43 @@ let shopLongPressFired = false;
         justify-content: flex-start !important;
       }
       .priv-open-circle {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        margin: 0 !important;
         font-size: 25px !important;
         font-weight: 400 !important;
         color: #e2e8f0 !important;
         line-height: 1 !important;
         text-align: center !important;
+        pointer-events: none !important;
       }
       .mini-seat .priv-open-circle {
-        flex: 1 1 auto !important;
-        min-width: 0 !important;
         font-size: 19px !important;
-        text-align: center !important;
       }
-      /* 丸（○または●）は1人分と同じセンターに固定し、右脇に人数を表示 */
+      /* 人数表示（4名・3名・2名など）の有無に関係なく、丸（○または●）だけをマスのど真ん中に固定 */
       .priv-slot-center-wrap {
-        position: relative !important;
-        width: 100% !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        line-height: 1 !important;
+        position: static !important;
+        width: 0 !important;
+        height: 0 !important;
       }
       .mini-seat .priv-slot-center-wrap {
-        flex: 1 1 auto !important;
-        min-width: 0 !important;
-        width: auto !important;
+        position: static !important;
+        width: 0 !important;
+        height: 0 !important;
       }
       .priv-slot-sym {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        margin: 0 !important;
         font-size: 25px !important;
         font-weight: 400 !important;
         line-height: 1 !important;
         text-align: center !important;
+        pointer-events: none !important;
       }
       .mini-seat .priv-slot-sym {
         font-size: 19px !important;
@@ -588,9 +594,10 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         line-height: 1 !important;
         white-space: nowrap !important;
+        pointer-events: none !important;
       }
       .mini-seat .priv-slot-cnt {
-        left: calc(50% + 12px) !important;
+        left: calc(50% + 13px) !important;
         font-size: 14px !important;
       }
       .priv-auto-slot .priv-slot-cnt {
