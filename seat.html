@@ -201,15 +201,6 @@
       </div>
 
       <div class="set-pane" id="paneAiLink">
-        <div style="background:var(--inp); border:1px solid #3b82f6; border-radius:9px; padding:11px; margin-bottom:13px;">
-          <div style="font-size:16px; font-weight:800; color:#93c5fd; margin-bottom:8px;">32号船 釣果アプリ連携（座席変更時に自動共有）</div>
-          <textarea id="expArea" rows="5" readonly style="font-family:monospace; font-size:13px;"></textarea>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button type="button" class="primary" style="flex:1; padding:9px;" onclick="copyExp()">コピー</button>
-            <button type="button" class="success" style="flex:1; padding:9px;" onclick="saveExp()">共有領域に保存</button>
-          </div>
-        </div>
-
         <div class="field">
           <label>現在利用中のAI解析モデル</label>
           <div class="active-model-box" id="activeModelDisplay">-</div>
@@ -222,6 +213,15 @@
             <input type="password" id="apiKeyInput" name="gemini_shared_api_key" autocomplete="new-password" placeholder="AIzaSy..." onchange="saveKey()" />
           </div>
         </form>
+
+        <div style="background:var(--inp); border:1px solid #3b82f6; border-radius:9px; padding:11px; margin-top:13px;">
+          <div style="font-size:16px; font-weight:800; color:#93c5fd; margin-bottom:8px;">32号船 釣果アプリ連携（座席変更時に自動共有）</div>
+          <textarea id="expArea" rows="5" readonly style="font-family:monospace; font-size:13px;"></textarea>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button type="button" class="primary" style="flex:1; padding:9px;" onclick="copyExp()">コピー</button>
+            <button type="button" class="success" style="flex:1; padding:9px;" onclick="saveExp()">共有領域に保存</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
