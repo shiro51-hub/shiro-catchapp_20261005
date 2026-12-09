@@ -1032,8 +1032,7 @@ function renderGuestListModal() {
   ensureGuestCardGradientStyles();
   const cur = getCur();
   document.getElementById("guestModalTitle").textContent = `${cur.fish} 予約一覧`;
-  const body = document.getElementById("guestListModalBody"), origBtn = document.getElementById("modalOrigImgBtn");
-  origBtn.style.opacity = (lastOcrImageDataUrl || state.ocrImage) ? "1" : "0.45";
+  const body = document.getElementById("guestListModalBody");
 
   body.classList.toggle("is-edit-mode", Boolean(state.guestEditMode));
 
