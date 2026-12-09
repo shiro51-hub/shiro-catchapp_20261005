@@ -596,7 +596,7 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
         poin
         
-        /* 全体表示・詳細表示ともに左端に席番号、マスのど真ん中に丸（○/●）、右脇に同サイズの人数を固定 */
+       /* 全体表示・詳細表示ともに左端に席番号を固定し、マスのど真ん中に丸（○/●）、右脇に同サイズの人数を配置 */
       .seat.priv-open,
       .seat.priv-auto-slot,
       .seat.priv-manual-slot,
@@ -605,18 +605,33 @@ let shopLongPressFired = false;
       .mini-seat.priv-auto-slot,
       .mini-seat.priv-manual-slot,
       .mini-seat.priv-closed {
+        position: relative !important;
         display: flex !important;
         flex-direction: row !important;
         align-items: center !important;
         justify-content: flex-start !important;
+      }
+      .seat.priv-open,
+      .seat.priv-auto-slot,
+      .seat.priv-manual-slot,
+      .mini-seat.priv-open,
+      .mini-seat.priv-auto-slot,
+      .mini-seat.priv-manual-slot {
+        overflow: visible !important;
       }
       .seat.priv-open .s-pos,
       .seat.priv-auto-slot .s-pos,
       .seat.priv-manual-slot .s-pos,
       .seat.priv-closed .s-pos {
         position: static !important;
+        inset: auto !important;
+        left: auto !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: auto !important;
         transform: none !important;
         margin: 0 !important;
+        padding: 0 !important;
         width: 32px !important;
         min-width: 32px !important;
         flex: 0 0 32px !important;
@@ -624,6 +639,28 @@ let shopLongPressFired = false;
         font-size: 17px !important;
         font-variant-numeric: tabular-nums !important;
         line-height: 1.1 !important;
+        z-index: 2 !important;
+      }
+      .mini-seat.priv-open .mini-seat-num,
+      .mini-seat.priv-auto-slot .mini-seat-num,
+      .mini-seat.priv-manual-slot .mini-seat-num,
+      .mini-seat.priv-closed .mini-seat-num {
+        position: static !important;
+        inset: auto !important;
+        left: auto !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 24px !important;
+        min-width: 24px !important;
+        flex: 0 0 24px !important;
+        text-align: left !important;
+        font-variant-numeric: tabular-nums !important;
+        line-height: 1.1 !important;
+        z-index: 2 !important;
       }
       .priv-open-circle {
         position: absolute !important;
@@ -682,6 +719,14 @@ let shopLongPressFired = false;
       .mini-seat .priv-slot-cnt {
         left: calc(50% + 14px) !important;
         font-size: 19px !important;
+      }
+      /* 連結棒をプライバシーモード中でも確実に最前面へ表示 */
+      .seat.grp-bracket .grp-corner-line,
+      .mini-seat.grp-bracket .grp-corner-line {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 60 !important;
       }
       .priv-auto-slot .priv-slot-cnt {
         color: #a7f3d0 !important;
