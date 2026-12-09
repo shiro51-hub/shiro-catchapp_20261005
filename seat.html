@@ -78,7 +78,8 @@
 <div class="modal-bg" id="guestListModal">
     <div class="modal modal-wide">
       <div class="m-head" style="font-weight:400;">
-        <div class="m-head-left">
+        <div class="m-head-left" style="display:inline-flex; align-items:center; gap:8px;">
+          <svg class="ico" style="width:24px;height:24px;flex-shrink:0;" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
           <span style="font-size:24px; font-weight:400; letter-spacing:0.03em;" id="guestModalTitle">予約一覧</span>
         </div>
         <button type="button" id="modalGuestCloseBtn" onclick="closeModal('guestListModal')" style="padding:8px 14px; font-size:16px; font-weight:400; background:#1e293b; border:1.5px solid rgba(241,245,249,0.85); color:#ffffff; border-radius:8px;">✕ 閉じる</button>
@@ -86,7 +87,8 @@
       <div id="guestListModalBody"></div>
     </div>
   </div>
-  <div class="modal-bg modal-top" id="setupModal">
+  
+<div class="modal-bg modal-top" id="setupModal">
     <div class="modal">
       <div class="m-head">
         <span>設定</span>
