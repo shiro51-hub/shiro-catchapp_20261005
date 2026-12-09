@@ -863,24 +863,24 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
 
-   /* 各船ごとの座席表背景：中央の明るい帯を広め（38%〜62%）にとり、左右の端に向かって元の濃い色へ引き締めるグラデーション */
-      /* 31号船（ローズピンク系） */
+  /* 各船ごとの座席表背景：中央の明るい帯を広め（38%〜62%）にとり、左右の端に向かって濃い色へ引き締めるグラデーション */
+      /* 31号船（ピンク系：中央を明るいピンク寄りにし、外に向かって暗めのローズピンクへ） */
       body.theme-31 {
         background: #36132b !important;
       }
       .ov-card.card-31,
       .single-boat-frame.frame-31 {
-        background: linear-gradient(90deg, #4e1c3e 0%, #63254f 14%, #9d437e 38%, #9d437e 62%, #63254f 86%, #4e1c3e 100%) !important;
+        background: linear-gradient(90deg, #471636 0%, #6b2152 14%, #d95d9c 38%, #d95d9c 62%, #6b2152 86%, #471636 100%) !important;
         border: 2px solid #f9a8d4 !important;
-        box-shadow: inset 0 0 18px rgba(249, 168, 212, 0.16) !important;
+        box-shadow: inset 0 0 18px rgba(249, 168, 212, 0.22) !important;
       }
 
-      /* 32号船（ブルー系） */
+      /* 32号船（水色系：中央を明るいスカイブルー寄りにし、外に向かって濃いブルーへ） */
       .ov-card.card-32,
       .single-boat-frame.frame-32 {
-        background: linear-gradient(90deg, #17336b 0%, #1e428a 14%, #3b82f6 38%, #3b82f6 62%, #1e428a 86%, #17336b 100%) !important;
-        border: 2px solid #93c5fd !important;
-        box-shadow: inset 0 0 18px rgba(147, 197, 253, 0.16) !important;
+        background: linear-gradient(90deg, #122b5c 0%, #1b438a 14%, #38bdf8 38%, #38bdf8 62%, #1b438a 86%, #122b5c 100%) !important;
+        border: 2px solid #7dd3fc !important;
+        box-shadow: inset 0 0 18px rgba(125, 211, 252, 0.22) !important;
       }
 
      /* 27号船（モスグリーン系：落ち着いた深い苔緑ベース＋中央明るめ） */
