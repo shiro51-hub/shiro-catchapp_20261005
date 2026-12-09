@@ -1512,9 +1512,17 @@ async function runOcr() {
   const f = document.getElementById("ocrFile").files[0];
   if (!f) { toast("上の枠をタップして写真を選択してください"); return; }
   const rawModel = getActiveSharedModelInfo().modelId;
+  const normalizedFallback = String(rawModel || "")
+    .replace(/^models\//i, "")
+    .replace(/[（(].*$/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9.\s_-]/g, " ")
+    .trim()
+    .replace(/\s+/g, "-");
   const model = (typeof window.sanitizeGeminiModelId === "function"
     ? window.sanitizeGeminiModelId(typeof window.getActualModelName === "function" ? window.getActualModelName(rawModel) : rawModel)
-    : String(rawModel || "").replace(/[（(].*$/, "").trim().toLowerCase());
+    : normalizedFallback) || "gemini-3.8-flash";
   const btn = document.getElementById("ocrBtn");
   const closeBtn = document.getElementById("ocrCloseBtn");
   const spinnerBox = document.getElementById("ocrSpinnerBox");
