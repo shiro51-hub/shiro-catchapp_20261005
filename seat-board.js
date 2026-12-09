@@ -4853,7 +4853,7 @@ function render() {
     ? `⚠ 不足 ${deficitInfo.shortSeats}席`
     : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席`);
   const capStatusMeterHtml = !state.menuCollapsed
-    ? `<div class="cap-status-meter ${meterCls}"><span>総定員 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span><span class="cap-status-badge">${meterBadge}</span></div>`
+    ? `<div class="cap-status-meter ${meterCls}"><span>座席設定数 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span><span class="cap-status-badge">${meterBadge}</span></div>`
     : "";
 
   let seatsSectionHtml = "";
