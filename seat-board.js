@@ -1232,6 +1232,12 @@ let shopLongPressFired = false;
         color: #ffffff;
         border: 2px solid #facc15;
       }
+      #ymConfirmBackdrop.is-alert-only .ym-confirm-box {
+        border-color: #f87171;
+      }
+      #ymConfirmBackdrop.is-alert-only #ymConfirmCancelBtn {
+        display: none !important;
+      }
 
       /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
       #guestListModalBody .gs-summary,
@@ -2802,14 +2808,91 @@ function save() {
   syncExport32ToSharedStorage();
 }
 function saveKey() { setSharedApiKey(document.getElementById("apiKeyInput").value); toast("APIキー保存完了（釣果記録アプリと共有）"); }
-function toast(msg) {
+function showCustomAlert(message, onOk) {
+  let backdrop = document.getElementById("ymConfirmBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "ymConfirmBackdrop";
+    backdrop.innerHTML = `
+      <div class="ym-confirm-box" role="dialog" aria-modal="true">
+        <div id="ymConfirmMsg" class="ym-confirm-msg"></div>
+        <div class="ym-confirm-actions">
+          <button type="button" id="ymConfirmCancelBtn" class="ym-confirm-btn cancel">キャンセル</button>
+          <button type="button" id="ymConfirmOkBtn" class="ym-confirm-btn ok">OK</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+  }
+  const msgEl = document.getElementById("ymConfirmMsg");
+  const cancelBtn = document.getElementById("ymConfirmCancelBtn");
+  const okBtn = document.getElementById("ymConfirmOkBtn");
+
+  msgEl.textContent = String(message || "");
+  backdrop.classList.add("is-alert-only");
+  backdrop.classList.add("open");
+
+  const closeDialog = () => {
+    backdrop.classList.remove("open");
+    backdrop.classList.remove("is-alert-only");
+    cancelBtn.onclick = null;
+    okBtn.onclick = null;
+    backdrop.onclick = null;
+  };
+
+  cancelBtn.onclick = null;
+  backdrop.onclick = null;
+  okBtn.onclick = () => {
+    closeDialog();
+    if (typeof onOk === "function") onOk();
+  };
+}
+
+function classifyToastLevel(cleanedMsg, opt) {
+  if (opt === "alert" || opt === "ok") return { type: "alert" };
+  if (typeof opt === "number" && opt > 0) return { type: "toast", duration: opt };
+
+  // レベル3：警告・エラー・入力不備・操作不可（OKボタン押下まで消えない）
+  const isAlert =
+    /(?:足りません|不足しています|達しています|必要です|できません|置けません|ありません|見つかりませんでした|未確定|読み取れませんでした|入力してください|選択してください|選んでください|読み込まれていません|すでに全員分|すでに座席確定済み|すでに荷物が置かれている|店取りが入っている席|確定済みの席|キャンセル済みの予約|連続した○がありません|配置できません|入りきりません)/.test(cleanedMsg) &&
+    !/(?:してください|選びますか)/.test(cleanedMsg.replace(/(?:入力してください|選択してください|選んでください)/g, ""));
+
+  if (isAlert) return { type: "alert" };
+
+  // レベル2：次の操作を促す案内・選択中のガイド・配置結果報告（5秒）
+  const isNextActionGuide = /(?:してください|選びますか|選択中|を選択：)/.test(cleanedMsg);
+  const isPlacementOrStepReport =
+    /(?:番〜|番に「|番の位置に|番を削除|本席確定|一括確定|一括確保|確保しました|移動しました|自動配置しました|再度割り振り|再配置しました|配置しました|確定しました|完了しました|残り \d+(?:名|席)|現在 \d+\/\d+(?:名|席)|席追加しました|船を指定してください)/.test(cleanedMsg) &&
+    !/人分の荷物を配置しました$/.test(cleanedMsg);
+
+  if (isNextActionGuide || isPlacementOrStepReport) {
+    return { type: "toast", duration: 5000 };
+  }
+
+  // レベル1：単純な操作完了・モード切替・解除（3秒）
+  return { type: "toast", duration: 3000 };
+}
+
+function toast(msg, opt) {
+  const cleanedMsg = String(msg || "").replace(/（[^）]*自動[^）]*）/g, "").replace(/自動(?:ON|OFF|オン|オフ)/gi, "").trim();
+  const level = classifyToastLevel(cleanedMsg, opt);
+
+  if (level.type === "alert") {
+    const t = document.getElementById("toast");
+    if (t) {
+      clearTimeout(t._tm);
+      t.style.display = "none";
+    }
+    showCustomAlert(cleanedMsg);
+    return;
+  }
+
   const t = document.getElementById("toast");
   if (!t) return;
-  const cleanedMsg = String(msg || "").replace(/（[^）]*自動[^）]*）/g, "").replace(/自動(?:ON|OFF|オン|オフ)/gi, "").trim();
   t.textContent = cleanedMsg;
   t.style.display = "block";
   clearTimeout(t._tm);
-  t._tm = setTimeout(() => { t.style.display = "none"; }, 5000);
+  t._tm = setTimeout(() => { t.style.display = "none"; }, level.duration);
 }
 
 function toggleMarkMode(mode) {
