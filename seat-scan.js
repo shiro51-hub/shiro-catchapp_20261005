@@ -1512,6 +1512,9 @@ async function runOcr() {
   const f = document.getElementById("ocrFile").files[0];
   if (!f) { toast("上の枠をタップして写真を選択してください"); return; }
   const rawModel = getActiveSharedModelInfo().modelId;
+  const model = (typeof window.sanitizeGeminiModelId === "function"
+    ? window.sanitizeGeminiModelId(typeof window.getActualModelName === "function" ? window.getActualModelName(rawModel) : rawModel)
+    : String(rawModel || "").replace(/[（(].*$/, "").trim().toLowerCase());
   const model = window.getActualModelName ? window.getActualModelName(rawModel) : rawModel;
   const btn = document.getElementById("ocrBtn");
   const closeBtn = document.getElementById("ocrCloseBtn");
