@@ -2053,6 +2053,60 @@ function clearAutoPlacedShopBlocksInSlot(slot) {
   return removedSeats;
 }
 
+// 一部が削られて半端（actualLen < size）になった手動店取り枠の残骸を回収する
+function purgeBrokenManualShopBlocksInSlot(slot) {
+  const s = slot || getCur();
+  const blocks = getPlacedShopBlocks(s);
+  const brokenBlocks = blocks.filter(blk => !blk.autoPlaced && !blk.splitGroupId && blk.actualLen < blk.size);
+  brokenBlocks.forEach(blk => removeShopBlockById(s, blk.blockId));
+  return brokenBlocks;
+}
+
+// 指定した座席範囲に重なる「自動配置された店取り枠」を特定する
+function findOverlappingAutoShopBlocks(slot, targets) {
+  const s = slot || getCur();
+  const hitIds = new Set();
+  (targets || []).forEach(({ bIdx, sk, index }) => {
+    const b = (s.boats || [])[bIdx];
+    const c = b && b[sk] ? b[sk][index] : null;
+    if (c && isShopSeat(c) && c.blockId && !c.holderId && c.autoPlaced) {
+      hitIds.add(String(c.blockId));
+    }
+  });
+  const result = [];
+  const seen = new Set();
+  hitIds.forEach(bid => {
+    const blk = findShopBlockById(bid, s);
+    if (blk && !seen.has(String(blk.blockId))) {
+      seen.add(String(blk.blockId));
+      result.push(blk);
+    }
+  });
+  return result;
+}
+
+// 指定した座席範囲に重なる「手動で確保した店取り枠（●）」を特定する
+function findOverlappingManualShopBlocks(slot, targets) {
+  const s = slot || getCur();
+  const hitIds = new Set();
+  (targets || []).forEach(({ bIdx, sk, index }) => {
+    const b = (s.boats || [])[bIdx];
+    const c = b && b[sk] ? b[sk][index] : null;
+    if (c && isShopSeat(c) && c.blockId && !c.holderId && !c.autoPlaced) {
+      hitIds.add(String(c.blockId));
+    }
+  });
+  const result = [];
+  const seen = new Set();
+  hitIds.forEach(bid => {
+    const blk = findShopBlockById(bid, s);
+    if (blk && !seen.has(String(blk.blockId))) {
+      seen.add(String(blk.blockId));
+      result.push(blk);
+    }
+  });
+  return result;
+}
 // 座席表に置かれている「複数人分の荷物グループ（bagGroupIdあり）」を一覧取得
 function getPlacedBagGroups(slot) {
   const s = slot || getCur();
@@ -2279,6 +2333,9 @@ function removeExcessShopBlocksBySize(size) {
 // 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン（最大人数最優先・片舷超え半分分割対応）
 function computeMultiShopPlacementOnSlot(targetSlot) {
   clearAutoPlacedShopBlocksInSlot(targetSlot);
+  purgeBrokenManualShopBlocksInSlot(targetSlot);
+
+  const frameSummary = getShopFrameSummary(targetSlot);
 
   const frameSummary = getShopFrameSummary(targetSlot);
   const multiFrames = frameSummary
@@ -3818,7 +3875,13 @@ function handleSeatClick(bIdx, sk, idx) {
       const alreadyCnt = countAssignedSeatsForGuest(g.id);
       if (alreadyCnt >= Number(g.count)) { toast(`${g.name}様はすでに全員分（${g.count}名）配置済みです`); return; }
 
+      const hitManualBlocks = findOverlappingManualShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
+      const hitAutoBlocks = findOverlappingAutoShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
+      const hasAnyAutoBefore = countAutoPlacedShopBlocks(curSlot) > 0;
+
       const applyCustomSingleSeat = (slotObj) => {
+        hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
+        hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -3830,6 +3893,8 @@ function handleSeatClick(bIdx, sk, idx) {
       };
 
       const afterCnt = alreadyCnt + 1;
+      const shouldRebalanceOnCustom = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || (afterCnt >= Number(g.count) && hasAnyAutoBefore);
+
       const execCustomGuestSeat = (shouldRebalance) => {
         pushUndo(`${g.name}様の個別1席配置`);
         applyCustomSingleSeat(curSlot);
@@ -3841,20 +3906,45 @@ function handleSeatClick(bIdx, sk, idx) {
           selectGuestForSeatAssignment(null);
           save();
           render();
-          if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
+          if (rebalRes && !rebalRes.ok) {
+            toast(`${g.name}様（全${g.count}名）を確定しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+          } else if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様（全${g.count}名）を確定し、複数枠を自動再配置しました`);
           } else {
             toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
           }
         } else {
           save();
           render();
-          toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+          if (rebalRes && !rebalRes.ok) {
+            toast(`${g.name}様：${afterCnt}/${g.count}名 配置（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+          } else if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${g.name}様：${afterCnt}/${g.count}名 配置し、複数枠を自動再配置しました`);
+          } else {
+            toast(`${g.name}様：${afterCnt}/${g.count}名 配置（残り ${g.count - afterCnt}名）`);
+          }
         }
       };
 
-      const simCheck = (afterCnt >= Number(g.count))
-        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomSingleSeat)
+      if (hitManualBlocks.length > 0) {
+        const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
+        const simManual = JSON.parse(JSON.stringify(curSlot));
+        applyCustomSingleSeat(simManual);
+        const simManualRes = computeMultiShopPlacementOnSlot(simManual);
+        const manualWarnMsg = simManualRes.ok
+          ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの席に ${g.name}様 を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
+          : `手動で確保していた「${frameNames}」と人数が合いません。\nさらに他に空き席がないため「${simManualRes.unplacedSizes.join("・")}」が再配置できなくなりますが、このまま配置しますか？`;
+        showCustomConfirm(manualWarnMsg, () => execCustomGuestSeat(true));
+        return;
+      }
+
+      const simCheck = shouldRebalanceOnCustom
+        ? (() => {
+            const sCopy = JSON.parse(JSON.stringify(curSlot));
+            applyCustomSingleSeat(sCopy);
+            const r = computeMultiShopPlacementOnSlot(sCopy);
+            return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
+          })()
         : { active: false, canRebalance: true, unplacedSizes: [] };
 
       if (simCheck.active && !simCheck.canRebalance) {
@@ -3972,8 +4062,10 @@ function handleSeatClick(bIdx, sk, idx) {
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-   // 「■ 荷物」を直接タップした場合は上の空席へスライドせず、その荷物の位置にそのまま確定する
-    if (!tappedBagDirectly) {
+   const tappedManualShopDirectly = Boolean(cur && isShopSeat(cur) && cur.blockId && !cur.holderId && !cur.autoPlaced);
+
+    // 「■ 荷物」または「手動の店取り枠」を直接タップした場合は上の空席へスライドせず、その位置にそのまま確定する
+    if (!tappedBagDirectly && !tappedManualShopDirectly) {
       const hasObstacleInRange = (startPos) => {
         for (let i = startPos; i < startPos + cnt; i++) {
           const cell = curSlot.boats[bIdx][sk][i];
@@ -4001,7 +4093,16 @@ function handleSeatClick(bIdx, sk, idx) {
       toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由配置」に切り替えてください`); return;
     }
 
+    const targetCoords = [];
+    for (let i = st; i < st + cnt; i++) targetCoords.push({ bIdx, sk, index: i });
+    const hitManualBlocks = findOverlappingManualShopBlocks(curSlot, targetCoords);
+    const hitAutoBlocks = findOverlappingAutoShopBlocks(curSlot, targetCoords);
+    const hasAnyAutoBefore = countAutoPlacedShopBlocks(curSlot) > 0;
+    const shouldRebalanceOnGroup = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || hasAnyAutoBefore;
+
     const applyGroupPlacementToSlot = (slotObj) => {
+      hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
+      hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       removeGuestFromSlot(slotObj, g.id);
       const targetArr = slotObj.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
@@ -4016,9 +4117,16 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyGroupPlacementToSlot);
+    const simCheck = shouldRebalanceOnGroup
+      ? (() => {
+          const sCopy = JSON.parse(JSON.stringify(curSlot));
+          applyGroupPlacementToSlot(sCopy);
+          const r = computeMultiShopPlacementOnSlot(sCopy);
+          return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
+        })()
+      : { active: false, canRebalance: true, unplacedSizes: [] };
 
-   const execAssignGuestGroup = () => {
+    const execAssignGuestGroup = () => {
       const affectedBagGroups = new Map();
       for (let i = st; i < st + cnt; i++) {
         const prevCell = curSlot.boats[bIdx][sk][i];
@@ -4049,7 +4157,9 @@ function handleSeatClick(bIdx, sk, idx) {
       const sameSurnameNote = sameSurnameHit
         ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
         : "";
-      if (rebalRes && rebalRes.placedCount > 0) {
+      if (rebalRes && !rebalRes.ok) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
+      } else if (rebalRes && rebalRes.placedCount > 0) {
         toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${sameSurnameNote}`);
       } else if (decreasedSummaries.length > 0) {
         const s = decreasedSummaries[0];
@@ -4063,6 +4173,15 @@ function handleSeatClick(bIdx, sk, idx) {
         checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
       });
     };
+
+    if (hitManualBlocks.length > 0) {
+      const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
+      const manualWarnMsg = simCheck.canRebalance
+        ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの場所に ${g.name}様(${cnt}名) を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
+        : `手動で確保していた「${frameNames}」と人数が合いません。\nさらに他に空き席がないため「${simCheck.unplacedSizes.join("・")}」が再配置できなくなりますが、このまま配置しますか？`;
+      showCustomConfirm(manualWarnMsg, execAssignGuestGroup);
+      return;
+    }
 
     let bagCount = 0;
     let manualShopCount = 0;
