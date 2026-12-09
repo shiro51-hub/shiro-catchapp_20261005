@@ -100,30 +100,61 @@ window.getAiModelList = function() {
 };
 window.AI_MODEL_LIST = window.getAiModelList();
 
-// 選択文字列から正式なモデルIDを確定する
-window.getActualModelName = function(modelValue) {
-    if (!modelValue) return 'gemini-3.8-flash';
-    const clean = String(modelValue).trim().toLowerCase();
-    const list = window.getAiModelList();
+// 表示ラベルやカッコ付きの文字列から、API送信用の純粋なモデルIDだけを抽出・整形する
+window.sanitizeGeminiModelId = function(rawVal) {
+    if (!rawVal) return '';
+    let s = String(rawVal).trim();
 
-    const found = list.find(m => 
-        m.value.toLowerCase() === clean || 
-        m.id.toLowerCase() === clean ||
-        m.label.toLowerCase().includes(clean)
-    );
-    if (found) return found.id;
+    // "models/" プレフィックスがあれば除去
+    s = s.replace(/^models\//i, '').trim();
 
-    if (clean.startsWith('gemini-')) return clean;
-    if (clean.includes('hydrogen')) return 'gemini-4-hydrogen';
-    if (clean.includes('3.5')) return 'gemini-3.5-flash';
-    if (clean.includes('3.6')) return 'gemini-3.6-flash';
-    if (clean.includes('3.7')) return 'gemini-3.7-flash';
-    if (clean.includes('3.8')) return 'gemini-3.8-flash';
-    if (clean.includes('argon') || clean.includes('4')) return 'gemini-4-argon';
+    // 全角・半角カッコ以降の説明文を除去（例: "Gemini 3.8 Flash（最新）" -> "Gemini 3.8 Flash"）
+    s = s.replace(/[（(].*$/, '').trim();
 
-    return 'gemini-3.8-flash';
+    // "gemini-..." 形式のモデルIDが文字列内にあれば抽出
+    const lower = s.toLowerCase();
+    const matchId = lower.match(/gemini-[a-z0-9.\-_]+/);
+    if (matchId) {
+        return matchId[0];
+    }
+
+    // "Gemini 3.8 Flash" のようにスペース区切りで書かれている場合の変換
+    const normalized = lower
+        .replace(/[^a-z0-9.\s_-]/g, ' ')
+        .trim()
+        .replace(/\s+/g, '-');
+
+    return normalized;
 };
 
+// 選択文字列から正式なモデルIDを確定する
+window.getActualModelName = function(modelValue) {
+    if (!modelValue) return 'gemini-4-hydrogen';
+    const rawStr = String(modelValue).trim();
+    const clean = rawStr.toLowerCase();
+    const list = window.getAiModelList();
+
+    const found = list.find(m =>
+        m.value.toLowerCase() === clean ||
+        m.id.toLowerCase() === clean ||
+        m.label.toLowerCase() === clean ||
+        m.label.toLowerCase().includes(clean)
+    );
+    if (found) {
+        return window.sanitizeGeminiModelId(found.id) || found.id;
+    }
+
+    const sanitized = window.sanitizeGeminiModelId(rawStr);
+    if (sanitized.startsWith('gemini-')) return sanitized;
+    if (sanitized.includes('hydrogen')) return 'gemini-4-hydrogen';
+    if (sanitized.includes('3.5')) return 'gemini-3.5-flash';
+    if (sanitized.includes('3.6')) return 'gemini-3.6-flash';
+    if (sanitized.includes('3.7')) return 'gemini-3.7-flash';
+    if (sanitized.includes('3.8')) return 'gemini-3.8-flash';
+    if (sanitized.includes('argon') || sanitized.includes('4')) return 'gemini-4-argon';
+
+    return sanitized || 'gemini-4-hydrogen';
+};
 // 利用可能AIモデルの自動・手動チェック（無料枠のRPDを消費しないメタデータ取得）
 window.checkNewGeminiModels = async function(apiKey, forceCheck = false, includeIgnored = false) {
     const cleanKey = (apiKey || '').replace(/[\s\r\n ]/g, '');
@@ -198,11 +229,12 @@ window.addCustomAiModel = function(modelObj) {
         customModels = JSON.parse(localStorage.getItem('fishing_custom_ai_models') || '[]');
     } catch (e) {}
 
-    if (!customModels.some(m => m.id.toLowerCase() === targetId)) {
+    const cleanId = window.sanitizeGeminiModelId ? (window.sanitizeGeminiModelId(modelObj.id) || modelObj.id) : modelObj.id;
+    if (!customModels.some(m => m.id.toLowerCase() === cleanId.toLowerCase())) {
         customModels.push({
             label: modelObj.displayName,
-            value: modelObj.id,
-            id: modelObj.id
+            value: cleanId,
+            id: cleanId
         });
         localStorage.setItem('fishing_custom_ai_models', JSON.stringify(customModels));
     }
@@ -281,15 +313,18 @@ async function _sendSingleGeminiRequest({
         throw new Error('APIキーが設定されていません。設定画面の「システム」からGemini APIキーを入力してください。');
     }
 
+    const resolvedModelId = window.getActualModelName(targetModelId);
+
     if (typeof onStatusUpdate === 'function') {
-        onStatusUpdate(`【${targetModelId}】で解析を開始中...`);
+        onStatusUpdate(`【${resolvedModelId}】で解析を開始中...`);
     }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModelId}:generateContent?key=${cleanKey}`;
+        try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${resolvedModelId}:generateContent?key=${cleanKey}`;
         
         const parts = [{ text: prompt }];
         if (base64Image) {
@@ -322,19 +357,19 @@ async function _sendSingleGeminiRequest({
                 const errJson = JSON.parse(errText);
                 if (errJson.error?.message) errMsg = errJson.error.message;
             } catch (e) {}
-            throw new Error(`【${targetModelId} エラー】: ${errMsg}`);
+            throw new Error(`【${resolvedModelId} エラー】: ${errMsg}`);
         }
 
         const data = await res.json();
         const outText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!outText) throw new Error(`【${targetModelId}】から応答本文が得られませんでした`);
+        if (!outText) throw new Error(`【${resolvedModelId}】から応答本文が得られませんでした`);
         
         return outText;
 
     } catch (err) {
         clearTimeout(timer);
         if (err.name === 'AbortError') {
-            throw new Error(`【${targetModelId}】の応答がタイムアウトしました。通信環境を確認してください。`);
+            throw new Error(`【${resolvedModelId}】の応答がタイムアウトしました。通信環境を確認してください。`);
         }
         throw err;
     }
