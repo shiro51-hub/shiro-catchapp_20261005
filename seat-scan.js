@@ -1511,7 +1511,8 @@ async function runOcr() {
   if (!key) { toast("先に設定からAPIキーを入力してください"); return; }
   const f = document.getElementById("ocrFile").files[0];
   if (!f) { toast("上の枠をタップして写真を選択してください"); return; }
-  const model = getActiveSharedModelInfo().modelId;
+  const rawModel = getActiveSharedModelInfo().modelId;
+  const model = window.getActualModelName ? window.getActualModelName(rawModel) : rawModel;
   const btn = document.getElementById("ocrBtn");
   const closeBtn = document.getElementById("ocrCloseBtn");
   const spinnerBox = document.getElementById("ocrSpinnerBox");
