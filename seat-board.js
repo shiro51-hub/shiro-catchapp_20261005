@@ -4058,9 +4058,10 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
 
-  if (state.menuCollapsed) {
+ if (state.menuCollapsed) {
+    const privPos = `${i + 1}`;
     if (!isSelectableInPrivacyMode(c)) {
-      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${pos}</div></button>`;
+      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
     }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
@@ -4073,11 +4074,11 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       const sym = isAuto ? "○" : "●";
       let cls = `seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
     }
     let cls = `seat priv-open${brkCls}`;
     if (h) cls += " " + h;
-    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
   }
 
   const brk = getGroupBracketInfo(seatsArr, i, sk);
