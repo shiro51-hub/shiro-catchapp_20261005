@@ -3145,6 +3145,7 @@ function deleteSeatAt(bIdx, sk, index) {
       toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
     }
   });
+}
 
 function canFitAll(boatsSnap, unplaced) {
   if (!unplaced || unplaced.length === 0) return true;
