@@ -883,12 +883,12 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 18px rgba(125, 211, 252, 0.22) !important;
       }
 
-     /* 27号船（モスグリーン系：落ち着いた深い苔緑ベース＋中央の明るさと彩度をアップ） */
+    /* 27号船（エメラルドグリーン系：両端は深めの青緑＋中央少し明るめで視認性確保） */
       .ov-card.card-27,
       .single-boat-frame.frame-27 {
-        background: linear-gradient(90deg, #1b331d 0%, #264728 14%, #4f8f3d 38%, #4f8f3d 62%, #264728 86%, #1b331d 100%) !important;
-        border: 2px solid #86efac !important;
-        box-shadow: inset 0 0 18px rgba(134, 239, 172, 0.2) !important;
+        background: linear-gradient(90deg, #0c2e28 0%, #115e4b 14%, #10b981 38%, #10b981 62%, #115e4b 86%, #0c2e28 100%) !important;
+        border: 2px solid #6ee7b7 !important;
+        box-shadow: inset 0 0 18px rgba(110, 231, 183, 0.22) !important;
       }
 
       /* 25号船（モスグリーン系：落ち着いた深い苔緑ベース＋中央明るめ） */
