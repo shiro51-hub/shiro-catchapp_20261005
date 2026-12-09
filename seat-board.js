@@ -587,18 +587,18 @@ let shopLongPressFired = false;
       }
       .priv-slot-cnt {
         position: absolute !important;
-        left: calc(50% + 16px) !important;
+        left: calc(50% + 18px) !important;
         top: 50% !important;
         transform: translateY(-50%) !important;
-        font-size: 16.5px !important;
+        font-size: 25px !important;
         font-weight: 400 !important;
         line-height: 1 !important;
         white-space: nowrap !important;
         pointer-events: none !important;
       }
       .mini-seat .priv-slot-cnt {
-        left: calc(50% + 13px) !important;
-        font-size: 14px !important;
+        left: calc(50% + 14px) !important;
+        font-size: 19px !important;
       }
       .priv-auto-slot .priv-slot-cnt {
         color: #a7f3d0 !important;
