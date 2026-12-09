@@ -948,14 +948,72 @@ let shopLongPressFired = false;
         border-color: rgba(217, 119, 6, 0.72) !important;
       }
 
-      /* 仮席取り席のフォントサイズを確定したお客さんの名前と同じサイズに統一（既存フォント・通常ウェイト維持） */
+     /* 個別船（通常モード）の全座席：全体表示と同じく高さを74pxに完全統一し、左端に席番号を固定 */
+      .seat {
+        position: relative !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        height: 74px !important;
+        min-height: 74px !important;
+        max-height: 74px !important;
+        padding: 6px 10px !important;
+        box-sizing: border-box !important;
+      }
+      .seat .s-pos {
+        position: static !important;
+        inset: auto !important;
+        left: auto !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 28px !important;
+        min-width: 28px !important;
+        flex: 0 0 28px !important;
+        text-align: left !important;
+        font-size: 17px !important;
+        font-variant-numeric: tabular-nums !important;
+        line-height: 1.1 !important;
+      }
+      .seat .s-main-col {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 3px !important;
+        text-align: center !important;
+      }
+      .seat .s-name {
+        width: 100% !important;
+        text-align: center !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      .seat .s-badges {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-wrap: nowrap !important;
+        gap: 4px !important;
+        margin-top: 0 !important;
+      }
+
+      /* 仮席取り席のフォントサイズ・位置を確定したお客さんの名前と統一 */
       .seat.shop .s-shop-line {
         display: flex !important;
         align-items: center !important;
-        justify-content: flex-start !important;
-        width: 100% !important;
-        padding-left: 14px !important;
-        padding-right: 10px !important;
+        justify-content: center !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        padding: 0 4px !important;
         box-sizing: border-box !important;
         font-size: inherit !important;
         font-weight: 400 !important;
@@ -4056,7 +4114,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
 }
 
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
-  const pos = i === 0 ? "1 (ミヨシ)" : (i === tot - 1 ? `${i + 1} (オオドモ)` : `${i + 1}`);
+  const pos = `${i + 1}`;
 
  if (state.menuCollapsed) {
     const privPos = `${i + 1}`;
@@ -4082,12 +4140,12 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   }
 
   const brk = getGroupBracketInfo(seatsArr, i, sk);
-  let cls = "seat", body = `<div class="s-name s-empty">空席</div>`;
+  let cls = "seat", body = `<div class="s-main-col"><div class="s-name s-empty">空席</div></div>`;
   if (brk) cls += ` ${brk.cls}`;
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
-      body = `<div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div>`;
+      body = `<div class="s-main-col"><div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div></div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
       if (isAutoPlacedShopSeat(c)) cls += " is-auto-shop";
@@ -4113,20 +4171,19 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
       const seatCleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
       const bdg = seatCleanNote ? seatCleanNote.split("/").map(n => `<span class="badge">${n.trim()}</span>`).join("") : "";
-      body = `<div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}`;
+      body = `<div class="s-main-col"><div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}</div>`;
     }
   } else if (h) {
     cls += " " + h;
     if (h === "fit-shop-ok") {
-      body = `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 確保OK</div>`;
+      body = `<div class="s-main-col"><div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 確保OK</div></div>`;
     } else {
-      body = h === "fit-ok" ? `<div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 案内OK</div>` : `<div class="s-warn-msg">この配置だと後続グループが並んで座れません</div>`;
+      body = h === "fit-ok" ? `<div class="s-main-col"><div class="s-name" style="color:#6ee7b7;font-size:17px;">+ 案内OK</div></div>` : `<div class="s-main-col"><div class="s-warn-msg">この配置だと後続グループが並んで座れません</div></div>`;
     }
   }
   const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
   return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div>${body}</button>`;
 }
-
 function render() {
   installModeAutoOffHooks();
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
