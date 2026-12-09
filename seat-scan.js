@@ -567,7 +567,9 @@ function startWithDraft() {
   cur.step = "seats";
   cur.view = cur.boats.length === 1 ? cur.boats[0].name : "overview";
   save(); render();
-  toast(`「${cur.fish}」の配船を確定し、座席表を開始しました`);
+  if (!alertIfSlotSeatDeficit(cur)) {
+    toast(`「${cur.fish}」の配船を確定し、座席表を開始しました`);
+  }
 }
 
 function resetAllNewDay() {
@@ -1239,9 +1241,12 @@ function addGuest() {
   targetSlot.guests.push({ id: makeUniqueId("add"), name, nameUnknown: false, subText, count, note, cancelled: false, row: nextRow, col: 0 });
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
-  save(); render();
+ save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("addModal"); toast(`【${fish}】に ${name}様を追加しました`);
+  closeModal("addModal");
+  if (!alertIfSlotSeatDeficit(targetSlot)) {
+    toast(`【${fish}】に ${name}様を追加しました`);
+  }
 }
 
 function openEdit(id) {
@@ -1299,7 +1304,13 @@ function toggleCancelGuest() {
   } else {
     pushUndo(`${displayName}様のキャンセル解除`);
     found.guest.cancelled = false;
-    toast(`${displayName} 様のキャンセルを解除しました`);
+    save(); render();
+    if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+    closeModal("editModal");
+    if (!alertIfSlotSeatDeficit(found.slot)) {
+      toast(`${displayName} 様のキャンセルを解除しました`);
+    }
+    return;
   }
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
@@ -1396,7 +1407,10 @@ function saveEdit() {
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
-  if (found.fish === nextFish) toast("変更を保存しました");
+  const checkSlot = state.fishData[nextFish];
+  if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
+    toast("変更を保存しました");
+  }
 }
 
 function delGuest() {

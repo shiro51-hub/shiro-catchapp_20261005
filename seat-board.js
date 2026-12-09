@@ -1227,16 +1227,71 @@ let shopLongPressFired = false;
         color: #e2e8f0;
         border: 1.5px solid #64748b;
       }
-      .ym-confirm-btn.ok {
-        background: #09152b;
-        color: #ffffff;
-        border: 2px solid #facc15;
-      }
-      #ymConfirmBackdrop.is-alert-only .ym-confirm-box {
-        border-color: #f87171;
-      }
       #ymConfirmBackdrop.is-alert-only #ymConfirmCancelBtn {
         display: none !important;
+      }
+
+      /* 残席・過不足メーター（常に現在の総座席数と予約人数の過不足を一目で確認） */
+      .cap-status-meter {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        margin: 0 0 8px !important;
+        padding: 7px 12px !important;
+        border-radius: 10px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.3 !important;
+        background: rgba(15, 23, 42, 0.86) !important;
+        border: 1px solid rgba(148, 163, 184, 0.45) !important;
+        color: #e2e8f0 !important;
+      }
+      .cap-status-meter.is-short {
+        background: rgba(127, 29, 29, 0.48) !important;
+        border: 1.5px solid #f87171 !important;
+        color: #fecaca !important;
+      }
+      .cap-status-meter.is-exact {
+        border-color: rgba(52, 211, 153, 0.65) !important;
+        color: #d1fae5 !important;
+      }
+      .cap-status-badge {
+        padding: 2px 9px !important;
+        border-radius: 999px !important;
+        font-size: 14.5px !important;
+        white-space: nowrap !important;
+        background: rgba(56, 189, 248, 0.16) !important;
+        color: #7dd3fc !important;
+        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+      }
+      .cap-status-meter.is-short .cap-status-badge {
+        background: rgba(239, 68, 68, 0.32) !important;
+        color: #ffffff !important;
+        border-color: #fca5a5 !important;
+      }
+      .cap-status-meter.is-exact .cap-status-badge {
+        background: rgba(16, 185, 129, 0.22) !important;
+        color: #6ee7b7 !important;
+        border-color: rgba(52, 211, 153, 0.55) !important;
+      }
+      .seat-edit-toggle-large.is-deficit-pulse {
+        border: 2px solid #f87171 !important;
+        box-shadow: 0 0 12px rgba(248, 113, 113, 0.55) !important;
+      }
+      .single-reserve-bar {
+        margin-top: 8px !important;
+        padding: 7px 10px !important;
+        border-radius: 9px !important;
+        background: rgba(15, 23, 42, 0.62) !important;
+        border: 1px solid rgba(251, 191, 36, 0.42) !important;
+        color: #fde68a !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
       }
 
       /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
@@ -2514,6 +2569,70 @@ function getSlotCapacityBreakdown(slot) {
   };
 }
 
+// 予約総数と船の総定員を比較（荷物は予約客の場所取りのため二重カウントしない）
+function checkSlotSeatDeficit(slot) {
+  const s = slot || getCur();
+  if (!s || s.step !== "seats") return { isShort: false, shortSeats: 0, totalSeats: 0, totalGuests: 0, adjSeats: 0 };
+  const cap = getSlotCapacityBreakdown(s);
+  const totalGuests = getActiveGuests(s).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
+  const diff = cap.totalSeats - totalGuests;
+  return {
+    isShort: diff < 0,
+    shortSeats: diff < 0 ? Math.abs(diff) : 0,
+    totalSeats: cap.totalSeats,
+    totalGuests,
+    adjSeats: Math.max(0, diff)
+  };
+}
+
+function alertIfSlotSeatDeficit(slot) {
+  const s = slot || getCur();
+  const res = checkSlotSeatDeficit(s);
+  if (!res.isShort) return false;
+  toast(
+    `【${s.fish}】の座席数が ${res.shortSeats}席 足りません（船の定員 ${res.totalSeats}席 ／ 予約 ${res.totalGuests}名）\n「釣り座 ＋ / −」で席を増やすか、配船を調整してください`,
+    "alert"
+  );
+  return true;
+}
+
+// 未到着の予約残り人数より「■ 荷物」が多くなった場合の記載漏れ注意チェック
+function checkBagExceedsUnarrivedGuests(slot) {
+  const s = slot || getCur();
+  if (!s) return null;
+  const active = getActiveGuests(s);
+  const unarrivedGuests = active.reduce((acc, g) => {
+    const cnt = getBoardGuestCount(g) || 0;
+    const assigned = countAssignedSeatsForGuestInSlot(s, g.id);
+    return acc + Math.max(0, cnt - assigned);
+  }, 0);
+  const cap = getSlotCapacityBreakdown(s);
+  if (cap.bagSeats > unarrivedGuests) {
+    return { bagSeats: cap.bagSeats, unarrivedGuests };
+  }
+  return null;
+}
+
+// 同じ船に同姓のお客様がすでに配置されているかチェック
+function findSameSurnameOnBoat(slot, bIdx, guest) {
+  if (!slot || !guest || typeof extractSurnameKey !== "function") return null;
+  const targetKey = extractSurnameKey(guest.name);
+  if (!targetKey) return null;
+  const boat = (slot.boats || [])[bIdx];
+  if (!boat) return null;
+  const foundNames = new Set();
+  ["leftSeats", "rightSeats"].forEach(sk => {
+    (boat[sk] || []).forEach(c => {
+      if (c && c.type === "ASSIGNED" && String(c.guestId) !== String(guest.id)) {
+        if (extractSurnameKey(c.name) === targetKey) {
+          foundNames.add(String(c.name || "").replace(/\(分\)$/, ""));
+        }
+      }
+    });
+  });
+  return foundNames.size > 0 ? { boatName: boat.name, names: [...foundNames] } : null;
+}
+
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc) {
   const curSlot = getCur();
@@ -2529,7 +2648,11 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     clearAutoPlacedShopBlocksInSlot(simSlot);
   }
 
-  // 1. 総座席数・確定済・荷物・手動店取り・残り純粋空き席の整合性を最初にチェック
+  // 1. まず船全体の総座席数が予約合計人数を下回っていないかチェック（荷物は予約客の場所取りのため二重加算しない）
+  if (alertIfSlotSeatDeficit(simSlot)) {
+    return;
+  }
+
   const cap = getSlotCapacityBreakdown(simSlot);
   const frameSummary = getShopFrameSummary(simSlot);
 
@@ -2548,24 +2671,11 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   });
   const totalMultiSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
 
-  // これから来る1名様分の残り人数（単独の1人分荷物で押さえ済みの分を差し引いた純粋な残り1名枠）
-  const singleItem = frameSummary.find(item => item.size === 1);
-  const rawSingleRem = singleItem ? singleItem.remGroups : 0;
-  const singleBags = countSingleBagSeatsInSlot(simSlot);
-  const remainingSingleGuests = Math.max(0, rawSingleRem - singleBags);
-
-  // これから来る全お客さんの必要席数（複数枠 ＋ 残り1名枠）
-  const totalIncomingNeeded = totalMultiSlotsNeeded + remainingSingleGuests;
-
   if (cap.emptySeats < totalMultiSlotsNeeded) {
-    toast(`空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - cap.emptySeats}席 不足しています`);
-    return;
-  }
-
-  if (cap.emptySeats < totalIncomingNeeded) {
-    const shortSeats = totalIncomingNeeded - cap.emptySeats;
-    const totalNeededSeats = cap.totalSeats + shortSeats;
-    toast(`座席数が ${shortSeats}席 足りません（船の定員 ${cap.totalSeats}席 ／ 必要 ${totalNeededSeats}席）\n席を増やすか、荷物を減らしてください`);
+    toast(
+      `空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - cap.emptySeats}席 不足しています\n手動の仮席取りや確定配置を見直してください`,
+      "alert"
+    );
     return;
   }
   // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
@@ -2853,11 +2963,9 @@ function classifyToastLevel(cleanedMsg, opt) {
   if (typeof opt === "number" && opt > 0) return { type: "toast", duration: opt };
 
   // レベル3：警告・エラー・入力不備・操作不可（OKボタン押下まで消えない）
-  const isAlert =
-    /(?:足りません|不足しています|達しています|必要です|できません|置けません|ありません|見つかりませんでした|未確定|読み取れませんでした|入力してください|選択してください|選んでください|読み込まれていません|すでに全員分|すでに座席確定済み|すでに荷物が置かれている|店取りが入っている席|確定済みの席|キャンセル済みの予約|連続した○がありません|配置できません|入りきりません)/.test(cleanedMsg) &&
-    !/(?:してください|選びますか)/.test(cleanedMsg.replace(/(?:入力してください|選択してください|選んでください)/g, ""));
+  const isHardError = /(?:足りません|不足しています|達しています|必要です|できません|置けません|ありません|見つかりませんでした|未確定|読み取れませんでした|入力してください|選択してください|選んでください|読み込まれていません|すでに全員分|すでに座席確定済み|すでに荷物が置かれている|店取りが入っている席|確定済みの席|キャンセル済みの予約|連続した○がありません|配置できません|入りきりません|超えています|未配置：)/.test(cleanedMsg);
 
-  if (isAlert) return { type: "alert" };
+  if (isHardError) return { type: "alert" };
 
   // レベル2：次の操作を促す案内・選択中のガイド・配置結果報告（5秒）
   const isNextActionGuide = /(?:してください|選びますか|選択中|を選択：)/.test(cleanedMsg);
@@ -3033,9 +3141,10 @@ function deleteSeatAt(bIdx, sk, index) {
   showCustomConfirm(`${b.name} ${sideLabel}${index + 1}番の空席を削除して、後ろの席を1つずつ前へ詰めますか？`, () => {
     pushUndo(`${b.name} ${sideLabel}${index + 1}番を削除`);
     b[sk].splice(index, 1); b[capKey] = b[sk].length; save(); render();
-    toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
+    if (!alertIfSlotSeatDeficit(cur)) {
+      toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
+    }
   });
-}
 
 function canFitAll(boatsSnap, unplaced) {
   if (!unplaced || unplaced.length === 0) return true;
@@ -3583,7 +3692,12 @@ function handleSeatClick(bIdx, sk, idx) {
         resetBagCountToDefault();
         save();
         render();
-        toast(`${total}人分の荷物を配置しました`);
+        const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
+        if (bagWarn) {
+          toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+        } else {
+          toast(`${total}人分の荷物を配置しました`);
+        }
       } else {
         render();
         toast(`どの席を ${total} つ選びますか？（${picked}/${total}席）`);
@@ -3618,7 +3732,12 @@ function handleSeatClick(bIdx, sk, idx) {
       pushUndo("■ 荷物の入力");
       curSlot.boats[bIdx][sk][seatIdx] = newMark;
       save(); render();
-      toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を記録`);
+      const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
+      if (bagWarn) {
+        toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+      } else {
+        toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を記録`);
+      }
     };
     if (cur && isMarkSeat(cur) && cur.type !== "BAG") {
       const oldDesc = formatMarkLabel(cur);
@@ -3925,15 +4044,19 @@ function handleSeatClick(bIdx, sk, idx) {
       selectGuestForSeatAssignment(null);
       save();
       render();
+      const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
+      const sameSurnameNote = sameSurnameHit
+        ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
+        : "";
       if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${sameSurnameNote}`);
       } else if (decreasedSummaries.length > 0) {
         const s = decreasedSummaries[0];
         toast(s.newSize > 0
-          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました`
-          : `${g.name}様(${cnt}名)を確定しました`);
+          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${sameSurnameNote}`
+          : `${g.name}様(${cnt}名)を確定しました${sameSurnameNote}`);
       } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${sameSurnameNote}`);
       }
       decreasedSummaries.forEach(s => {
         checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
@@ -4450,6 +4573,12 @@ function render() {
       .filter(item => item.size >= 2 && item.remGroups > 0)
       .reduce((acc, item) => acc + item.remGroups, 0);
     const existingAutoBlocks = countAutoPlacedShopBlocks(cur);
+    const singleItem = frameSummary.find(item => item.size === 1);
+    const singleRem = singleItem ? singleItem.remGroups : 0;
+    const capInfo = getSlotCapacityBreakdown(cur);
+    const singleReserveBarHtml = singleRem > 0
+      ? `<div class="single-reserve-bar"><span>1名様 残り：<b>${singleRem}名</b></span><span>純粋な空き席：<b>${capInfo.emptySeats}席</b></span></div>`
+      : "";
 
     const autoActionButtonsHtml = existingAutoBlocks > 0
       ? `
@@ -4483,6 +4612,7 @@ function render() {
           <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; margin-left:auto; flex-shrink:0;">閉じる</button>
         </div>
         ${autoActionButtonsHtml}
+        ${singleReserveBarHtml}
         ${buildSplitSwitchHtml()}
         <div class="shop-frame-summary-grid">${cardsHtml}</div>
         ${mismatchNoticeHtml}
@@ -4605,16 +4735,18 @@ function render() {
     }
   }
 
+  const deficitInfo = checkSlotSeatDeficit(cur);
+  const meterCls = deficitInfo.isShort ? "is-short" : (deficitInfo.adjSeats === 0 ? "is-exact" : "");
+  const meterBadge = deficitInfo.isShort
+    ? `⚠ 不足 ${deficitInfo.shortSeats}席`
+    : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席`);
+  const capStatusMeterHtml = !state.menuCollapsed
+    ? `<div class="cap-status-meter ${meterCls}"><span>総定員 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span><span class="cap-status-badge">${meterBadge}</span></div>`
+    : "";
+
   let seatsSectionHtml = "";
   if (cur.view === "overview") {
-    const totalAllocatedSeats = cur.boats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
-    const totalBookedGuests = activeGuests.reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
-    const adjSeats = totalAllocatedSeats - totalBookedGuests;
-    const adjNoteHtml = adjSeats > 0
-      ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;"><span style="display:inline-block; padding:4px 12px; border-radius:999px; font-size:16.5px; font-weight:400; background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(203,213,225,0.45);">調整用 ${adjSeats}席</span></div>`
-      : "";
-
-    seatsSectionHtml = adjNoteHtml + cur.boats.map((b, bi) => {
+    seatsSectionHtml = capStatusMeterHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       return `<div class="ov-card ${code ? `card-${code}` : ""}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
@@ -4622,10 +4754,11 @@ function render() {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
     const b = cur.boats[bi], code = getBoatCode(b.name);
+    const pulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
     const seatAdjustBar = state.menuCollapsed
       ? ""
-      : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : "釣り座 ＋ / −"}</button></div>`;
-    seatsSectionHtml = `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
+      : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''} ${pulseCls}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : (deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −")}</button></div>`;
+    seatsSectionHtml = capStatusMeterHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
