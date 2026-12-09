@@ -1515,7 +1515,6 @@ async function runOcr() {
   const model = (typeof window.sanitizeGeminiModelId === "function"
     ? window.sanitizeGeminiModelId(typeof window.getActualModelName === "function" ? window.getActualModelName(rawModel) : rawModel)
     : String(rawModel || "").replace(/[（(].*$/, "").trim().toLowerCase());
-  const model = window.getActualModelName ? window.getActualModelName(rawModel) : rawModel;
   const btn = document.getElementById("ocrBtn");
   const closeBtn = document.getElementById("ocrCloseBtn");
   const spinnerBox = document.getElementById("ocrSpinnerBox");
