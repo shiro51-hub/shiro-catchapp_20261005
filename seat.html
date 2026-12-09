@@ -95,6 +95,13 @@
         <button type="button" class="modal-close-lg" onclick="closeModal('setupModal')">✕ 閉じる</button>
       </div>
 
+      <style>
+        #settingsTabsBar .set-tab:not(.active) {
+          border: 2px solid #cbd5e1 !important;
+          color: #f1f5f9 !important;
+          background: rgba(30, 41, 59, 0.7) !important;
+        }
+      </style>
       <div class="set-tabs" id="settingsTabsBar">
         <button type="button" class="set-tab active" data-pane="paneSeatReset" onclick="switchSettingsTab('paneSeatReset')">船席・リセット</button>
         <button type="button" class="set-tab" data-pane="paneAiLink" onclick="switchSettingsTab('paneAiLink')">AI・連携</button>
