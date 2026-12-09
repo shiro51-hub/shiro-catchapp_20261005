@@ -498,68 +498,7 @@ let shopLongPressFired = false;
         outline-offset: -3.5px !important;
       }
 
-     /* プライバシー○×表示（メニュー折りたたみ連動：確定名・名前付き・荷物は×、自動配置枠は○＋何名、それ以外の空き席は○） */
-      .seat.priv-open,
-      .mini-seat.priv-open {
-        background: rgba(15, 23, 42, 0.72) !important;
-        border-color: rgba(148, 163, 184, 0.55) !important;
-      }
-      .seat.priv-auto-slot,
-      .mini-seat.priv-auto-slot {
-        background: rgba(15, 45, 58, 0.78) !important;
-        border-color: rgba(52, 211, 153, 0.65) !important;
-      }
-      .seat.priv-closed,
-      .mini-seat.priv-closed {
-        position: relative !important;
-        background: rgba(15, 23, 42, 0.45) !important;
-        border-color: rgba(100, 116, 139, 0.45) !important;
-        overflow: hidden !important;
-        cursor: default !important;
-      }
-      .priv-open-circle {
-        font-size: 24px !important;
-        font-weight: 400 !important;
-        color: #e2e8f0 !important;
-        line-height: 1 !important;
-        text-align: center !important;
-      }
-      .mini-seat .priv-open-circle {
-        font-size: 18px !important;
-        text-align: center !important;
-      }
-      .priv-auto-wrap {
-        width: 100% !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        text-align: center !important;
-        gap: 3px !important;
-        line-height: 1.15 !important;
-      }
-      .priv-auto-circle {
-        font-size: 24px !important;
-        font-weight: 400 !important;
-        color: #6ee7b7 !important;
-        line-height: 1 !important;
-        text-align: center !important;
-      }
-      .priv-auto-label {
-        font-size: 16.5px !important;
-        font-weight: 400 !important;
-        color: #a7f3d0 !important;
-        line-height: 1.2 !important;
-        text-align: center !important;
-        white-space: nowrap !important;
-      }
-      .mini-seat .priv-auto-inline {
-        flex: 1 1 auto !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items:
-
-/* プライバシー○/●/×表示（丸の位置を1人分と完全一致させ、右脇に人数・連結棒・点線枠を表示） */
+   /* プライバシー○/●/×表示（丸の位置を1人分と完全一致させ、右脇に人数・連結棒・点線枠を表示） */
       .seat.priv-open,
       .mini-seat.priv-open {
         position: relative !important;
@@ -3977,9 +3916,9 @@ function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
 }
 
 function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
- if (state.menuCollapsed) {
+  if (state.menuCollapsed) {
     if (!isSelectableInPrivacyMode(c)) {
-      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${pos}</div></button>`;
+      return `<button type="button" class="mini-seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<span class="mini-seat-num" style="position:relative;z-index:2;">${i + 1}</span><span style="flex:1;"></span></button>`;
     }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
@@ -3990,15 +3929,14 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       const seq = getSeatSequenceInfo(seatsArr, i);
       const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名`;
       const sym = isAuto ? "○" : "●";
-      let cls = `seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
+      let cls = `mini-seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></span></button>`;
     }
-    let cls = `seat priv-open${brkCls}`;
+    let cls = `mini-seat priv-open${brkCls}`;
     if (h) cls += " " + h;
-    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-open-circle">○</div></button>`;
+    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span class="priv-open-circle">○</span></button>`;
   }
-
   const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "mini-seat", txt = "空";
   if (brk) cls += ` ${brk.cls}`;
@@ -4056,7 +3994,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       const sym = isAuto ? "○" : "●";
       let cls = `seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-slot-row"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
     }
     let cls = `seat priv-open${brkCls}`;
     if (h) cls += " " + h;
