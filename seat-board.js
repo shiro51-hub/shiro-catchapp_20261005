@@ -3446,9 +3446,6 @@ function handleSeatClick(bIdx, sk, idx) {
           return;
         }
       }
-      if (blk && !blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
-        seatIdx = blk.indices[0];
-      }
     }
 
     let st = seatIdx;
@@ -4028,9 +4025,6 @@ function handleSeatClick(bIdx, sk, idx) {
             showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, execConfirmExactShopBlock);
           }
           return;
-        }
-        if (!blk.isSplit && blk.bIdx === bIdx && blk.sk === sk && blk.indices.length > cnt) {
-          seatIdx = blk.indices[0];
         }
       }
     }
