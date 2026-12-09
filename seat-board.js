@@ -2336,8 +2336,6 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
   purgeBrokenManualShopBlocksInSlot(targetSlot);
 
   const frameSummary = getShopFrameSummary(targetSlot);
-
-  const frameSummary = getShopFrameSummary(targetSlot);
   const multiFrames = frameSummary
     .filter(item => item.size >= 2 && item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
