@@ -1031,7 +1031,7 @@ function triggerMultiShopAutoFromModal(isRecalc) {
 function renderGuestListModal() {
   ensureGuestCardGradientStyles();
   const cur = getCur();
-  document.getElementById("guestModalTitle").textContent = `${cur.fish} 予約一覧`;
+  document.getElementById("guestModalTitle").textContent = `予約一覧 ${cur.fish}`;
   const body = document.getElementById("guestListModalBody");
 
   body.classList.toggle("is-edit-mode", Boolean(state.guestEditMode));
