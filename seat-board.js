@@ -1294,16 +1294,7 @@ let shopLongPressFired = false;
         gap: 6px !important;
       }
 
-      /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
-      #guestListModalBody .gs-summary,
-      #guestListModalBody .gs-stat,
-      #guestListModalBody .gs-stats,
-      #guestListModalBody .gs-unplaced,
-      #guestListModalBody .gs-total,
-      #guestListModalBody [class*="unplaced"],
-      #guestListModalBody [class*="total-count"] {
-        color: #cbd5e1 !important;
-      }
+      /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグ
     `;
     (document.head || document.documentElement).appendChild(style);
   };
