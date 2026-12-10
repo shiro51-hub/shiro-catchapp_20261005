@@ -433,7 +433,7 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                 ? 'bg-gradient-to-r from-sky-100 via-cyan-100 to-sky-50 dark:from-sky-950/70 dark:via-cyan-950/60 dark:to-slate-800 border-cyan-400 dark:border-cyan-500' 
                 : 'bg-sky-100/70 dark:bg-slate-800/90 border-sky-200 dark:border-sky-700 shadow-2xs'
         }`}>
-            {/* 左側：3段構成（1段目：潮回り＆流れ / 2段目：満干潮時間 / 3段目：旧暦＆若潮からの日数） */}
+            {/* 左側：3段構成（1段目：潮回り＆アンバー潮流 / 2段目：テーマ青統一の満干潮＆残り時間 / 3段目：鍵括弧揃えの旧暦＆若潮） */}
             <div className="flex-1 flex flex-col gap-0.5 min-w-0 pr-1.5">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -442,8 +442,8 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                                 {tideState}
                             </span>
                         )}
-                        <span className="text-base font-black text-sky-700 dark:text-sky-300 flex items-center leading-tight">
-                            <span className="text-lg font-black mr-0.5 text-cyan-600 dark:text-cyan-400">{flowIcon}</span>
+                        <span className="text-base font-black text-amber-600 dark:text-amber-400 flex items-center leading-tight">
+                            <span className="text-lg font-black mr-0.5">{flowIcon}</span>
                             {currentFlow}
                         </span>
                     </div>
@@ -462,11 +462,11 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                                 <span className="text-xl sm:text-2xl font-black tracking-tight text-sky-700 dark:text-sky-300 leading-none">
                                     【{nextEvent.type} {nextEvent.timeStr}】
                                 </span>
-                                <span className="text-xs sm:text-sm font-bold text-sky-600 dark:text-sky-400 ml-0.5">
+                                <span className="text-xs sm:text-sm font-bold text-sky-700 dark:text-sky-300 ml-0.5">
                                     まで
                                 </span>
                             </div>
-                            <span className="text-xl sm:text-2xl font-black tracking-tighter text-blue-600 dark:text-cyan-300 leading-none shrink-0">
+                            <span className="text-xl sm:text-2xl font-black tracking-tighter text-sky-700 dark:text-sky-300 leading-none shrink-0">
                                 {remainingText}
                             </span>
                         </>
@@ -478,37 +478,37 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                 </div>
 
                 {lunarInfo && (
-                    <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 text-center leading-tight pt-1 truncate">
+                    <div className="text-xs sm:text-sm font-bold text-sky-700/75 dark:text-sky-300/75 text-left pl-2.5 leading-tight pt-1 truncate">
                         {lunarInfo.text}
                     </div>
                 )}
             </div>
 
-            {/* 一番右端：正方形に近い枠（上：大きめの月アイコン / 中：和名 / 下：月齢） */}
+            {/* 一番右端：マスいっぱいの大きな月イラスト ＋ 一番下スレスレの和名・月齢1行表示 */}
             {moonInfo && (
-                <div className="flex flex-col items-center justify-center shrink-0 min-w-[64px] pl-2 ml-1 border-l border-sky-300/60 dark:border-slate-700/80 select-none">
-                    {/* 上段：月のアイコン（元の大きいサイズ） */}
-                    <span className="text-2xl sm:text-3xl leading-none filter drop-shadow-xs">
-                        {moonInfo.icon}
-                    </span>
+                <div className="flex flex-col items-center justify-between self-stretch shrink-0 min-w-[68px] pl-2 ml-1 border-l border-sky-300/60 dark:border-slate-700/80 select-none">
+                    {/* 上部：マスいっぱいの二回り大きい月イラスト */}
+                    <div className="flex-1 flex items-center justify-center">
+                        <span className="text-4xl sm:text-5xl leading-none filter drop-shadow-xs">
+                            {moonInfo.icon}
+                        </span>
+                    </div>
 
-                    {/* 中段：和名 */}
-                    <div className="mt-1 flex items-center justify-center">
+                    {/* 最下部スレスレ：和名 ＋ 月齢（1行まとめ） */}
+                    <div className="flex items-center justify-center gap-1 pt-0.5 leading-none">
                         {moonInfo.isPeak ? (
-                            <span className="text-[10px] font-black leading-none px-1.5 py-0.5 rounded bg-amber-200/90 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 shadow-2xs whitespace-nowrap">
+                            <span className="text-[10px] font-black leading-none px-1 py-0.5 rounded bg-amber-200/90 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 shadow-2xs whitespace-nowrap">
                                 {moonInfo.name}
                             </span>
                         ) : (
-                            <span className="text-[10px] font-bold leading-none text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <span className="text-[10px] font-bold leading-none text-sky-800 dark:text-sky-200 whitespace-nowrap">
                                 {moonInfo.name}
                             </span>
                         )}
+                        <span className="text-[11px] font-black text-sky-800 dark:text-sky-200 tracking-tight leading-none">
+                            {moonAge}
+                        </span>
                     </div>
-
-                    {/* 下段：月齢数値 */}
-                    <span className="text-xs font-black text-sky-950 dark:text-sky-200 tracking-tight leading-none mt-1">
-                        {moonAge}
-                    </span>
                 </div>
             )}
         </div>
