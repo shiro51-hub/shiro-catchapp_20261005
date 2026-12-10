@@ -25,38 +25,57 @@ function normalizeParsedSubText(rawSub) {
 }
 
 function parseParsedMemoAndHint(rawNote, rawSub) {
-  const combined = [String(rawNote || ""), String(rawSub || "")].filter(Boolean).join(" ").trim();
-  if (!combined) return { note: "", countHint: null };
+  const noteOnly = String(rawNote || "").trim();
+  if (!noteOnly) return { note: "", countHint: null };
+
+  const subTokens = new Set(
+    normalizeParsedSubText(rawSub)
+      .split(/[\s/／,、]+/)
+      .map(s => s.replace(/[()（）]/g, "").toUpperCase())
+      .filter(Boolean)
+  );
 
   let countHint = null;
   const parts = [];
 
-  const boatSeatMatch = combined.match(/(31|32|27|25)\s*(?:号船|号線)?\s*(?:[／/・,\s]*)?\s*(\d{1,2})\s*席/);
+  const boatSeatMatch = noteOnly.match(/(31|32|27|25)\s*(?:号船|号線)?\s*(?:[／/・,\s]*)?\s*(\d{1,2})\s*席/);
   if (boatSeatMatch) {
     const boatNum = boatSeatMatch[1];
     const seatNum = parseInt(boatSeatMatch[2], 10);
     parts.push(`${boatNum}号船 ${seatNum}席`);
     if (seatNum >= 1 && seatNum <= 15) countHint = seatNum;
   } else {
-    const boatOnlyMatches = [...combined.matchAll(/(?:^|[\s/／,、])(31|32|27|25)(?:\s*(?:号船|号線))?(?=$|[\s/／,、])/g)];
+    const boatOnlyMatches = [...noteOnly.matchAll(/(?:^|[\s/／,、])(31|32|27|25)(?:\s*(?:号船|号線))?(?=$|[\s/／,、])/g)];
     if (boatOnlyMatches.length > 0) {
       const boatLabels = [...new Set(boatOnlyMatches.map(m => `${m[1]}号船`))];
       parts.push(boatLabels.join("・"));
     }
   }
 
-  const cleanedRest = combined
+  const cleanedRest = noteOnly
     .replace(/(31|32|27|25)\s*(?:号船|号線)?\s*(?:[／/・,\s]*)?\s*(\d{1,2})\s*席/g, "")
     .replace(/(?:^|[\s/／,、])(31|32|27|25)(?:\s*(?:号船|号線))?(?=$|[\s/／,、])/g, " ")
-    .replace(/(?:^|[\s/／,、])T(?=$|[\s/／,、])/gi, " ")
+    .replace(/[（(]\s*L\s*[）)]/gi, " ")
     .replace(/[／/・,、]+/g, " / ")
-    .replace(/\s+/g, " ")
-    .replace(/^\s*\/\s*|\s*\/\s*$/g, "")
-    .trim();
+    .split("/")
+    .map(seg =>
+      seg
+        .trim()
+        .split(/\s+/)
+        .filter(tok => {
+          const norm = tok.replace(/[()（）]/g, "").toUpperCase();
+          if (!norm) return false;
+          if (norm === "T" || norm === "L") return false;
+          if (subTokens.has(norm)) return false;
+          return true;
+        })
+        .join(" ")
+    )
+    .filter(Boolean);
 
-  if (cleanedRest && !parts.includes(cleanedRest)) {
-    parts.push(cleanedRest);
-  }
+  cleanedRest.forEach(item => {
+    if (!parts.includes(item)) parts.push(item);
+  });
 
   return {
     note: parts.join(" / ").trim(),
