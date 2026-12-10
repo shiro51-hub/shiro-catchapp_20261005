@@ -394,7 +394,7 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
         return { icon: '🌘', name: '有明月', isPeak: false };
     };
 
-    const moonInfo = (moonAge && String(moonAge).trim() !== '') ? getMoonDisplayInfo(moonAge) : null;
+    const moonInfo = (moonAge && String(moonAge).trim() !== '') ? getMoonPhaseInfo(moonAge) : null;
 
     return (
         <div className={`rounded-xl px-2.5 py-1.5 border shadow-sm transition-all duration-300 flex items-center justify-between shrink-0 ${
