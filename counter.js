@@ -380,21 +380,52 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
         ? window.getJapaneseLunarInfo(date || (typeof getTodayString === 'function' ? getTodayString() : ''))
         : null;
 
-   const getMoonPhaseInfo = (ageVal) => {
-        const age = parseFloat(ageVal);
-        if (isNaN(age)) return null;
+    // 月齢のアイコン・和名・ピーク強調判定
+    const getMoonDisplayInfo = (ageVal) => {
+        const a = parseFloat(ageVal);
+        if (isNaN(a)) return null;
 
-        if (age < 0.8 || age >= 28.8) return { icon: '🌑', name: '新月', isPeak: true };
-        if (age < 6.7) return { icon: '🌒', name: '三日月', isPeak: false };
-        if (age < 8.2) return { icon: '🌓', name: '上弦', isPeak: true };
-        if (age < 14.1) return { icon: '🌔', name: '十三夜', isPeak: false };
-        if (age < 15.6) return { icon: '🌕', name: '満月', isPeak: true };
-        if (age < 21.5) return { icon: '🌖', name: '寝待月', isPeak: false };
-        if (age < 23.0) return { icon: '🌗', name: '下弦', isPeak: true };
-        return { icon: '🌘', name: '有明月', isPeak: false };
+        let icon = '🌑';
+        let name = '';
+        let isPeak = false;
+
+        // 8区分の月相アイコン判定
+        if (a >= 28.5 || a < 1.5) icon = '🌑';
+        else if (a < 6.0) icon = '🌒';
+        else if (a < 9.0) icon = '🌓';
+        else if (a < 13.5) icon = '🌔';
+        else if (a < 16.5) icon = '🌕';
+        else if (a < 21.0) icon = '🌖';
+        else if (a < 24.0) icon = '🌗';
+        else icon = '🌘';
+
+        // 和名 ＆ ドンピシャピーク判定（新月・上弦・満月・下弦当日のみisPeak: true）
+        if (a >= 29.0 || a < 1.0) {
+            name = '新月';
+            isPeak = true;
+        } else if (a < 6.5) {
+            name = '三日月';
+        } else if (a >= 6.5 && a <= 8.0) {
+            name = '上弦';
+            isPeak = true;
+        } else if (a < 14.3) {
+            name = '満月前';
+        } else if (a >= 14.3 && a <= 15.5) {
+            name = '満月';
+            isPeak = true;
+        } else if (a < 21.5) {
+            name = '満月後';
+        } else if (a >= 21.5 && a <= 23.0) {
+            name = '下弦';
+            isPeak = true;
+        } else {
+            name = '有明月';
+        }
+
+        return { icon, name, isPeak };
     };
 
-    const moonInfo = (moonAge && String(moonAge).trim() !== '') ? getMoonPhaseInfo(moonAge) : null;
+    const moonInfo = (moonAge && String(moonAge).trim() !== '') ? getMoonDisplayInfo(moonAge) : null;
 
     return (
         <div className={`rounded-xl px-2.5 py-1.5 border shadow-sm transition-all duration-300 flex items-center justify-between shrink-0 ${
