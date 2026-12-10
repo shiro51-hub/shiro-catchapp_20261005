@@ -1090,16 +1090,21 @@ function App() {
             return;
         }
 
+        const allRecords = getAllStoredRecords();
+        if (!Array.isArray(allRecords) || allRecords.length === 0) {
+            setToastMessage('保存対象のデータが空のため、Googleドライブへの上書きを中止しました。');
+            return;
+        }
+
         setCloudSavingId(record.id);
         setToastMessage(`Googleドライブへ【${record.date}】の記録を保存中...`);
 
         try {
-            const allRecords = getAllStoredRecords();
             const exportPayload = {
                 app: "yamashitamaru",
                 version: "2.0",
                 exportedAt: new Date().toISOString(),
-                records: allRecords || []
+                records: allRecords
             };
 
             await fetch(targetUrl, {
@@ -1126,11 +1131,20 @@ function App() {
         }
     };
 
-    // AI日報・AIカルテ完了時の裏側自動クラウド保存
+   // AI日報・AIカルテ完了時の裏側自動クラウド保存（AI日報作成・AIカルテ分析完了時のみ実行）
     const autoBackupToCloudSilently = async (targetRecordId, latestRecordsList) => {
         const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
         const targetUrl = (gasBackupUrl || fallbackGasUrl).trim();
         if (!targetUrl || !Array.isArray(latestRecordsList) || latestRecordsList.length === 0) return;
+
+        const targetRec = latestRecordsList.find(item => String(item.id) === String(targetRecordId));
+        if (!targetRec) return;
+        const hasSeatNames = [...(targetRec.port || []), ...(targetRec.starboard || [])].some(s => s && ((s.name || '').trim() !== '' || (parseInt(s.count, 10) || 0) > 0));
+        const hasMeaningfulContent = hasSeatNames || (targetRec.total || 0) > 0 || (targetRec.targetFish || '').trim() !== '' || (targetRec.detailedMemo || '').trim() !== '';
+        if (!hasMeaningfulContent) {
+            console.warn('空データ上書き防止ガードにより自動クラウド保存をスキップしました');
+            return;
+        }
 
         try {
             const now = new Date();
