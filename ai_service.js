@@ -451,6 +451,129 @@ const JP_LUNAR_NEW_MOONS = [
     ["2030-12-25", 12, 0, 30]
 ];
 
+// 日本標準時（JST: UTC+9）基準の朔（新月）および太陽黄経計算（2031年以降の自動算出用）
+function _calcJstNewMoonDayUtc(k) {
+    const T = k / 1236.85;
+    const T2 = T * T;
+    const T3 = T2 * T;
+    const T4 = T3 * T;
+    const rad = Math.PI / 180;
+
+    let jde = 2451550.09766
+        + 29.530588861 * k
+        + 0.00015437 * T2
+        - 0.000000150 * T3
+        + 0.00000000073 * T4;
+
+    const M = (2.5534 + 29.10535670 * k - 0.0000014 * T2 - 0.00000011 * T3) * rad;
+    const Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T2 + 0.00001238 * T3 - 0.000000058 * T4) * rad;
+    const F = (160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 + 0.000000011 * T4) * rad;
+    const Om = (124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3) * rad;
+
+    jde += -0.40720 * Math.sin(Mp)
+        + 0.17241 * Math.sin(M)
+        + 0.01608 * Math.sin(2 * Mp)
+        + 0.01039 * Math.sin(2 * F)
+        + 0.00739 * Math.sin(Mp - M)
+        - 0.00514 * Math.sin(Mp + M)
+        + 0.00208 * Math.sin(2 * M)
+        - 0.00111 * Math.sin(Mp - 2 * F)
+        - 0.00057 * Math.sin(Mp + 2 * F)
+        + 0.00056 * Math.sin(2 * Mp + M)
+        - 0.00042 * Math.sin(3 * Mp)
+        + 0.00042 * Math.sin(M + 2 * F)
+        + 0.00038 * Math.sin(M - 2 * F)
+        - 0.00024 * Math.sin(2 * Mp - M)
+        - 0.00017 * Math.sin(Om)
+        - 0.00007 * Math.sin(Mp + 2 * M)
+        + 0.00004 * Math.sin(2 * Mp - 2 * F)
+        + 0.00004 * Math.sin(3 * M)
+        + 0.00003 * Math.sin(Mp + M - 2 * F)
+        + 0.00003 * Math.sin(2 * Mp + 2 * F)
+        - 0.00003 * Math.sin(Mp + M + 2 * F)
+        + 0.00003 * Math.sin(Mp - M + 2 * F)
+        - 0.00002 * Math.sin(Mp - M - 2 * F)
+        - 0.00002 * Math.sin(3 * Mp + M)
+        + 0.00002 * Math.sin(4 * Mp);
+
+    // JDE(TT) -> JST(UTC+9) への変換（ΔT約70秒考慮）およびJST日付の0時UTCミリ秒
+    const utcMs = (jde - 2440587.5) * 86400000 - 70000;
+    const jstMs = utcMs + 9 * 3600000;
+    const jstDate = new Date(jstMs);
+    return Date.UTC(jstDate.getUTCFullYear(), jstDate.getUTCMonth(), jstDate.getUTCDate());
+}
+
+function _calcSunLongitudeDeg(dayUtcMs) {
+    // 該当JST日の正午（UTC 03:00）における視黄経（0〜360度）
+    const jd = (dayUtcMs + 3 * 3600000) / 86400000 + 2440587.5;
+    const T = (jd - 2451545.0) / 36525.0;
+    const rad = Math.PI / 180;
+    const L0 = (280.46646 + 36000.76983 * T + 0.0003032 * T * T) % 360;
+    const M = (357.52911 + 35999.05029 * T - 0.0001537 * T * T) * rad;
+    const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(M)
+        + (0.019993 - 0.000101 * T) * Math.sin(2 * M)
+        + 0.000289 * Math.sin(3 * M);
+    const omega = (125.04 - 1934.136 * T) * rad;
+    const lambda = (L0 + C - 0.00569 - 0.00478 * Math.sin(omega)) % 360;
+    return (lambda + 360) % 360;
+}
+
+function _calcDynamicJstLunarInfo(targetUtc) {
+    // 基準新月（2000-01-06 18:14 UTC = k=0）からの概算朔番号
+    const approxK = Math.floor((targetUtc - Date.UTC(2000, 0, 6)) / (29.530588861 * 86400000));
+    let k = approxK;
+    let startUtc = _calcJstNewMoonDayUtc(k);
+    while (startUtc > targetUtc) {
+        k -= 1;
+        startUtc = _calcJstNewMoonDayUtc(k);
+    }
+    let nextStartUtc = _calcJstNewMoonDayUtc(k + 1);
+    while (nextStartUtc <= targetUtc) {
+        k += 1;
+        startUtc = nextStartUtc;
+        nextStartUtc = _calcJstNewMoonDayUtc(k + 1);
+    }
+
+    const prevStartUtc = _calcJstNewMoonDayUtc(k - 1);
+    const lunarDay = Math.floor((targetUtc - startUtc) / 86400000) + 1;
+    const prevMonthDays = Math.round((startUtc - prevStartUtc) / 86400000);
+
+    // 当該太陰月内に含まれる中気（太陽黄経30度刻み）を判定して旧暦月・閏月を決定
+    const lonStart = _calcSunLongitudeDeg(startUtc);
+    const lonEnd = _calcSunLongitudeDeg(nextStartUtc - 86400000);
+    const zStart = Math.floor(lonStart / 30);
+    const zEnd = Math.floor(lonEnd / 30);
+
+    // 太陽黄経270度（冬至＝旧暦11月）基準の月番号変換
+    const zToMonth = (z) => ((z + 1) % 12) + 1;
+    let lunarMonth = zToMonth(zEnd);
+    let isLeap = false;
+    if (zStart === zEnd) {
+        isLeap = true;
+        lunarMonth = zToMonth(zStart);
+    }
+
+    let daysSinceWakashio = 1;
+    if (lunarDay >= 11 && lunarDay <= 24) {
+        daysSinceWakashio = lunarDay - 11 + 1;
+    } else if (lunarDay >= 25) {
+        daysSinceWakashio = lunarDay - 25 + 1;
+    } else {
+        daysSinceWakashio = (prevMonthDays - 25 + 1) + lunarDay;
+    }
+
+    const monthLabel = `${isLeap ? '閏' : ''}${lunarMonth}月`;
+    const text = `旧暦${monthLabel}${lunarDay}日・若潮から${daysSinceWakashio}日目`;
+
+    return {
+        lunarMonth,
+        lunarDay,
+        isLeap,
+        daysSinceWakashio,
+        text
+    };
+}
+
 window.getJapaneseLunarInfo = function(dateString) {
     if (!dateString) return null;
     const parts = String(dateString).split('-');
@@ -471,14 +594,19 @@ window.getJapaneseLunarInfo = function(dateString) {
         }
     }
 
-    if (idx < 0) return null;
+    // テーブル範囲外（2031年以降・2024年以前）はJST基準の自動計算へフォールバック
+    if (idx < 0) {
+        return _calcDynamicJstLunarInfo(targetUtc);
+    }
 
     const [startStr, lunarMonth, isLeap, currentMonthDays] = JP_LUNAR_NEW_MOONS[idx];
     const sp = startStr.split('-');
     const startUtc = Date.UTC(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]));
     const lunarDay = Math.floor((targetUtc - startUtc) / 86400000) + 1;
 
-    if (lunarDay < 1 || lunarDay > currentMonthDays) return null;
+    if (lunarDay < 1 || lunarDay > currentMonthDays) {
+        return _calcDynamicJstLunarInfo(targetUtc);
+    }
 
     // 若潮（旧暦11日・25日）を「1日目」としてカウント
     let daysSinceWakashio = 1;
