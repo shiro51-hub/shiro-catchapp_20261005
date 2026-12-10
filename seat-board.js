@@ -4024,23 +4024,7 @@ function handleSeatClick(bIdx, sk, idx) {
       toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えて左右に分けてください`); return;
     }
 
-    // 連続した「■ 荷物」をタップした場合、つながっている荷物の先頭から人数分を対象にする
-    if (tappedBagDirectly) {
-      let bagStart = seatIdx;
-      while (bagStart > 0 && curSlot.boats[bIdx][sk][bagStart - 1] && curSlot.boats[bIdx][sk][bagStart - 1].type === "BAG") {
-        bagStart--;
-      }
-      let bagEnd = seatIdx;
-      while (bagEnd < currentLen - 1 && curSlot.boats[bIdx][sk][bagEnd + 1] && curSlot.boats[bIdx][sk][bagEnd + 1].type === "BAG") {
-        bagEnd++;
-      }
-      const bagRunLen = bagEnd - bagStart + 1;
-      if (bagRunLen >= cnt) {
-        seatIdx = bagStart;
-      } else if (bagStart + cnt <= currentLen) {
-        seatIdx = bagStart;
-      }
-    }
+    // 連続した「■ 荷物」をタップした場合も先頭へずらさず、タップした席をそのまま起点にする
 
     let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
