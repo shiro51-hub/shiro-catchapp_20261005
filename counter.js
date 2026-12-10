@@ -308,7 +308,7 @@ const CounterKeypadCard = ({ side, seat, index, onSeatChange, totalSeats }) => {
         </div>
     );
 };
-const TideAlertBanner = ({ tideState, moonAge, highTide1, highTide2, lowTide1, lowTide2 }) => {
+const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTide1, lowTide2 }) => {
     const [now, setNow] = React.useState(new Date());
 
     React.useEffect(() => {
@@ -376,6 +376,10 @@ const TideAlertBanner = ({ tideState, moonAge, highTide1, highTide2, lowTide1, l
     const isNearPrevSlack = prevEvent && (nowMinutes - prevEvent.minutes) <= 30;
     const isSlackWater = isNearNextSlack || isNearPrevSlack;
 
+    const lunarInfo = (typeof window.getJapaneseLunarInfo === 'function')
+        ? window.getJapaneseLunarInfo(date || (typeof getTodayString === 'function' ? getTodayString() : ''))
+        : null;
+
     // 月齢のアイコン・和名・ピーク強調判定
     const getMoonDisplayInfo = (ageVal) => {
         const a = parseFloat(ageVal);
@@ -429,7 +433,7 @@ const TideAlertBanner = ({ tideState, moonAge, highTide1, highTide2, lowTide1, l
                 ? 'bg-gradient-to-r from-sky-100 via-cyan-100 to-sky-50 dark:from-sky-950/70 dark:via-cyan-950/60 dark:to-slate-800 border-cyan-400 dark:border-cyan-500' 
                 : 'bg-sky-100/70 dark:bg-slate-800/90 border-sky-200 dark:border-sky-700 shadow-2xs'
         }`}>
-            {/* 左側：既存の潮時情報（フォントサイズ・レイアウトは100%保持） */}
+            {/* 左側：3段構成（1段目：潮回り＆流れ / 2段目：満干潮時間 / 3段目：旧暦＆若潮からの日数） */}
             <div className="flex-1 flex flex-col gap-0.5 min-w-0 pr-1.5">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -475,35 +479,39 @@ const TideAlertBanner = ({ tideState, moonAge, highTide1, highTide2, lowTide1, l
                         </div>
                     )}
                 </div>
+
+                {lunarInfo && (
+                    <div className="text-xs sm:text-sm font-bold text-sky-700/90 dark:text-sky-300/90 leading-tight pt-0.5 truncate">
+                        {lunarInfo.text}
+                    </div>
+                )}
             </div>
 
-            {/* 一番右端：左に月のアイコン、右に和名（上）と月齢（下） */}
+            {/* 一番右端：縦並び（上：月のアイコン / 中：和名 / 下：月齢） */}
             {moonInfo && (
-                <div className="flex items-center shrink-0 pl-2 ml-1 border-l border-sky-300/60 dark:border-slate-700/80 select-none">
-                    {/* 左側：月のアイコン */}
-                    <span className="text-2xl leading-none filter drop-shadow-xs mr-1.5">
+                <div className="flex flex-col items-center justify-center shrink-0 pl-2 ml-1 border-l border-sky-300/60 dark:border-slate-700/80 select-none">
+                    {/* 上段：月のアイコン */}
+                    <span className="text-xl leading-none filter drop-shadow-xs">
                         {moonInfo.icon}
                     </span>
 
-                    {/* 右側：上段（和名） ＋ 下段（月齢数値） */}
-                    <div className="flex flex-col items-center justify-center">
+                    {/* 中段：和名 */}
+                    <div className="mt-1 flex items-center justify-center">
                         {moonInfo.isPeak ? (
-                            /* ピーク当日：ミニバッジで強調（日中：濃い琥珀色 / 夜間：発光ゴールド） */
                             <span className="text-[10px] font-black leading-none px-1 py-0.5 rounded bg-amber-200/90 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 shadow-2xs whitespace-nowrap">
                                 {moonInfo.name}
                             </span>
                         ) : (
-                            /* 通常日：控えめで落ち着いた文字色 */
                             <span className="text-[10px] font-bold leading-none text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                 {moonInfo.name}
                             </span>
                         )}
-
-                        {/* 下段：月齢数値 */}
-                        <span className="text-[11px] font-black text-sky-950 dark:text-sky-200 tracking-tight leading-none mt-1">
-                            {moonAge}
-                        </span>
                     </div>
+
+                    {/* 下段：月齢数値 */}
+                    <span className="text-[11px] font-black text-sky-950 dark:text-sky-200 tracking-tight leading-none mt-1">
+                        {moonAge}
+                    </span>
                 </div>
             )}
         </div>

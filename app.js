@@ -1137,8 +1137,14 @@ function App() {
             const timeStr = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
             const updatedList = latestRecordsList.map(item =>
-                item.id === targetRecordId ? { ...item, cloudSavedAt: timeStr } : item
+                String(item.id) === String(targetRecordId) ? { ...item, cloudSavedAt: timeStr } : item
             );
+
+            // 先に画面とローカルストレージを「保存済」状態に更新
+            localStorage.setItem('fishing_records', JSON.stringify(updatedList));
+            localStorage.setItem('fishing_last_gas_sync_time', timeStr);
+            localStorage.setItem('fishing_is_gas_saved', 'true');
+            setRecords(prev => prev.map(item => String(item.id) === String(targetRecordId) ? { ...item, cloudSavedAt: timeStr } : item));
 
             const exportPayload = {
                 app: "yamashitamaru",
@@ -1153,11 +1159,6 @@ function App() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(exportPayload)
             });
-
-            localStorage.setItem('fishing_records', JSON.stringify(updatedList));
-            localStorage.setItem('fishing_last_gas_sync_time', timeStr);
-            localStorage.setItem('fishing_is_gas_saved', 'true');
-            setRecords(prev => prev.map(item => item.id === targetRecordId ? { ...item, cloudSavedAt: timeStr } : item));
         } catch (err) {
             console.warn('自動クラウド保存スキップ（オフライン等）:', err);
         }
@@ -2879,6 +2880,7 @@ function App() {
                         })()}
 
                         <TideAlertBanner
+                            date={date}
                             tideState={tideState}
                             moonAge={moonAge}
                             highTide1={highTide1}

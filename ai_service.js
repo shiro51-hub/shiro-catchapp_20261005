@@ -414,6 +414,96 @@ window.callAiVision = async function({ prompt, base64Image, apiKey, selectedMode
 };
 
 // --- 2. 共通ユーティリティ ---
+// 日本の旧暦（天保暦ベース）朔日（旧暦1日）テーブル（2025〜2030年）
+// [西暦の旧暦1日, 旧暦月, 閏月フラグ(1:閏月/0:平月), その月の日数(29 or 30)]
+const JP_LUNAR_NEW_MOONS = [
+    // 2025年
+    ["2025-01-29", 1, 0, 30], ["2025-02-28", 2, 0, 29], ["2025-03-29", 3, 0, 30],
+    ["2025-04-28", 4, 0, 29], ["2025-05-27", 5, 0, 30], ["2025-06-25", 6, 0, 29],
+    ["2025-07-25", 6, 1, 29], ["2025-08-23", 7, 0, 30], ["2025-09-22", 8, 0, 29],
+    ["2025-10-21", 9, 0, 30], ["2025-11-20", 10, 0, 30], ["2025-12-20", 11, 0, 29],
+    // 2026年
+    ["2026-01-19", 12, 0, 29], ["2026-02-17", 1, 0, 30], ["2026-03-19", 2, 0, 30],
+    ["2026-04-17", 3, 0, 29], ["2026-05-17", 4, 0, 30], ["2026-06-15", 5, 0, 29],
+    ["2026-07-14", 6, 0, 30], ["2026-08-13", 7, 0, 29], ["2026-09-11", 8, 0, 30],
+    ["2026-10-11", 9, 0, 29], ["2026-11-09", 10, 0, 30], ["2026-12-09", 11, 0, 30],
+    // 2027年
+    ["2027-01-08", 12, 0, 29], ["2027-02-07", 1, 0, 30], ["2027-03-08", 2, 0, 30],
+    ["2027-04-07", 3, 0, 29], ["2027-05-06", 4, 0, 30], ["2027-06-05", 5, 0, 29],
+    ["2027-07-04", 6, 0, 29], ["2027-08-02", 7, 0, 30], ["2027-09-01", 8, 0, 29],
+    ["2027-09-30", 9, 0, 30], ["2027-10-30", 10, 0, 29], ["2027-11-29", 11, 0, 30],
+    ["2027-12-28", 12, 0, 30],
+    // 2028年
+    ["2028-01-27", 1, 0, 30], ["2028-02-26", 2, 0, 29], ["2028-03-26", 3, 0, 30],
+    ["2028-04-25", 4, 0, 29], ["2028-05-24", 5, 0, 29], ["2028-06-22", 5, 1, 30],
+    ["2028-07-22", 6, 0, 29], ["2028-08-20", 7, 0, 30], ["2028-09-19", 8, 0, 29],
+    ["2028-10-18", 9, 0, 30], ["2028-11-17", 10, 0, 29], ["2028-12-16", 11, 0, 30],
+    // 2029年
+    ["2029-01-15", 12, 0, 30], ["2029-02-13", 1, 0, 30], ["2029-03-15", 2, 0, 29],
+    ["2029-04-13", 3, 0, 30], ["2029-05-13", 4, 0, 29], ["2029-06-11", 5, 0, 30],
+    ["2029-07-11", 6, 0, 29], ["2029-08-09", 7, 0, 29], ["2029-09-08", 8, 0, 30],
+    ["2029-10-07", 9, 0, 29], ["2029-11-06", 10, 0, 30], ["2029-12-05", 11, 0, 30],
+    // 2030年
+    ["2030-01-04", 12, 0, 30], ["2030-02-03", 1, 0, 29], ["2030-03-04", 2, 0, 30],
+    ["2030-04-03", 3, 0, 29], ["2030-05-02", 4, 0, 30], ["2030-06-01", 5, 0, 29],
+    ["2030-06-30", 6, 0, 29], ["2030-07-30", 7, 0, 30], ["2030-08-28", 8, 0, 29],
+    ["2030-09-27", 9, 0, 30], ["2030-10-26", 10, 0, 29], ["2030-11-25", 11, 0, 30],
+    ["2030-12-25", 12, 0, 30]
+];
+
+window.getJapaneseLunarInfo = function(dateString) {
+    if (!dateString) return null;
+    const parts = String(dateString).split('-');
+    if (parts.length !== 3) return null;
+
+    const targetUtc = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(targetUtc)) return null;
+
+    let idx = -1;
+    for (let i = 0; i < JP_LUNAR_NEW_MOONS.length; i++) {
+        const [sDate] = JP_LUNAR_NEW_MOONS[i];
+        const sp = sDate.split('-');
+        const sUtc = Date.UTC(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]));
+        if (targetUtc >= sUtc) {
+            idx = i;
+        } else {
+            break;
+        }
+    }
+
+    if (idx < 0) return null;
+
+    const [startStr, lunarMonth, isLeap, currentMonthDays] = JP_LUNAR_NEW_MOONS[idx];
+    const sp = startStr.split('-');
+    const startUtc = Date.UTC(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]));
+    const lunarDay = Math.floor((targetUtc - startUtc) / 86400000) + 1;
+
+    if (lunarDay < 1 || lunarDay > currentMonthDays) return null;
+
+    // 若潮（旧暦11日・25日）を「1日目」としてカウント
+    let daysSinceWakashio = 1;
+    if (lunarDay >= 11 && lunarDay <= 24) {
+        daysSinceWakashio = lunarDay - 11 + 1;
+    } else if (lunarDay >= 25) {
+        daysSinceWakashio = lunarDay - 25 + 1;
+    } else {
+        // 旧暦1日〜10日の場合は前月の25日からの連続日数
+        const prevMonthDays = idx > 0 ? JP_LUNAR_NEW_MOONS[idx - 1][3] : 30;
+        daysSinceWakashio = (prevMonthDays - 25 + 1) + lunarDay;
+    }
+
+    const monthLabel = `${isLeap ? '閏' : ''}${lunarMonth}月`;
+    const text = `旧暦${monthLabel}${lunarDay}日・若潮から${daysSinceWakashio}日目`;
+
+    return {
+        lunarMonth,
+        lunarDay,
+        isLeap: Boolean(isLeap),
+        daysSinceWakashio,
+        text
+    };
+};
+
 const getUnit = (fishName) => {
     if (!fishName || typeof fishName !== 'string') return '匹';
     const name = fishName.toLowerCase();
