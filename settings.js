@@ -8,16 +8,15 @@ const getMoonPhaseIcon = (ageStr) => {
     if (!ageStr || String(ageStr).trim() === '') return '';
     const age = parseFloat(ageStr);
     if (isNaN(age)) return '';
-    if (age >= 28.5 || age < 1.5) return '🌑';
-    if (age < 6.0) return '🌒';
-    if (age < 9.0) return '🌓';
-    if (age < 13.5) return '🌔';
-    if (age < 16.5) return '🌕';
-    if (age < 21.0) return '🌖';
-    if (age < 24.0) return '🌗';
+    if (age < 0.8 || age >= 28.8) return '🌑';
+    if (age < 6.7) return '🌒';
+    if (age < 8.2) return '🌓';
+    if (age < 14.1) return '🌔';
+    if (age < 15.6) return '🌕';
+    if (age < 21.5) return '🌖';
+    if (age < 23.0) return '🌗';
     return '🌘';
 };
-
 function SettingsPanel({
     isSettingsOpen, setIsSettingsOpen,
     portCount, starboardCount, onCountChange,
@@ -1294,22 +1293,26 @@ function SettingsPanel({
                                                 setToastMessage('受取URLが設定されていません。下の入力欄に登録してください。');
                                                 return;
                                             }
+                                            let currentRecords = records;
+                                            const savedRaw = localStorage.getItem('fishing_records');
+                                            if (savedRaw) {
+                                                try {
+                                                    const parsed = JSON.parse(savedRaw);
+                                                    if (Array.isArray(parsed)) currentRecords = parsed;
+                                                } catch (e) {}
+                                            }
+                                            if (!Array.isArray(currentRecords) || currentRecords.length === 0) {
+                                                setToastMessage('保存対象のデータが空のため、Googleドライブへの上書きを中止しました。');
+                                                return;
+                                            }
                                             setIsCloudSaving(true);
                                             setToastMessage('Googleドライブへ全データを保存中...');
                                             try {
-                                                let currentRecords = records;
-                                                const savedRaw = localStorage.getItem('fishing_records');
-                                                if (savedRaw) {
-                                                    try {
-                                                        const parsed = JSON.parse(savedRaw);
-                                                        if (Array.isArray(parsed)) currentRecords = parsed;
-                                                    } catch (e) {}
-                                                }
                                                 const exportPayload = {
                                                     app: "yamashitamaru",
                                                     version: "2.0",
                                                     exportedAt: new Date().toISOString(),
-                                                    records: currentRecords || []
+                                                    records: currentRecords
                                                 };
                                                 await fetch(targetUrl, {
                                                     method: 'POST',
