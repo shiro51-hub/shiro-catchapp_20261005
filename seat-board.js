@@ -1554,20 +1554,50 @@ function setSharedApiKey(val) {
 }
 
 function getActiveSharedModelInfo() {
+  const MODEL_DESC_MAP = {
+    "gemini-4-hydrogen": "最先端・高精度解析",
+    "gemini-4-argon": "高速・バランス型",
+    "gemini-4-neon": "超高速・軽量",
+    "gemini-4-carbon": "標準・安定型"
+  };
+
   const rawSaved = (localStorage.getItem("fishing_ai_model") || localStorage.getItem("gemini_seat_model") || "").trim();
-  const list = typeof window.getAiModelList === "function" ? window.getAiModelList() : (window.AI_MODEL_LIST || []);
-  const matched = list.find(m =>
-    String(m.value || "").toLowerCase() === rawSaved.toLowerCase() ||
-    String(m.id || "").toLowerCase() === rawSaved.toLowerCase() ||
-    String(m.label || "").toLowerCase() === rawSaved.toLowerCase()
-  );
-  const fallbackId = (list[0] && (list[0].id || list[0].value)) || "gemini-3.8-flash";
-  const modelId = typeof window.getActualModelName === "function"
+  const list = typeof window.getAiModelList === "function"
+    ? window.getAiModelList()
+    : (Array.isArray(window.AI_MODEL_LIST) ? window.AI_MODEL_LIST : []);
+
+  const matched = list.find(m => {
+    if (!m) return false;
+    const key = rawSaved.toLowerCase();
+    return (
+      String(m.value || "").toLowerCase() === key ||
+      String(m.id || "").toLowerCase() === key ||
+      String(m.label || "").toLowerCase() === key
+    );
+  });
+
+  const fallbackId = (list[0] && (list[0].id || list[0].value)) || "gemini-4-hydrogen";
+  const resolvedRaw = typeof window.getActualModelName === "function"
     ? window.getActualModelName(rawSaved || fallbackId)
     : (rawSaved || fallbackId);
-  const displayLabel = matched
-    ? `${String(matched.label || matched.value).replace(/（追加）/g, "")} (${modelId})`
-    : (rawSaved ? `${rawSaved} (${modelId})` : modelId);
+
+  const modelId = String(resolvedRaw || fallbackId)
+    .replace(/^models\//i, "")
+    .replace(/[（(].*$/, "")
+    .trim() || "gemini-4-hydrogen";
+
+  const matchedDesc = matched && matched.desc ? String(matched.desc).trim() : "";
+  const matchedLabel = matched
+    ? String(matched.label || "").replace(/（追加）/g, "").trim()
+    : "";
+
+  let featureText = matchedDesc || MODEL_DESC_MAP[modelId.toLowerCase()] || "";
+  if (!featureText && matchedLabel && matchedLabel.toLowerCase() !== modelId.toLowerCase()) {
+    const parenMatch = matchedLabel.match(/[（(]([^）)]+)[）)]/);
+    featureText = parenMatch ? parenMatch[1].trim() : matchedLabel;
+  }
+
+  const displayLabel = featureText ? `${modelId} (${featureText})` : modelId;
   return { modelId, displayLabel };
 }
 
