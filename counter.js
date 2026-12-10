@@ -442,7 +442,7 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                                 {tideState}
                             </span>
                         )}
-                        <span className="text-base font-black text-slate-700 dark:text-slate-200 flex items-center leading-tight">
+                        <span className="text-base font-black text-yellow-600 dark:text-yellow-300 flex items-center leading-tight">
                             <span className="text-lg font-black mr-0.5 text-cyan-600 dark:text-cyan-400">{flowIcon}</span>
                             {currentFlow}
                         </span>
