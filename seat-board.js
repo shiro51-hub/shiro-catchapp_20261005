@@ -1294,7 +1294,10 @@ let shopLongPressFired = false;
         gap: 6px !important;
       }
 
-      /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグ
+     /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
+      #guestListModalBody .gs-title {
+        color: #cbd5e1 !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   };
@@ -2983,10 +2986,11 @@ function syncExport32ToSharedStorage() {
     const jsonStr = buildExport32JsonString();
     if (jsonStr) {
       localStorage.setItem(SHARED_32, jsonStr);
+    } else {
+      localStorage.removeItem(SHARED_32);
     }
   } catch (e) {}
 }
-
 function save() {
   state.savedDate = getTodayStr();
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
