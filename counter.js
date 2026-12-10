@@ -433,7 +433,7 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                 ? 'bg-gradient-to-r from-sky-100 via-cyan-100 to-sky-50 dark:from-sky-950/70 dark:via-cyan-950/60 dark:to-slate-800 border-cyan-400 dark:border-cyan-500' 
                 : 'bg-sky-100/70 dark:bg-slate-800/90 border-sky-200 dark:border-sky-700 shadow-2xs'
         }`}>
-            {/* 左側：3段構成（1段目：潮回り＆アンバー潮流 / 2段目：テーマ青統一の満干潮＆残り時間 / 3段目：鍵括弧揃えの旧暦＆若潮） */}
+            {/* 左側：3段構成（1段目：潮回り＆水色矢印＋黄色潮流 / 2段目：テーマ青統一の満干潮＆残り時間 / 3段目：鍵括弧揃えのグレー旧暦＆若潮） */}
             <div className="flex-1 flex flex-col gap-0.5 min-w-0 pr-1.5">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -442,8 +442,8 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                                 {tideState}
                             </span>
                         )}
-                        <span className="text-base font-black text-amber-600 dark:text-amber-400 flex items-center leading-tight">
-                            <span className="text-lg font-black mr-0.5">{flowIcon}</span>
+                        <span className="text-base font-black text-yellow-600 dark:text-yellow-300 flex items-center leading-tight">
+                            <span className="text-lg font-black mr-0.5 text-cyan-600 dark:text-cyan-400">{flowIcon}</span>
                             {currentFlow}
                         </span>
                     </div>
@@ -478,7 +478,7 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
                 </div>
 
                 {lunarInfo && (
-                    <div className="text-xs sm:text-sm font-bold text-sky-700/75 dark:text-sky-300/75 text-left pl-2.5 leading-tight pt-1 truncate">
+                    <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 text-left pl-2.5 leading-tight pt-1 truncate">
                         {lunarInfo.text}
                     </div>
                 )}
