@@ -59,15 +59,19 @@
     </div>
   </div>
 
-  <!-- 画面最下部に常時固定表示される「予約一覧」ボタン -->
+  <!-- 画面最下部に常時固定表示される「予約一覧」＋「Privacy ON/OFF」ボタン -->
   <div class="quick-guest-bar" id="quickGuestBar" style="display:none;">
-    <div class="quick-guest-inner">
-      <button type="button" class="quick-guest-btn" id="quickGuestBtn" onclick="toggleGuestListModal()">
+    <div class="quick-guest-inner" style="display:flex; align-items:stretch; gap:8px;">
+      <button type="button" class="quick-guest-btn" id="quickGuestBtn" style="flex:1; min-width:0;" onclick="toggleGuestListModal()">
         <div class="qg-row-top">
           <svg class="ico" style="width:22px;height:22px;" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
           <span id="quickGuestBtnText">予約一覧 カワハギ</span>
           <span class="qg-state-badge" id="quickGuestToggleState">表示</span>
         </div>
+      </button>
+      <button type="button" class="quick-privacy-btn" id="quickPrivacyBtn" onclick="toggleMenuCollapse()" aria-label="Privacyモード切替">
+        <span class="qp-label">Privacy</span>
+        <span class="qp-state" id="quickPrivacyState">OFF</span>
       </button>
     </div>
   </div>

@@ -177,6 +177,52 @@ let shopLongPressFired = false;
         display: none !important;
       }
 
+      /* 最下部固定バー右脇の「Privacy ON / OFF」長方形ボタン */
+      #quickPrivacyBtn,
+      .quick-privacy-btn {
+        flex: 0 0 84px !important;
+        width: 84px !important;
+        min-height: 54px !important;
+        padding: 5px 6px !important;
+        border-radius: 9px !important;
+        background: #1e293b !important;
+        border: 1.5px solid #64748b !important;
+        color: #cbd5e1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 1px !important;
+        line-height: 1.15 !important;
+        box-sizing: border-box !important;
+        flex-shrink: 0 !important;
+      }
+      #quickPrivacyBtn .qp-label {
+        font-size: 13.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.02em !important;
+        color: #cbd5e1 !important;
+      }
+      #quickPrivacyBtn .qp-state {
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.06em !important;
+        color: #f8fafc !important;
+      }
+      /* Privacy ON（○/×プライバシーモード中）：明るい水色太枠＋黄色「ON」で点灯強調 */
+      #quickPrivacyBtn.is-on,
+      .quick-privacy-btn.is-on {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+        border: 2.5px solid #bae6fd !important;
+        box-shadow: 0 0 0 1px #e0f2fe, 0 0 12px rgba(125, 211, 252, 0.65) !important;
+      }
+      #quickPrivacyBtn.is-on .qp-label {
+        color: #ffffff !important;
+      }
+      #quickPrivacyBtn.is-on .qp-state {
+        color: #fde047 !important;
+      }
+
       /* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
       #bagFixedTopBanner,
       .bag-mode-fixed-top-banner {

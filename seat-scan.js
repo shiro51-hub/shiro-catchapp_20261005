@@ -354,6 +354,14 @@ function updateBottomGuestBarDisplay() {
   } else {
     rowTop.innerHTML = `${listIconSvg}<span class="qg-main-label">予約一覧へ</span><span class="qg-fish-paren">（${cur.fish}）</span>`;
   }
+
+  const privBtn = document.getElementById("quickPrivacyBtn");
+  const privState = document.getElementById("quickPrivacyState");
+  if (privBtn && privState) {
+    const isPrivOn = Boolean(state.menuCollapsed);
+    privBtn.classList.toggle("is-on", isPrivOn);
+    privState.textContent = isPrivOn ? "ON" : "OFF";
+  }
 }
 
 function goStep(stepName) {
