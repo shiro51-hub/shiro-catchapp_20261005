@@ -209,15 +209,15 @@ let shopLongPressFired = false;
         letter-spacing: 0.06em !important;
         color: #f8fafc !important;
       }
-      /* Privacy ON（○/×プライバシーモード中）：明るい水色太枠＋黄色「ON」で点灯強調 */
+/* Privacy ON（○/×プライバシーモード中）：左の予約一覧と統一感のある濃い紺＋黄色枠で落ち着かせる */
       #quickPrivacyBtn.is-on,
       .quick-privacy-btn.is-on {
-        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
-        border: 2.5px solid #bae6fd !important;
-        box-shadow: 0 0 0 1px #e0f2fe, 0 0 12px rgba(125, 211, 252, 0.65) !important;
+        background: #0c1e3e !important;
+        border: 2px solid #facc15 !important;
+        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
       }
       #quickPrivacyBtn.is-on .qp-label {
-        color: #ffffff !important;
+        color: #e2e8f0 !important;
       }
       #quickPrivacyBtn.is-on .qp-state {
         color: #fde047 !important;
