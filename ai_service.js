@@ -553,13 +553,13 @@ function _calcDynamicJstLunarInfo(targetUtc) {
         lunarMonth = zToMonth(zStart);
     }
 
-    let daysSinceWakashio = 1;
-    if (lunarDay >= 11 && lunarDay <= 24) {
-        daysSinceWakashio = lunarDay - 11 + 1;
-    } else if (lunarDay >= 25) {
-        daysSinceWakashio = lunarDay - 25 + 1;
+let daysSinceWakashio = 1;
+    if (lunarDay >= 12 && lunarDay <= 25) {
+        daysSinceWakashio = lunarDay - 12 + 1;
+    } else if (lunarDay >= 26) {
+        daysSinceWakashio = lunarDay - 26 + 1;
     } else {
-        daysSinceWakashio = (prevMonthDays - 25 + 1) + lunarDay;
+        daysSinceWakashio = (prevMonthDays - 26 + 1) + lunarDay;
     }
 
     const monthLabel = `${isLeap ? '閏' : ''}${lunarMonth}月`;
@@ -608,16 +608,16 @@ window.getJapaneseLunarInfo = function(dateString) {
         return _calcDynamicJstLunarInfo(targetUtc);
     }
 
-    // 若潮（旧暦11日・25日）を「1日目」としてカウント
+    // 若潮（旧暦12日・26日）を「1日目」としてカウント
     let daysSinceWakashio = 1;
-    if (lunarDay >= 11 && lunarDay <= 24) {
-        daysSinceWakashio = lunarDay - 11 + 1;
-    } else if (lunarDay >= 25) {
-        daysSinceWakashio = lunarDay - 25 + 1;
+    if (lunarDay >= 12 && lunarDay <= 25) {
+        daysSinceWakashio = lunarDay - 12 + 1;
+    } else if (lunarDay >= 26) {
+        daysSinceWakashio = lunarDay - 26 + 1;
     } else {
-        // 旧暦1日〜10日の場合は前月の25日からの連続日数
+        // 旧暦1日〜11日の場合は前月の26日からの連続日数
         const prevMonthDays = idx > 0 ? JP_LUNAR_NEW_MOONS[idx - 1][3] : 30;
-        daysSinceWakashio = (prevMonthDays - 25 + 1) + lunarDay;
+        daysSinceWakashio = (prevMonthDays - 26 + 1) + lunarDay;
     }
 
     const monthLabel = `${isLeap ? '閏' : ''}${lunarMonth}月`;
