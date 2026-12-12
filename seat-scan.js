@@ -145,6 +145,7 @@ function migrateOldSingleFishState(parsed) {
     ocrImage: parsed.ocrImage || null,
     menuCollapsed: Boolean(parsed.menuCollapsed),
     parsedSheetOpen: Boolean(parsed.parsedSheetOpen),
+    placedGuestsOpen: false,
     sortMode: parsed.sortMode === "asc" ? "asc" : "desc",
     markMode: null,
     shopSlotSize: null,
@@ -318,6 +319,12 @@ function toggleParsedSheetAccordion() {
   }
 }
 
+function togglePlacedGuestsAccordion() {
+  state.placedGuestsOpen = !state.placedGuestsOpen;
+  if (document.getElementById("guestListModal").classList.contains("open")) {
+    renderGuestListModal();
+  }
+}
 function toggleGuestListModal() {
   const m = document.getElementById("guestListModal");
   if (m && m.classList.contains("open")) {
@@ -917,8 +924,47 @@ function ensureGuestCardGradientStyles() {
       background: none !important;
       text-decoration: line-through !important;
       text-decoration-color: #ef4444 !important;
-      text-decoration-thickness: 1.4px !important;
+      text-decoration-thickness: 2.4px !important;
       text-decoration-skip-ink: none !important;
+    }
+
+    /* 座席確定済み折りたたみ帯（パターンA：落ち着いた深緑＋エメラルド枠） */
+    #guestListModalBody .placed-guests-accordion {
+      margin-top: 14px !important;
+      border: 1.5px solid #34d399 !important;
+      border-radius: 12px !important;
+      background: #0f2e28 !important;
+      overflow: hidden !important;
+    }
+    #guestListModalBody .placed-accordion-trigger {
+      width: 100% !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      padding: 11px 13px !important;
+      background: linear-gradient(180deg, #133b33 0%, #0d2822 100%) !important;
+      border: none !important;
+      color: #d1fae5 !important;
+      font-size: 16px !important;
+      font-weight: 400 !important;
+      text-align: left !important;
+      cursor: pointer !important;
+    }
+    #guestListModalBody .placed-accordion-badge {
+      flex-shrink: 0 !important;
+      padding: 3px 10px !important;
+      border-radius: 999px !important;
+      font-size: 13.5px !important;
+      color: #a7f3d0 !important;
+      background: rgba(16, 185, 129, 0.18) !important;
+      border: 1px solid rgba(52, 211, 153, 0.65) !important;
+      white-space: nowrap !important;
+    }
+    #guestListModalBody .placed-accordion-body {
+      padding: 10px 8px 10px !important;
+      background: rgba(8, 22, 19, 0.72) !important;
+      border-top: 1px solid rgba(52, 211, 153, 0.35) !important;
     }
 
     #guestListModalBody .g-card-2col .cancel-x-svg line,
@@ -1087,21 +1133,22 @@ function renderGuestListModal() {
       if (diff !== 0) return diff;
       return (Number(a.row) - Number(b.row)) || (Number(a.col) - Number(b.col));
     };
-    const orderedActive = [
-      ...[...unplaced].sort(sortByCountFn),
-      ...[...placedList].sort(sortByCountFn)
-    ];
-
-    const groups = [];
-    orderedActive.forEach(g => {
-      const cntVal = getGuestCountValue(g) ?? 0;
-      const lastGroup = groups[groups.length - 1];
-      if (!lastGroup || lastGroup.countVal !== cntVal) {
-        groups.push({ countVal: cntVal, items: [g] });
-      } else {
-        lastGroup.items.push(g);
-      }
-    });
+    const buildCountGroupedHtml = (guestArr) => {
+      const groups = [];
+      guestArr.forEach(g => {
+        const cntVal = getGuestCountValue(g) ?? 0;
+        const lastGroup = groups[groups.length - 1];
+        if (!lastGroup || lastGroup.countVal !== cntVal) {
+          groups.push({ countVal: cntVal, items: [g] });
+        } else {
+          lastGroup.items.push(g);
+        }
+      });
+      return groups.map(grp => {
+        const cardsHtml = grp.items.map(renderSingleCardHtml).join("");
+        return `<div class="g-count-group-block" data-count-group="${grp.countVal}">${cardsHtml}</div>`;
+      }).join("");
+    };
 
     const renderSingleCardHtml = (g) => {
       const isCancel = isGuestCancelled(g);
@@ -1129,18 +1176,30 @@ function renderGuestListModal() {
       return `<div class="g-card-2col ${isS ? 'sel' : ''} ${(!isCancel && shopNow > 0) ? 'shop-marked' : ''} ${isP ? 'done' : ''} ${isPartial ? 'partial' : ''} ${isCancel ? 'is-cancelled' : ''} ${isUnconfirmed ? 'is-unconfirmed' : ''}" onclick="selectGuestFromModal('${g.id}')">${isCancel ? cancelCrossSvgHtml() : ""}<div class="g-card-main-row">${cntBadgeHtml}<div class="g-name-col">${nameWrapped}</div></div>${bottomRowHtml}</div>`;
     };
 
-    const activeBlocksHtml = groups.map(grp => {
-      const cardsHtml = grp.items.map(renderSingleCardHtml).join("");
-      return `<div class="g-count-group-block" data-count-group="${grp.countVal}">${cardsHtml}</div>`;
-    }).join("");
+    const sortedUnplaced = [...unplaced].sort(sortByCountFn);
+    const unplacedBlocksHtml = sortedUnplaced.length > 0
+      ? buildCountGroupedHtml(sortedUnplaced)
+      : `<div style="font-size:15.5px; color:#6ee7b7; padding:14px 8px; text-align:center;">未配置のお客様は全員座席が確定しました</div>`;
+
+    let placedAccordionHtml = "";
+    if (placedList.length > 0) {
+      const sortedPlaced = [...placedList].sort(sortByCountFn);
+      const placedPeopleTotal = placedList.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
+      const isPlacedOpen = Boolean(state.placedGuestsOpen);
+      const placedArrow = isPlacedOpen ? "▲ 閉じる" : "▼ 表示";
+      const placedInnerHtml = isPlacedOpen
+        ? `<div class="placed-accordion-body"><div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
+        : "";
+      placedAccordionHtml = `<div class="placed-guests-accordion"><button type="button" class="placed-accordion-trigger" onclick="togglePlacedGuestsAccordion()"><span>座席確定済（${placedList.length}組・${placedPeopleTotal}名）</span><span class="placed-accordion-badge">${placedArrow}</span></button>${placedInnerHtml}</div>`;
+    }
 
     let cancelledBlockHtml = "";
     if (cancelledGuests.length > 0) {
       const sortedCancelled = [...cancelledGuests].sort(sortByCountFn);
-      cancelledBlockHtml = `<div class="g-count-group-block" data-count-group="cancelled">${sortedCancelled.map(renderSingleCardHtml).join("")}</div>`;
+      cancelledBlockHtml = `<div class="g-count-group-block" data-count-group="cancelled" style="margin-top:12px;">${sortedCancelled.map(renderSingleCardHtml).join("")}</div>`;
     }
 
-    listHtml = `<div class="g-count-groups-wrap">${activeBlocksHtml}${cancelledBlockHtml}</div>`;
+    listHtml = `<div class="g-count-groups-wrap">${unplacedBlocksHtml}${cancelledBlockHtml}</div>${placedAccordionHtml}`;
   }
 
   const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()">${isAsc ? "▼" : "▲"}</button>`;
@@ -1722,7 +1781,10 @@ function openModal(id) {
     const jsonStr = buildExport32JsonString();
     document.getElementById("expArea").value = jsonStr || "本日の配船に32号船がありません";
   }
-  if (id === "guestListModal") renderGuestListModal();
+  if (id === "guestListModal") {
+    state.placedGuestsOpen = false;
+    renderGuestListModal();
+  }
   if (id === "ocrModal") {
     const fileInp = document.getElementById("ocrFile");
     const btn = document.getElementById("ocrBtn");
