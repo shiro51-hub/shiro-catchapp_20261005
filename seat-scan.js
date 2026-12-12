@@ -967,6 +967,20 @@ function ensureGuestCardGradientStyles() {
       border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
     }
 
+    /* 解析した予約表アコーディオン（.parsed-sheet-accordion）の枠線を一段階明るいグレーに調整 */
+    #guestListModalBody .parsed-sheet-accordion {
+      border: 1.5px solid #94a3b8 !important;
+      border-radius: 12px !important;
+      overflow: hidden !important;
+    }
+    #guestListModalBody .parsed-sheet-accordion .accordion-trigger-badge {
+      border: 1px solid #94a3b8 !important;
+      color: #e2e8f0 !important;
+    }
+    #guestListModalBody .parsed-sheet-accordion .accordion-body {
+      border-top: 1px solid rgba(148, 163, 184, 0.5) !important;
+    }
+
     #guestListModalBody .g-card-2col .cancel-x-svg line,
     .cancel-x-svg line {
       stroke-width: 1.5 !important;
