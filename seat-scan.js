@@ -928,12 +928,12 @@ function ensureGuestCardGradientStyles() {
       text-decoration-skip-ink: none !important;
     }
 
-    /* 座席確定済み折りたたみ帯（パターンA：落ち着いた深緑＋エメラルド枠） */
+    /* 座席確定済み折りたたみ帯（ブルー系統：落ち着いたディープブルー＋スカイブルー枠） */
     #guestListModalBody .placed-guests-accordion {
       margin-top: 14px !important;
-      border: 1.5px solid #34d399 !important;
+      border: 1.5px solid #38bdf8 !important;
       border-radius: 12px !important;
-      background: #0f2e28 !important;
+      background: #102647 !important;
       overflow: hidden !important;
     }
     #guestListModalBody .placed-accordion-trigger {
@@ -943,9 +943,9 @@ function ensureGuestCardGradientStyles() {
       justify-content: space-between !important;
       gap: 8px !important;
       padding: 11px 13px !important;
-      background: linear-gradient(180deg, #133b33 0%, #0d2822 100%) !important;
+      background: linear-gradient(180deg, #163461 0%, #0e2240 100%) !important;
       border: none !important;
-      color: #d1fae5 !important;
+      color: #e0f2fe !important;
       font-size: 16px !important;
       font-weight: 400 !important;
       text-align: left !important;
@@ -956,15 +956,15 @@ function ensureGuestCardGradientStyles() {
       padding: 3px 10px !important;
       border-radius: 999px !important;
       font-size: 13.5px !important;
-      color: #a7f3d0 !important;
-      background: rgba(16, 185, 129, 0.18) !important;
-      border: 1px solid rgba(52, 211, 153, 0.65) !important;
+      color: #bae6fd !important;
+      background: rgba(56, 189, 248, 0.18) !important;
+      border: 1px solid rgba(56, 189, 248, 0.65) !important;
       white-space: nowrap !important;
     }
     #guestListModalBody .placed-accordion-body {
       padding: 10px 8px 10px !important;
-      background: rgba(8, 22, 19, 0.72) !important;
-      border-top: 1px solid rgba(52, 211, 153, 0.35) !important;
+      background: rgba(10, 22, 42, 0.78) !important;
+      border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
     }
 
     #guestListModalBody .g-card-2col .cancel-x-svg line,
