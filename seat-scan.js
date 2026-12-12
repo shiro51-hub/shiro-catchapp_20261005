@@ -866,7 +866,8 @@ function ensureGuestCardGradientStyles() {
       justify-content: space-between !important;
       overflow: hidden !important;
       box-sizing: border-box !important;
-      border-color: rgba(148, 163, 184, 0.56) !important;
+      background: #263348 !important;
+      border-color: rgba(148, 163, 184, 0.62) !important;
     }
     #guestListModalBody .g-card-2col.is-unconfirmed {
       border-color: #ef4444 !important;
