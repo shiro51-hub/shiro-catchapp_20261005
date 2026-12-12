@@ -942,11 +942,11 @@ function ensureGuestCardGradientStyles() {
       align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
-      padding: 11px 13px !important;
+      padding: 12px 13px !important;
       background: linear-gradient(180deg, #163461 0%, #0e2240 100%) !important;
       border: none !important;
       color: #e0f2fe !important;
-      font-size: 16px !important;
+      font-size: 18px !important;
       font-weight: 400 !important;
       text-align: left !important;
       cursor: pointer !important;
@@ -955,7 +955,8 @@ function ensureGuestCardGradientStyles() {
       flex-shrink: 0 !important;
       padding: 3px 10px !important;
       border-radius: 999px !important;
-      font-size: 13.5px !important;
+      font-size: 14.5px !important;
+      font-weight: 400 !important;
       color: #bae6fd !important;
       background: rgba(56, 189, 248, 0.18) !important;
       border: 1px solid rgba(56, 189, 248, 0.65) !important;
@@ -967,15 +968,24 @@ function ensureGuestCardGradientStyles() {
       border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
     }
 
-    /* 解析した予約表アコーディオン（.parsed-sheet-accordion）の枠線を一段階明るいグレーに調整 */
+    /* 解析した予約表アコーディオン（.parsed-sheet-accordion）の枠線調整＆太字解除 */
     #guestListModalBody .parsed-sheet-accordion {
       border: 1.5px solid #94a3b8 !important;
       border-radius: 12px !important;
       overflow: hidden !important;
     }
+    #guestListModalBody .parsed-sheet-accordion .accordion-trigger-btn,
+    #guestListModalBody .parsed-sheet-accordion .accordion-trigger-btn span {
+      font-weight: 400 !important;
+    }
+    #guestListModalBody .parsed-sheet-accordion .accordion-trigger-btn {
+      font-size: 17.5px !important;
+    }
     #guestListModalBody .parsed-sheet-accordion .accordion-trigger-badge {
       border: 1px solid #94a3b8 !important;
       color: #e2e8f0 !important;
+      font-size: 14.5px !important;
+      font-weight: 400 !important;
     }
     #guestListModalBody .parsed-sheet-accordion .accordion-body {
       border-top: 1px solid rgba(148, 163, 184, 0.5) !important;
