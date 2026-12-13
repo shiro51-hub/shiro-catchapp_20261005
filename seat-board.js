@@ -3724,7 +3724,10 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       };
       const simCheck = (afterCnt >= Number(g.count))
-        ? simulatePlacementWithAutoRebalance(curSlot, applyCustomPrivacySeat)
+        ? simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
+            applyCustomPrivacySeat(sObj);
+            cleanupExcessShopBlocksInSlot(sObj);
+          })
         : { active: false, canRebalance: true, unplacedSizes: [] };
       if (simCheck.active && !simCheck.canRebalance) {
         showCustomConfirm(
@@ -3804,7 +3807,10 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    const simCheck = simulatePlacementWithAutoRebalance(curSlot, applyPrivacyGroupToSlot);
+    const simCheck = simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
+      applyPrivacyGroupToSlot(sObj);
+      cleanupExcessShopBlocksInSlot(sObj);
+    });
 
     const execAssignInPrivacyMode = () => {
       pushUndo(`${g.name}様の配置`);
@@ -4254,6 +4260,7 @@ function handleSeatClick(bIdx, sk, idx) {
         const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
         const simManual = JSON.parse(JSON.stringify(curSlot));
         applyCustomSingleSeat(simManual);
+        if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(simManual);
         const simManualRes = computeMultiShopPlacementOnSlot(simManual);
         const manualWarnMsg = simManualRes.ok
           ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの席に ${g.name}様 を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
@@ -4266,6 +4273,7 @@ function handleSeatClick(bIdx, sk, idx) {
         ? (() => {
             const sCopy = JSON.parse(JSON.stringify(curSlot));
             applyCustomSingleSeat(sCopy);
+            if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sCopy);
             const r = computeMultiShopPlacementOnSlot(sCopy);
             return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
           })()
@@ -4426,6 +4434,7 @@ function handleSeatClick(bIdx, sk, idx) {
       ? (() => {
           const sCopy = JSON.parse(JSON.stringify(curSlot));
           applyGroupPlacementToSlot(sCopy);
+          cleanupExcessShopBlocksInSlot(sCopy);
           const r = computeMultiShopPlacementOnSlot(sCopy);
           return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
         })()
@@ -4481,7 +4490,7 @@ function handleSeatClick(bIdx, sk, idx) {
       });
     };
 
-    if (hitManualBlocks.length > 0) {
+  if (hitManualBlocks.length > 0) {
       const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
       const manualWarnMsg = simCheck.canRebalance
         ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの場所に ${g.name}様(${cnt}名) を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
