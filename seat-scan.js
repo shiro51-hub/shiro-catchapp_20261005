@@ -309,8 +309,11 @@ function toggleMenuCollapse() {
     state.guestEditMode = false;
   }
   save(); render();
+  const guestModal = document.getElementById("guestListModal");
+  if (guestModal && guestModal.classList.contains("open")) {
+    renderGuestListModal();
+  }
 }
-
 function toggleParsedSheetAccordion() {
   state.parsedSheetOpen = !state.parsedSheetOpen;
   save();
@@ -1245,7 +1248,7 @@ function renderGuestListModal() {
     : "";
 
   let multiShopAutoHtml = "";
-  if (!state.menuCollapsed && cur.step === "seats") {
+  if (cur.step === "seats") {
     const frameSummary = getShopFrameSummary(cur);
     const remMultiGroups = frameSummary
       .filter(item => item.size >= 2 && item.remGroups > 0)
