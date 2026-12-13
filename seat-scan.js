@@ -1129,6 +1129,11 @@ function triggerMultiShopAutoFromModal(isRecalc) {
   runAutoPlaceMultiShopBlocks(Boolean(isRecalc));
 }
 
+function triggerClearAutoShopFromModal() {
+  closeModal("guestListModal");
+  clearAutoPlacedShopBlocks();
+}
+
 function renderGuestListModal() {
   ensureGuestCardGradientStyles();
   const cur = getCur();
@@ -1247,10 +1252,16 @@ function renderGuestListModal() {
       multiShopAutoHtml = `
         <div class="shop-auto-actions-wrap" style="margin-top:12px; margin-bottom:4px;">
           ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="triggerMultiShopAutoFromModal(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
-          <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">
-            <span class="shop-auto-btn-main">複数枠を再配置</span>
-            <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
-          </button>
+          <div class="shop-auto-actions-row">
+            <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">
+              <span class="shop-auto-btn-main">複数枠を再配置</span>
+              <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
+            </button>
+            <button type="button" class="shop-auto-clear-btn" onclick="triggerClearAutoShopFromModal()">
+              <span class="shop-auto-btn-main">自動枠を解除</span>
+              <span class="shop-auto-btn-sub">${existingAutoBlocks}枠</span>
+            </button>
+          </div>
         </div>
       `;
     } else {
