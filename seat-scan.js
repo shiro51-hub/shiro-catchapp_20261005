@@ -1133,6 +1133,10 @@ function triggerClearAutoShopFromModal() {
   closeModal("guestListModal");
   clearAutoPlacedShopBlocks();
 }
+function triggerClearAutoShopFromModal() {
+  closeModal("guestListModal");
+  clearAutoPlacedShopBlocks();
+}
 
 function renderGuestListModal() {
   ensureGuestCardGradientStyles();

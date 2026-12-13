@@ -1340,12 +1340,35 @@ let shopLongPressFired = false;
         gap: 6px !important;
       }
 
-     /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
+/* 座席表上部バー（残席メーター直下）のスリム＆誤タップ防止レイアウト */
+      .top-auto-actions-wrap {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6px !important;
+        margin: 0 6px 12px !important;
+      }
+      .top-auto-actions-wrap .shop-auto-actions-row {
+        display: grid !important;
+        grid-template-columns: 1.45fr 1fr !important;
+        gap: 8px !important;
+      }
+      .top-auto-actions-wrap .shop-auto-place-btn,
+      .top-auto-actions-wrap .shop-auto-clear-btn {
+        min-height: 46px !important;
+        padding: 7px 14px !important;
+      }
+      .top-auto-actions-wrap .shop-auto-btn-main {
+        font-size: 16.5px !important;
+      }
+      .top-auto-actions-wrap .shop-auto-btn-sub {
+        font-size: 12px !important;
+      }
+
+      /* 予約一覧モーダルの「未配置〇名・〇組」「合計〇名」表示を明るめのグレーに統一 */
       #guestListModalBody .gs-title {
         color: #cbd5e1 !important;
       }
-    `;
-    (document.head || document.documentElement).appendChild(style);
+    `;    (document.head || document.documentElement).appendChild(style);
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyStyles);
@@ -2210,6 +2233,64 @@ function countSingleBagSeatsInSlot(slot) {
   return cnt;
 }
 
+// 1人分のまま隣り合って連続している荷物（2席以上の連続ブロック）の長さを一覧取得
+function getContiguousSingleBagRuns(slot) {
+  const s = slot || getCur();
+  const runs = [];
+  (s.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    let run = 0;
+    (b[sk] || []).forEach(c => {
+      const isSingleBag = Boolean(c && c.type === "BAG" && (!c.bagGroupId || getBagGroupSize(c) <= 1));
+      if (isSingleBag) {
+        run++;
+      } else {
+        if (run >= 2) runs.push(run);
+        run = 0;
+      }
+    });
+    if (run >= 2) runs.push(run);
+  }));
+  return runs.sort((a, b) => b - a);
+}
+
+// 連続した1人分荷物ブロック（例：4席連続）を、未確保の複数人予約グループ（3名組・2名組など）に最も多く割り当てられる組み合わせを判定
+function matchSingleBagRunsToUnheldMultiGroups(unheldSizesDesc, bagRunsDesc) {
+  if (!unheldSizesDesc.length || !bagRunsDesc.length) return [];
+  const cap = [...bagRunsDesc];
+  let bestMatched = [];
+
+  const dfs = (idx, currentMatched) => {
+    if (idx >= unheldSizesDesc.length) {
+      if (currentMatched.length > bestMatched.length) {
+        bestMatched = [...currentMatched];
+      } else if (currentMatched.length === bestMatched.length) {
+        const curSum = currentMatched.reduce((a, b) => a + b, 0);
+        const bestSum = bestMatched.reduce((a, b) => a + b, 0);
+        if (curSum > bestSum) bestMatched = [...currentMatched];
+      }
+      return;
+    }
+    if (currentMatched.length + (unheldSizesDesc.length - idx) < bestMatched.length) return;
+
+    const sz = unheldSizesDesc[idx];
+    const triedCap = new Set();
+    for (let r = 0; r < cap.length; r++) {
+      if (cap[r] >= sz && !triedCap.has(cap[r])) {
+        triedCap.add(cap[r]);
+        cap[r] -= sz;
+        currentMatched.push(sz);
+        dfs(idx + 1, currentMatched);
+        currentMatched.pop();
+        cap[r] += sz;
+      }
+    }
+    dfs(idx + 1, currentMatched);
+  };
+
+  dfs(0, []);
+  return bestMatched;
+}
+
 function findShopBlockById(blockId, slot) {
   if (!blockId) return null;
   const s = slot || getCur();
@@ -2344,6 +2425,27 @@ function getShopFrameSummary(slot) {
   ]);
   const sizes = [...sizeSet].filter(n => n >= 1 && n <= 15).sort((a, b) => b - a);
 
+  // 未確保の複数人予約グループ（2名以上）を抽出し、1人分のまま並んだ連続荷物と自動照合する
+  const unheldMultiList = [];
+  sizes.forEach(sz => {
+    if (sz < 2) return;
+    const needGroups = unplacedBySize.get(sz) || 0;
+    const shopBlocks = placedBlocksBySize.get(sz) || 0;
+    const bagBlocks = bagBlocksBySize.get(sz) || 0;
+    const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
+    const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
+    const unheld = Math.max(0, needGroups - (shopBlocks + bagBlocks + coveredBySmallerBags));
+    for (let k = 0; k < unheld; k++) unheldMultiList.push(sz);
+  });
+  unheldMultiList.sort((a, b) => b - a);
+
+  const singleBagRuns = getContiguousSingleBagRuns(s);
+  const autoMatchedByBagRuns = matchSingleBagRunsToUnheldMultiGroups(unheldMultiList, singleBagRuns);
+  const runMatchedCountBySize = new Map();
+  autoMatchedByBagRuns.forEach(sz => {
+    runMatchedCountBySize.set(sz, (runMatchedCountBySize.get(sz) || 0) + 1);
+  });
+
   return sizes.map(sz => {
     const arrivedGroups = arrivedBySize.get(sz) || 0;
     const needGroups = unplacedBySize.get(sz) || 0;
@@ -2351,7 +2453,8 @@ function getShopFrameSummary(slot) {
     const bagBlocks = bagBlocksBySize.get(sz) || 0;
     const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
     const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
-    const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags;
+    const runMatched = sz >= 2 ? (runMatchedCountBySize.get(sz) || 0) : 0;
+    const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags + runMatched;
     const remGroups = Math.max(0, needGroups - heldBlocks);
     const totalGroups = arrivedGroups + needGroups;
     // 余分通知の自動「解除」ボタンで消す対象は店取り枠（shopBlocks）のみに限定し、荷物席は勝手に消さない
@@ -4941,10 +5044,11 @@ function render() {
   }
 
   const deficitInfo = checkSlotSeatDeficit(cur);
+  const meterCapBreakdown = getSlotCapacityBreakdown(cur);
   const meterCls = deficitInfo.isShort ? "is-short" : (deficitInfo.adjSeats === 0 ? "is-exact" : "");
   const meterBadge = deficitInfo.isShort
     ? `⚠ 不足 ${deficitInfo.shortSeats}席`
-    : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席`);
+    : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席（純粋空き ${meterCapBreakdown.emptySeats}席）`);
   const capStatusMeterHtml = !state.menuCollapsed
     ? `<div class="cap-status-meter ${meterCls}"><span>座席設定数 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span><span class="cap-status-badge">${meterBadge}</span></div>`
     : "";
@@ -4959,7 +5063,7 @@ function render() {
 
     if (existingAutoTop > 0) {
       topAutoActionBarHtml = `
-        <div class="shop-auto-actions-wrap" style="margin:0 0 10px !important;">
+        <div class="top-auto-actions-wrap">
           ${remMultiTop > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiTop}組 を空き席へ仮置き</span></button>` : ""}
           <div class="shop-auto-actions-row">
             <button type="button" class="shop-auto-place-btn is-recalc" onclick="runAutoPlaceMultiShopBlocks(true)">
@@ -4975,7 +5079,7 @@ function render() {
       `;
     } else if (remMultiTop > 0) {
       topAutoActionBarHtml = `
-        <div class="shop-auto-actions-wrap" style="margin:0 0 10px !important;">
+        <div class="top-auto-actions-wrap">
           <button type="button" class="shop-auto-place-btn" onclick="runAutoPlaceMultiShopBlocks(false)">
             <span class="shop-auto-btn-main">複数枠を自動配置</span>
             <span class="shop-auto-btn-sub">残り ${remMultiTop}組 を空き席へ仮置き</span>
