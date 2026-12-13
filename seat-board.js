@@ -2499,13 +2499,64 @@ function getShopFrameSummary(slot) {
     };
   });
 }
+// 予約人数に対して不要（余分）になった店取り枠（手動の●枠・自動の○枠とも）をすべて自動解除する
+function cleanupExcessShopBlocksInSlot(slot) {
+  const s = slot || getCur();
+  if (!s) return [];
+  const removedLabels = [];
+
+  // 1回の解除で他サイズへの吸収バランスが変わる場合があるため、余分が0になるまで反復確認
+  for (let pass = 0; pass < 10; pass++) {
+    const excessItems = getShopFrameSummary(s).filter(item => item.excessBlocks > 0);
+    if (excessItems.length === 0) break;
+
+    let removedInThisPass = false;
+    excessItems.forEach(item => {
+      const targetSize = Number(item.size);
+      const rawBlocks = getPlacedShopBlocks(s);
+      const seenSplitGroups = new Set();
+      const matchingBlocks = [];
+
+      rawBlocks.forEach(blk => {
+        if (blk.splitGroupId && Number(blk.splitTotalSize) === targetSize) {
+          const sgid = String(blk.splitGroupId);
+          if (!seenSplitGroups.has(sgid)) {
+            seenSplitGroups.add(sgid);
+            matchingBlocks.push(findShopBlockById(blk.blockId, s));
+          }
+        } else if (!blk.splitGroupId && blk.size === targetSize) {
+          matchingBlocks.push(blk);
+        }
+      });
+
+      if (matchingBlocks.length === 0) return;
+
+      // 自動配置枠（autoPlaced）を優先的に先に解除し、次に後から置かれた手動枠を解除する
+      const sortedCandidates = [
+        ...matchingBlocks.filter(b => b && b.autoPlaced),
+        ...matchingBlocks.filter(b => b && !b.autoPlaced)
+      ];
+      const toRemove = sortedCandidates.slice(-item.excessBlocks);
+      toRemove.forEach(blk => {
+        if (!blk) return;
+        removeShopBlockById(s, blk.blockId);
+        removedLabels.push(`${blk.size}名枠`);
+        removedInThisPass = true;
+      });
+    });
+
+    if (!removedInThisPass) break;
+  }
+
+  return removedLabels;
+}
+
 function removeExcessShopBlocksBySize(size) {
   const curSlot = getCur();
   const targetSize = Number(size);
   const rawBlocks = getPlacedShopBlocks(curSlot);
   const seenSplitGroups = new Set();
   const matchingBlocks = [];
-
   rawBlocks.forEach(blk => {
     if (blk.splitGroupId && Number(blk.splitTotalSize) === targetSize) {
       const sgid = String(blk.splitGroupId);
@@ -3651,18 +3702,20 @@ function handleSeatClick(bIdx, sk, idx) {
       const execCustomPrivacy = (shouldRebalance) => {
         pushUndo(`${g.name}様の個別1席配置`);
         applyCustomPrivacySeat(curSlot);
+        const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
         let rebalRes = null;
-        if (shouldRebalance) {
+        if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
           rebalRes = computeMultiShopPlacementOnSlot(curSlot);
         }
         if (afterCnt >= Number(g.count)) {
           selectGuestForSeatAssignment(null);
           save();
           render();
+          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
           if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました`);
+            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました${cleanedNote}`);
           } else {
-            toast(`${g.name}様（全${g.count}名）の座席を確定しました`);
+            toast(`${g.name}様（全${g.count}名）の座席を確定しました${cleanedNote}`);
           }
         } else {
           save();
@@ -3756,17 +3809,19 @@ function handleSeatClick(bIdx, sk, idx) {
     const execAssignInPrivacyMode = () => {
       pushUndo(`${g.name}様の配置`);
       applyPrivacyGroupToSlot(curSlot);
+      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
       let rebalRes = null;
-      if (simCheck.active) {
+      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
         rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
       selectGuestForSeatAssignment(null);
       save();
       render();
+      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
       if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}`);
       } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}`);
       }
     };
 
@@ -4165,20 +4220,22 @@ function handleSeatClick(bIdx, sk, idx) {
       const execCustomGuestSeat = (shouldRebalance) => {
         pushUndo(`${g.name}様の個別1席配置`);
         applyCustomSingleSeat(curSlot);
+        const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
         let rebalRes = null;
-        if (shouldRebalance) {
+        if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
           rebalRes = computeMultiShopPlacementOnSlot(curSlot);
         }
         if (afterCnt >= Number(g.count)) {
           selectGuestForSeatAssignment(null);
           save();
           render();
+          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
           if (rebalRes && !rebalRes.ok) {
-            toast(`${g.name}様（全${g.count}名）を確定しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+            toast(`${g.name}様（全${g.count}名）を確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
           } else if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${g.name}様（全${g.count}名）を確定し、複数枠を自動再配置しました`);
+            toast(`${g.name}様（全${g.count}名）を確定し、複数枠を自動再配置しました${cleanedNote}`);
           } else {
-            toast(`${g.name}様（全${g.count}名）の自由配置が完了しました`);
+            toast(`${g.name}様（全${g.count}名）の自由配置が完了しました${cleanedNote}`);
           }
         } else {
           save();
@@ -4394,8 +4451,9 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       });
 
+      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
       let rebalRes = null;
-      if (simCheck.active) {
+      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
         rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
       selectGuestForSeatAssignment(null);
@@ -4405,17 +4463,18 @@ function handleSeatClick(bIdx, sk, idx) {
       const sameSurnameNote = sameSurnameHit
         ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
         : "";
+      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
       if (rebalRes && !rebalRes.ok) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
       } else if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${sameSurnameNote}`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
       } else if (decreasedSummaries.length > 0) {
         const s = decreasedSummaries[0];
         toast(s.newSize > 0
-          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${sameSurnameNote}`
-          : `${g.name}様(${cnt}名)を確定しました${sameSurnameNote}`);
+          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
+          : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
       } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${sameSurnameNote}`);
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
       }
       decreasedSummaries.forEach(s => {
         checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
