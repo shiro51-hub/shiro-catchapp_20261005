@@ -2402,7 +2402,7 @@ function getShopFrameSummary(slot) {
         countedSplitGroups.add(sgid);
         placedBlocksBySize.set(blk.splitTotalSize, (placedBlocksBySize.get(blk.splitTotalSize) || 0) + 1);
       }
-    } else if (blk.actualLen >= blk.size || (blk.autoPlaced && blk.actualLen >= 1)) {
+    } else if (blk.actualLen >= blk.size) {
       placedBlocksBySize.set(blk.size, (placedBlocksBySize.get(blk.size) || 0) + 1);
     }
   });
@@ -2848,21 +2848,17 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
       hybridPlan.forEach(c => {
         const newBlockId = makeUniqueId("sblk");
         const targetArr = targetSlot.boats[c.bIdx][c.sk];
-        let posCounter = 0;
         for (let i = c.st; i < c.st + c.sz; i++) {
-          if (!targetArr[i]) {
-            posCounter++;
-            targetArr[i] = {
-              type: "SHOP",
-              blockId: newBlockId,
-              blockSize: c.sz,
-              blockPos: posCounter,
-              autoPlaced: true,
-              holderId: "",
-              holderName: "",
-              holderCount: 0
-            };
-          }
+          targetArr[i] = {
+            type: "SHOP",
+            blockId: newBlockId,
+            blockSize: c.sz,
+            blockPos: i - c.st + 1,
+            autoPlaced: true,
+            holderId: "",
+            holderName: "",
+            holderCount: 0
+          };
         }
       });
       return {
