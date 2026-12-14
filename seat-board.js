@@ -480,17 +480,19 @@ let shopLongPressFired = false;
         border: 3px solid #bae6fd !important;
         box-shadow: 0 0 0 1px #e0f2fe, 0 8px 22px rgba(2, 6, 23, 0.78) !important;
       }
-      /* 店取りボタン（OFF時も同系色の明るいオレンジ枠で輪郭をくっきり） */
+      /* 仮席取りボタン（色数を増やさず、既存の黄色枠＋濃紺ベースで統一） */
       #staffModeBar .shop-btn {
         border-radius: 12px !important;
-        border: 2px solid #fdba74 !important;
+        background: #132238 !important;
+        border: 2px solid #fde047 !important;
+        color: #fef9c3 !important;
       }
-      /* 店取りON時：同系色の明るいイエローオレンジ太枠＋発光 */
+      /* 仮席取りON時：深い濃紺ベースに明るいシャンパンゴールド太枠＋発光 */
       #staffModeBar .shop-btn.on {
-        background: linear-gradient(180deg, #9a3412 0%, #7c2d12 100%) !important;
-        border: 3px solid #fde047 !important;
+        background: linear-gradient(180deg, #1e3a5f 0%, #172554 100%) !important;
+        border: 3px solid #fef08a !important;
         color: #ffffff !important;
-        box-shadow: 0 0 0 1.5px #fef08a, 0 0 14px rgba(251, 191, 36, 0.72) !important;
+        box-shadow: 0 0 0 1.5px #fde047, 0 0 14px rgba(250, 204, 21, 0.55) !important;
       }
       #bagPersonCountInput::-webkit-inner-spin-button,
       #bagPersonCountInput::-webkit-outer-spin-button {
@@ -980,33 +982,33 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 18px rgba(203, 213, 225, 0.14) !important;
       }
 
-      /* 店取りパネル背景・ボタン・座席の店取り表示を1段階暗くして色調統一 */
+      /* 仮席取りパネル・座席マスの茶色みをなくし、濃紺＋シャンパンゴールド（黄色枠）で洗練統一 */
       .selected-banner.shop-banner,
       .shop-banner {
-        background: linear-gradient(180deg, #4a2109 0%, #361706 100%) !important;
-        border-color: rgba(217, 119, 6, 0.78) !important;
+        background: linear-gradient(180deg, #172554 0%, #0f172a 100%) !important;
+        border-color: rgba(250, 204, 21, 0.78) !important;
       }
       .shop-frame-card {
-        background: rgba(54, 23, 6, 0.72) !important;
-        border-color: rgba(217, 119, 6, 0.58) !important;
+        background: rgba(15, 23, 42, 0.84) !important;
+        border-color: rgba(250, 204, 21, 0.45) !important;
       }
       .shop-frame-card.active {
-        background: rgba(120, 53, 15, 0.85) !important;
-        border-color: #fbbf24 !important;
+        background: rgba(30, 58, 138, 0.88) !important;
+        border-color: #fde047 !important;
       }
       .shop-btn.on {
-        background: #6b2d0c !important;
-        border-color: #f59e0b !important;
+        background: #172554 !important;
+        border-color: #fef08a !important;
       }
       .seat.shop,
       .mini-seat.shop {
-        background: linear-gradient(180deg, #4b220a 0%, #371806 100%) !important;
-        border-color: rgba(217, 119, 6, 0.75) !important;
+        background: linear-gradient(180deg, #172554 0%, #0f172a 100%) !important;
+        border-color: rgba(250, 204, 21, 0.85) !important;
       }
       .seat.shop.is-cont,
       .mini-seat.shop.is-cont {
-        background: linear-gradient(180deg, #3f1c08 0%, #2d1305 100%) !important;
-        border-color: rgba(180, 83, 9, 0.68) !important;
+        background: linear-gradient(180deg, #131f47 0%, #0b1224 100%) !important;
+        border-color: rgba(234, 179, 8, 0.68) !important;
       }
 
       /* 自動配置された仮席取り枠（点線枠＋白抜き丸で手動確保と識別） */
@@ -1014,11 +1016,11 @@ let shopLongPressFired = false;
       .mini-seat.shop.is-auto-shop {
         border-style: dashed !important;
         border-width: 1.5px !important;
-        border-color: rgba(251, 191, 36, 0.82) !important;
+        border-color: rgba(253, 224, 71, 0.88) !important;
       }
       .seat.shop.is-cont.is-auto-shop,
       .mini-seat.shop.is-cont.is-auto-shop {
-        border-color: rgba(217, 119, 6, 0.72) !important;
+        border-color: rgba(250, 204, 21, 0.72) !important;
       }
 
      /* 個別船（通常モード）の全座席：全体表示と同じく高さを74pxに完全統一し、左端に席番号を固定 */
@@ -1080,7 +1082,7 @@ let shopLongPressFired = false;
       }
 
       /* 仮席取り席のフォントサイズ・位置を確定したお客さんの名前と統一 */
-      .seat.shop .s-shop-line {
+     .seat.shop .s-shop-line {
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -1090,12 +1092,19 @@ let shopLongPressFired = false;
         box-sizing: border-box !important;
         font-size: inherit !important;
         font-weight: 400 !important;
-        color: #ffedd5 !important;
+        color: #fef9c3 !important;
         line-height: 1.25 !important;
         white-space: nowrap !important;
       }
       .seat.shop.is-cont .s-shop-line {
-        color: #fed7aa !important;
+        color: #fef08a !important;
+      }
+      .seat.shop .shop-dot-mark,
+      .mini-seat.shop .shop-dot-mark {
+        color: #fde047 !important;
+      }
+      .shop-banner button[onclick="clearSel()"] {
+        border-color: #fde047 !important;
       }
      .mini-seat .mini-seat-num {
         display: inline-block !important;
