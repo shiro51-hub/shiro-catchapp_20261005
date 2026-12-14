@@ -43,7 +43,7 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-/* ヘッダー1段目・2段目の動的レイアウト：閉時はタイトル横へ、開時は2段目横一列へ配置 */
+/* ヘッダー1段目・2段目の動的レイアウト：閉時はタイトル横へ、開時は2段目に4ボタン横一列・薄枠・フォント15.5px統一 */
       header .h-top,
       #staffHeaderBtns {
         box-sizing: border-box !important;
@@ -65,51 +65,50 @@ let shopLongPressFired = false;
         justify-content: center !important;
         gap: 4px !important;
         min-width: 0 !important;
+        min-height: 36px !important;
+        padding: 6px 10px !important;
+        font-size: 15.5px !important;
+        line-height: 1.1 !important;
         font-weight: 400 !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        color: #e2e8f0 !important;
+        border: 1px solid rgba(148, 163, 184, 0.55) !important;
+        box-shadow: none !important;
         white-space: nowrap !important;
         box-sizing: border-box !important;
       }
-      /* 「設定」ボタン：戻る・進むとメニュー▲の間の隙間いっぱいに広げて押しやすくする（20px・無彩色薄枠） */
+      /* 「設定」ボタン：戻る・進むとメニュー▲の間の隙間いっぱいに広がり、色・枠・フォントサイズ（15.5px）はメニューと統一 */
       #staffHeaderBtns button[onclick*="setupModal"] {
         flex: 1 1 auto !important;
         width: auto !important;
         min-width: 0 !important;
-        min-height: 36px !important;
-        padding: 5px 10px !important;
-        font-size: 20px !important;
-        line-height: 1.1 !important;
-        border-radius: 999px !important;
-        background: rgba(30, 41, 59, 0.85) !important;
-        color: #f1f5f9 !important;
+        font-size: 15.5px !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        color: #e2e8f0 !important;
         border: 1px solid rgba(148, 163, 184, 0.55) !important;
-        box-shadow: none !important;
       }
-      /* 「戻る」「進む」ボタン：コンパクト補助サイズ・無彩色の薄枠で統一 */
+      /* 「戻る」「進む」ボタン：4ボタン横並びで同じ薄めのグレー枠・15.5pxに統一 */
       #undoBtn,
       #redoBtn {
         flex: 0 0 auto !important;
         width: auto !important;
-        min-height: 36px !important;
-        padding: 5px 10px !important;
-        font-size: 13.5px !important;
-        line-height: 1.1 !important;
-        border-radius: 999px !important;
+        font-size: 15.5px !important;
       }
       #undoBtn:disabled,
       #redoBtn:disabled {
         opacity: 0.62 !important;
         background: rgba(15, 23, 42, 0.72) !important;
         color: #94a3b8 !important;
-        border: 1px solid rgba(100, 116, 139, 0.55) !important;
+        border: 1px solid rgba(148, 163, 184, 0.45) !important;
       }
       #undoBtn:not(:disabled),
       #redoBtn:not(:disabled) {
         opacity: 1 !important;
-        background: #1d4ed8 !important;
-        color: #ffffff !important;
-        border: 1px solid #93c5fd !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        color: #e2e8f0 !important;
+        border: 1px solid rgba(148, 163, 184, 0.75) !important;
       }
-
       /* 「メニュー ▲/▼」ボタン：開閉どちらの配置でも横幅を統一（104px固定） */
       #menuToggleBtn,
       .menu-toggle-btn {
@@ -392,11 +391,7 @@ let shopLongPressFired = false;
         box-shadow: none !important;
       }
 
-     /* 上部メニューのフォントサイズ微拡大（「読込」「設定」とヘッダータイトルは据え置き） */
-      #staffHeaderBtns button:not([onclick*="ocrModal"]):not([onclick*="setupModal"]):not([onclick*="settingModal"]):not([onclick*="openModal('ocrModal')"]):not([onclick*="openModal('setupModal')"]):not([onclick*="openModal('settingModal')"]) {
-        font-size: 16.5px !important;
-      }
-      #staffModeBar button {
+          #staffModeBar button {
         font-size: 20px !important;
       }
       /* 荷物ボタン＋人数入力の左右2分割連結カプセル */
