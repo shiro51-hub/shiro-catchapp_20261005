@@ -1448,7 +1448,9 @@ let shopLongPressFired = false;
       }
 
       /* 座席表ステップ中：上部の重複した釣り物帯を非表示にし、中段の1枚の状況カードへ集約 */
-      body.has-bottom-bar #topBars #fishTabsBar {
+      body.has-bottom-bar #topBars #fishTabsBar,
+      body.has-bottom-bar #topBars #fishTabs,
+      body.has-bottom-bar #fishTabs {
         display: none !important;
       }
       .mid-status-card {
@@ -5424,7 +5426,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
           <span class="mid-boats-sub">${boatNamesSummary}</span>
         </div>
         <div class="mid-status-bottom">
-          <span>設定 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span>
+          <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席</span>
           <span class="cap-status-badge">${meterBadge}</span>
         </div>
         ${topAutoActionBarHtml}
