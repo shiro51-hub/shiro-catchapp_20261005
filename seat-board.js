@@ -276,9 +276,6 @@ let shopLongPressFired = false;
         color: #94a3b8 !important;
         letter-spacing: 0.02em !important;
       }
-      body.has-bag-fixed-banner #main {
-        padding-top: 72px !important;
-      }
 
       /* 各船詳細画面の大きめ「釣り座 ＋ / −」ボタン */
       .seat-edit-toggle-large {
