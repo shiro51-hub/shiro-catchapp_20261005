@@ -1446,6 +1446,75 @@ let shopLongPressFired = false;
         border-color: #f9a8d4 !important;
         box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
       }
+
+      /* 座席表ステップ中：上部の重複した釣り物帯を非表示にし、中段の1枚の状況カードへ集約 */
+      body.has-bottom-bar #topBars #fishTabsBar {
+        display: none !important;
+      }
+      .mid-status-card {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        margin: 0 0 10px !important;
+        padding: 10px 12px !important;
+        border-radius: 13px !important;
+        background: rgba(15, 23, 42, 0.92) !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
+        box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45) !important;
+      }
+      .mid-status-card.is-short {
+        background: rgba(127, 29, 29, 0.48) !important;
+        border-color: #f87171 !important;
+      }
+      .mid-status-card.is-exact {
+        border-color: rgba(52, 211, 153, 0.6) !important;
+      }
+      .mid-status-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        flex-wrap: wrap !important;
+      }
+      .mid-fish-pills {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+      }
+      .mid-fish-pill {
+        padding: 4px 11px !important;
+        border-radius: 999px !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1px solid #475569 !important;
+        cursor: pointer !important;
+      }
+      .mid-fish-pill.active {
+        background: #1d4ed8 !important;
+        color: #ffffff !important;
+        border-color: #93c5fd !important;
+      }
+      .mid-boats-sub {
+        font-size: 14px !important;
+        color: #94a3b8 !important;
+        white-space: nowrap !important;
+      }
+      .mid-status-bottom {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        padding-top: 6px !important;
+        border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+        font-size: 15.5px !important;
+        color: #e2e8f0 !important;
+      }
+      .mid-status-card .top-auto-actions-wrap {
+        margin: 2px 0 0 !important;
+      }
     `;    (document.head || document.documentElement).appendChild(style);
   };
   if (document.readyState === "loading") {
@@ -5301,9 +5370,6 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   const meterBadge = deficitInfo.isShort
     ? `⚠ 不足 ${deficitInfo.shortSeats}席`
     : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席（純粋空き ${meterCapBreakdown.emptySeats}席）`);
-  const capStatusMeterHtml = !state.menuCollapsed
-    ? `<div class="cap-status-meter ${meterCls}"><span>座席設定数 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span><span class="cap-status-badge">${meterBadge}</span></div>`
-    : "";
 
   let topAutoActionBarHtml = "";
   if (!state.menuCollapsed) {
@@ -5341,6 +5407,31 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     }
   }
 
+  let midStatusCardHtml = "";
+  if (!state.menuCollapsed) {
+    const boatNamesSummary = cur.boats.map(b => b.name.replace("船", "")).join("・");
+    const fishPillsHtml = state.fishList.length > 1
+      ? state.fishList.map(f => {
+          const isAct = f === state.activeFish;
+          return `<button type="button" class="mid-fish-pill ${isAct ? "active" : ""}" onclick="switchFish('${f}')">${f}</button>`;
+        }).join("")
+      : `<span style="font-size:18px;font-weight:400;color:#ffffff;">${cur.fish}</span>`;
+
+    midStatusCardHtml = `
+      <div class="mid-status-card ${meterCls}">
+        <div class="mid-status-top">
+          <div class="mid-fish-pills">${fishPillsHtml}</div>
+          <span class="mid-boats-sub">${boatNamesSummary}</span>
+        </div>
+        <div class="mid-status-bottom">
+          <span>設定 ${deficitInfo.totalSeats}席 ／ 予約 ${deficitInfo.totalGuests}名</span>
+          <span class="cap-status-badge">${meterBadge}</span>
+        </div>
+        ${topAutoActionBarHtml}
+      </div>
+    `;
+  }
+
   const getPrivacyFitClass = (boatObj) => {
     if (!state.menuCollapsed || !boatObj) return "";
     const name = String(boatObj.name || "");
@@ -5353,7 +5444,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   let seatsSectionHtml = "";
   if (cur.view === "overview") {
-    seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + integratedBoatTabsHtml + cur.boats.map((b, bi) => {
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       const privFitCls = getPrivacyFitClass(b);
       return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
@@ -5367,7 +5458,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const seatAdjustBar = state.menuCollapsed
       ? ""
       : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''} ${pulseCls}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : (deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −")}</button></div>`;
-   seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
