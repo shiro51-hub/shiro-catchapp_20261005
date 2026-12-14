@@ -1519,13 +1519,22 @@ let shopLongPressFired = false;
         color: #ffffff !important;
       }
 
-      /* 座席表見出し（31号船【座席表】・左右舷ヘッダー）のサイズ拡大＆細文字統一 */
+     /* 座席表見出し（正式船名 ＋ 【座席表】）のサイズ維持・2段階スペース・細文字統一 */
       .ov-card .ov-head b,
       .ov-card .ov-head .ov-boat-title {
         font-size: 25px !important;
         font-weight: 400 !important;
-        letter-spacing: 0.03em !important;
+        letter-spacing: 0.01em !important;
         color: #ffffff !important;
+        white-space: nowrap !important;
+      }
+      .ov-boat-title .boat-name-gap {
+        display: inline-block !important;
+        width: 0.24em !important;
+      }
+      .ov-boat-title .boat-title-gap {
+        display: inline-block !important;
+        width: 0.55em !important;
       }
 
       /* 座席表内の文字サイズ拡大（Privacy ON/OFF 共通：詳細表示 21px・全体表示 17.5px） */
@@ -1962,6 +1971,17 @@ function getBoatCode(boatName) {
   if (boatName.includes("27")) return "27";
   if (boatName.includes("25")) return "25";
   return "";
+}
+
+function formatFormalBoatTitleHtml(boatName) {
+  const name = String(boatName || "").trim();
+  const titleSuffix = `<span class="boat-title-gap"></span>【座席表】`;
+  if (name === "31号船") return `第31<span class="boat-name-gap"></span>山下丸${titleSuffix}`;
+  if (name === "32号船") return `第32<span class="boat-name-gap"></span>山下丸${titleSuffix}`;
+  if (name === "27号船") return `第27<span class="boat-name-gap"></span>山下丸${titleSuffix}`;
+  if (name === "25号船") return `第25<span class="boat-name-gap"></span>山下丸${titleSuffix}`;
+  if (name === "智丸") return `智丸${titleSuffix}`;
+  return `${name}${titleSuffix}`;
 }
 
 function normalizeFishLabel(raw) {
@@ -5591,7 +5611,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       const privFitCls = getPrivacyFitClass(b);
-      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls}"><div class="ov-head"><span class="ov-boat-title">${b.name}【座席表】</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
+      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
