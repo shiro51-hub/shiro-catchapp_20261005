@@ -133,8 +133,8 @@ let shopLongPressFired = false;
       }
       #menuToggleBtn.collapsed {
         background: #0c1e3e !important;
-        color: #fde047 !important;
-        border-color: #facc15 !important;
+        color: #fef08a !important;
+        border-color: #fef08a !important;
       }
       .menu-toggle-main {
         font-size: 15.5px !important;
@@ -143,12 +143,18 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
       }     
 
- /* 画面最下部「予約一覧へ （釣り物）」「座席管理へ （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
+ /* 画面最下部「予約一覧へ （釣り物）」（濃い青）と「座席管理へ （釣り物）」（薄めの黄色枠）の切替ボタン */
       #quickGuestBtn,
-      .quick-guest-btn,
+      .quick-guest-btn {
+        background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%) !important;
+        border: 2px solid #3b82f6 !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
+      }
+      #quickGuestBtn.is-open,
       .quick-guest-btn.is-open {
         background: #0c1e3e !important;
-        border: 2px solid #facc15 !important;
+        border: 2px solid #fef08a !important;
         color: #ffffff !important;
         box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
       }
@@ -163,7 +169,10 @@ let shopLongPressFired = false;
         width: 23px !important;
         height: 23px !important;
         flex-shrink: 0 !important;
-        color: #fde047 !important;
+        color: #93c5fd !important;
+      }
+      #quickGuestBtn.is-open .qg-nav-ico {
+        color: #fef08a !important;
       }
       #quickGuestBtn .qg-main-label {
         font-size: 21px !important;
