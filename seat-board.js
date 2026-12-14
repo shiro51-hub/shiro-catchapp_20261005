@@ -608,7 +608,7 @@ let shopLongPressFired = false;
         max-height: 56px !important;
         overflow: hidden !important;
       }
-      /* プライバシーON時：25号船・27号船の9〜10席用（10席が画面いっぱいにちょうど良く収まる高さ） */
+     /* プライバシーON時：25号船・27号船の9〜10席用（高さは収めつつ文字・丸サイズは通常時と統一） */
       .priv-fit-10 .seat.priv-open,
       .priv-fit-10 .seat.priv-auto-slot,
       .priv-fit-10 .seat.priv-manual-slot,
@@ -618,12 +618,7 @@ let shopLongPressFired = false;
         max-height: 57px !important;
         padding: 4px 10px !important;
       }
-      .priv-fit-10 .priv-open-circle,
-      .priv-fit-10 .priv-slot-sym,
-      .priv-fit-10 .priv-slot-cnt {
-        font-size: 22px !important;
-      }
-      /* プライバシーON時：31号船・32号船などの11〜12席用（12席が1画面に収まる高さ） */
+      /* プライバシーON時：31号船・32号船などの11〜12席用（高さは収めつつ文字・丸サイズは通常時と統一） */
       .priv-fit-12 .seat.priv-open,
       .priv-fit-12 .seat.priv-auto-slot,
       .priv-fit-12 .seat.priv-manual-slot,
@@ -632,11 +627,6 @@ let shopLongPressFired = false;
         min-height: 47px !important;
         max-height: 47px !important;
         padding: 3px 10px !important;
-      }
-      .priv-fit-12 .priv-open-circle,
-      .priv-fit-12 .priv-slot-sym,
-      .priv-fit-12 .priv-slot-cnt {
-        font-size: 20px !important;
       }
       .seat.priv-open .s-pos,
       .seat.priv-auto-slot .s-pos,
@@ -687,15 +677,16 @@ let shopLongPressFired = false;
         top: 50% !important;
         transform: translate(-50%, -50%) !important;
         margin: 0 !important;
-        font-size: 25px !important;
+        font-size: 21px !important;
         font-weight: 400 !important;
         color: #e2e8f0 !important;
         line-height: 1 !important;
         text-align: center !important;
         pointer-events: none !important;
       }
+      .mini-hull .priv-open-circle,
       .mini-seat .priv-open-circle {
-        font-size: 19px !important;
+        font-size: 17.5px !important;
       }
       .priv-slot-center-wrap,
       .mini-seat .priv-slot-center-wrap {
@@ -709,14 +700,15 @@ let shopLongPressFired = false;
         top: 50% !important;
         transform: translate(-50%, -50%) !important;
         margin: 0 !important;
-        font-size: 25px !important;
+        font-size: 21px !important;
         font-weight: 400 !important;
         line-height: 1 !important;
         text-align: center !important;
         pointer-events: none !important;
       }
+      .mini-hull .priv-slot-sym,
       .mini-seat .priv-slot-sym {
-        font-size: 19px !important;
+        font-size: 17.5px !important;
       }
       .priv-auto-slot .priv-slot-sym {
         color: #6ee7b7 !important;
@@ -726,18 +718,19 @@ let shopLongPressFired = false;
       }
       .priv-slot-cnt {
         position: absolute !important;
-        left: calc(50% + 18px) !important;
+        left: calc(50% + 16px) !important;
         top: 50% !important;
         transform: translateY(-50%) !important;
-        font-size: 25px !important;
+        font-size: 21px !important;
         font-weight: 400 !important;
         line-height: 1 !important;
         white-space: nowrap !important;
         pointer-events: none !important;
       }
+      .mini-hull .priv-slot-cnt,
       .mini-seat .priv-slot-cnt {
-        left: calc(50% + 14px) !important;
-        font-size: 19px !important;
+        left: calc(50% + 13px) !important;
+        font-size: 17.5px !important;
       }
       .priv-auto-slot .priv-slot-cnt {
         color: #a7f3d0 !important;
@@ -1472,12 +1465,12 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
       .seats-integrated-boat-tabs .tab .tab-ship-label {
-        font-size: 16.5px !important;
+        font-size: 18.5px !important;
         line-height: 1.2 !important;
         color: inherit !important;
       }
       .seats-integrated-boat-tabs .tab .tab-emp-label {
-        font-size: 13.5px !important;
+        font-size: 14.5px !important;
         line-height: 1.15 !important;
         color: #94a3b8 !important;
       }
@@ -1525,10 +1518,27 @@ let shopLongPressFired = false;
       /* 座席表見出し（31号船【座席表】・左右舷ヘッダー）のサイズ拡大＆細文字統一 */
       .ov-card .ov-head b,
       .ov-card .ov-head .ov-boat-title {
-        font-size: 23px !important;
+        font-size: 25px !important;
         font-weight: 400 !important;
         letter-spacing: 0.03em !important;
         color: #ffffff !important;
+      }
+
+      /* 座席表内の文字サイズ拡大（Privacy ON/OFF 共通：詳細表示 21px・全体表示 17.5px） */
+      .hull .seat {
+        font-size: 21px !important;
+      }
+      .hull .seat .s-name,
+      .hull .seat .s-shop-line,
+      .hull .seat .bag-seat-line {
+        font-size: 21px !important;
+      }
+      .mini-hull .mini-seat {
+        font-size: 17.5px !important;
+      }
+      .mini-hull .mini-seat .m-shop-line,
+      .mini-hull .mini-seat .bag-seat-line {
+        font-size: 17.5px !important;
       }
       .ov-card .mini-side-head {
         font-size: 16px !important;
@@ -5124,7 +5134,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
-      body = `<div class="s-main-col"><div class="s-name" style="color:var(--bag-tx);font-size:19px;">${formatBagSeatLabel(c)}</div></div>`;
+      body = `<div class="s-main-col"><div class="s-name" style="color:var(--bag-tx);">${formatBagSeatLabel(c)}</div></div>`;
     } else if (c.type === "SHOP" || c.type === "HOLD") {
       cls += " shop";
       if (isAutoPlacedShopSeat(c)) cls += " is-auto-shop";
