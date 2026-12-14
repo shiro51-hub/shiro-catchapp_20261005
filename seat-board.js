@@ -1506,6 +1506,12 @@ let shopLongPressFired = false;
         border: 2px solid #86efac !important;
         box-shadow: 0 0 0 1px rgba(134, 239, 172, 0.72) !important;
       }
+      .seats-integrated-boat-tabs .tab.active,
+      .seats-integrated-boat-tabs .tab.active span,
+      .seats-integrated-boat-tabs .tab.active .tab-ship-label,
+      .seats-integrated-boat-tabs .tab.active .tab-emp-label {
+        font-weight: 400 !important;
+      }
       .seats-integrated-boat-tabs .tab.active .tab-emp-label {
         color: #ffffff !important;
       }
