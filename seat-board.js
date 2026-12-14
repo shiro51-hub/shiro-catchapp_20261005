@@ -2760,7 +2760,121 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     };
   }
 
-  // ③ どうしても全員を連続席に収められない場合のみ、多い順に確定し、入りきらない組だけ最小限の半分分割を行う
+// ③ 純粋な空席だけでは並ばない場合、「荷物（1人分・未消費の複数人分）」＋「隣り合う空席」の連続ゾーンに当てはめる（パターン1〜5対応）
+  const solveWithBagPlusEmptyZones = (boatsBase, groupSizes) => {
+    const workBoats = JSON.parse(JSON.stringify(boatsBase));
+    const usedBagKeys = new Set();
+    const planSteps = [];
+    const remainingSizes = [];
+
+    const getHybridCandidates = (sz) => {
+      const cands = [];
+      workBoats.forEach((b, bIdx) => {
+        const rank = getBoatPriorityRank(b.name);
+        const easyBoat = isEasyBoardingBoat(b.name);
+        ["leftSeats", "rightSeats"].forEach(sk => {
+          const arr = b[sk];
+          const len = arr.length;
+          if (sz > len) return;
+          for (let st = 0; st <= len - sz; st++) {
+            let emptyCnt = 0;
+            let bagCnt = 0;
+            let valid = true;
+            for (let i = st; i < st + sz; i++) {
+              const cell = arr[i];
+              if (!cell) {
+                emptyCnt++;
+              } else if (cell.type === "BAG" && !usedBagKeys.has(`${bIdx}-${sk}-${i}`)) {
+                bagCnt++;
+              } else {
+                valid = false;
+                break;
+              }
+            }
+            if (!valid || emptyCnt < 1) continue;
+            let score = 0;
+            if (bagCnt === 0) score += 5000;
+            score -= bagCnt * 1200;
+            if (st + sz === len) score += 80000;
+            score += rank * 12000;
+            if (easyBoat) score += 1500;
+            score += st * 15;
+            cands.push({ bIdx, sk, st, sz, emptyCnt, bagCnt, score });
+          }
+        });
+      });
+      cands.sort((a, b) => a.score - b.score);
+      return cands;
+    };
+
+    // 荷物を隣り合う空席と合算する必要がある組を優先して先に確保（パターン4対応）
+    for (const sz of groupSizes) {
+      const hybridOnly = getHybridCandidates(sz).filter(c => c.bagCnt >= 1);
+      if (hybridOnly.length > 0) {
+        const chosen = hybridOnly[0];
+        for (let i = chosen.st; i < chosen.st + sz; i++) {
+          if (!workBoats[chosen.bIdx][chosen.sk][i]) {
+            workBoats[chosen.bIdx][chosen.sk][i] = { type: "TMP" };
+          } else {
+            usedBagKeys.add(`${chosen.bIdx}-${chosen.sk}-${i}`);
+          }
+        }
+        planSteps.push(chosen);
+      } else {
+        remainingSizes.push(sz);
+      }
+    }
+
+    // 残りの組を純粋な空席へ配置
+    for (const sz of remainingSizes) {
+      const pureCands = getOrderedCandidatesForSize(workBoats, sz);
+      if (pureCands.length > 0) {
+        const chosen = pureCands[0];
+        for (let i = chosen.st; i < chosen.st + sz; i++) {
+          workBoats[chosen.bIdx][chosen.sk][i] = { type: "TMP" };
+        }
+        planSteps.push(chosen);
+      } else {
+        return null;
+      }
+    }
+
+    return planSteps;
+  };
+
+  if (countSingleBagSeatsInSlot(targetSlot) > 0) {
+    const hybridPlan = solveWithBagPlusEmptyZones(targetSlot.boats, sizesToPlace);
+    if (hybridPlan) {
+      hybridPlan.forEach(c => {
+        const newBlockId = makeUniqueId("sblk");
+        const targetArr = targetSlot.boats[c.bIdx][c.sk];
+        let posCounter = 0;
+        for (let i = c.st; i < c.st + c.sz; i++) {
+          if (!targetArr[i]) {
+            posCounter++;
+            targetArr[i] = {
+              type: "SHOP",
+              blockId: newBlockId,
+              blockSize: c.sz,
+              blockPos: posCounter,
+              autoPlaced: true,
+              holderId: "",
+              holderName: "",
+              holderCount: 0
+            };
+          }
+        }
+      });
+      return {
+        ok: true,
+        placedCount: hybridPlan.length,
+        unplacedSizes: [],
+        splitNotices: []
+      };
+    }
+  }
+
+  // ④ どうしても全員を連続席に収められない場合のみ、多い順に確定し、入りきらない組だけ最小限の半分分割を行う
   const tryPlaceHalfSplitGroup = (boatsArr, totalSz) => {
     const halfA = Math.ceil(totalSz / 2);
     const halfB = Math.floor(totalSz / 2);
@@ -3047,10 +3161,12 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
   });
   const totalMultiSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
+  const singleBagSeats = countSingleBagSeatsInSlot(simSlot);
+  const effectiveAvailableSeats = cap.emptySeats + singleBagSeats;
 
-  if (cap.emptySeats < totalMultiSlotsNeeded) {
+  if (effectiveAvailableSeats < totalMultiSlotsNeeded) {
     toast(
-      `空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - cap.emptySeats}席 不足しています\n手動の仮席取りや確定配置を見直してください`,
+      `空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - effectiveAvailableSeats}席 不足しています\n手動の仮席取りや確定配置を見直してください`,
       "alert"
     );
     return;
