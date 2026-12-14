@@ -1288,6 +1288,11 @@ function renderGuestListModal() {
 
 function renderFishTabsBar() {
   const bar = document.getElementById("fishTabsBar");
+  const cur = getCur();
+  if (cur && cur.step === "seats") {
+    bar.style.display = "none";
+    return;
+  }
   const validFish = state.fishList.filter(f => state.fishData[f]);
   if (validFish.length <= 1 && (!state.ocrLoaded && (!state.fishData[validFish[0]] || state.fishData[validFish[0]].guests.length === 0))) {
     bar.style.display = "none"; return;
