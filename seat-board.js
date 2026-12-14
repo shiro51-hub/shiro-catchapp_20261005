@@ -131,12 +131,7 @@ let shopLongPressFired = false;
         box-shadow: none !important;
         box-sizing: border-box !important;
       }
-      #menuToggleBtn.collapsed {
-        background: #0c1e3e !important;
-        color: #fef08a !important;
-        border-color: #fef08a !important;
-      }
-      .menu-toggle-main {
+            .menu-toggle-main {
         font-size: 15.5px !important;
         font-weight: 400 !important;
         line-height: 1.1 !important;
@@ -225,18 +220,10 @@ let shopLongPressFired = false;
         letter-spacing: 0.06em !important;
         color: #f8fafc !important;
       }
-/* Privacy ON（○/×プライバシーモード中）：左の予約一覧と統一感のある濃い紺＋黄色枠で落ち着かせる */
-      #quickPrivacyBtn.is-on,
-      .quick-privacy-btn.is-on {
-        background: #0c1e3e !important;
-        border: 2px solid #fef08a !important;
-        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
-      }
-      #quickPrivacyBtn.is-on .qp-label {
-        color: #e2e8f0 !important;
-      }
-      #quickPrivacyBtn.is-on .qp-state {
-        color: #fde047 !important;
+/* Privacy ON（○/×プライバシーモード中）：縁はグレーのまま統一し、「ON」の文字色だけを薄黄色でさりげなく表示 */
+      #quickPrivacyBtn.is-on .qp-state,
+      .quick-privacy-btn.is-on .qp-state {
+        color: #fef08a !important;
       }
 
       /* 荷物スイッチ（.bag-btn.on）の配色・縁取り太さ・四角マークに合わせた最上部固定表示 */
