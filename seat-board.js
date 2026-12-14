@@ -1449,6 +1449,7 @@ let shopLongPressFired = false;
         border: 1.5px solid rgba(148, 163, 184, 0.58) !important;
         box-shadow: 0 3px 10px rgba(2, 6, 23, 0.45) !important;
       }
+      /* 非選択の船タブはすべて落ち着いたモノトーン（ダークスレートグレー）に統一 */
       .seats-integrated-boat-tabs .tab {
         display: flex !important;
         flex-direction: column !important;
@@ -1458,9 +1459,9 @@ let shopLongPressFired = false;
         padding: 5px 4px !important;
         border-radius: 9px !important;
         font-weight: 400 !important;
-        background: #1d2d4a !important;
-        color: #f1f5f9 !important;
-        border: 1.5px solid #64748b !important;
+        background: #1b2538 !important;
+        color: #cbd5e1 !important;
+        border: 1.5px solid #475569 !important;
         opacity: 1 !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
@@ -1472,27 +1473,14 @@ let shopLongPressFired = false;
       .seats-integrated-boat-tabs .tab .tab-emp-label {
         font-size: 13.5px !important;
         line-height: 1.15 !important;
-        color: #cbd5e1 !important;
+        color: #94a3b8 !important;
       }
-      /* 全体タブ（非選択時／選択時） */
-      .seats-integrated-boat-tabs .tab:not([class*="t-"]) {
-        background: #1e2f4f !important;
-        border-color: rgba(148, 163, 184, 0.72) !important;
-      }
+      /* 選択中（.active）のタブだけがその船の色でくっきり点灯 */
       .seats-integrated-boat-tabs .tab:not([class*="t-"]).active {
         background: linear-gradient(180deg, #1e40af 0%, #172554 100%) !important;
         color: #ffffff !important;
         border: 2px solid #93c5fd !important;
         box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.5) !important;
-      }
-      /* 31号船タブ（ピンク系：非選択時も淡いピンク枠＋ローズ系ダーク背景で視認性アップ） */
-      .seats-integrated-boat-tabs .tab.t-31 {
-        background: #2b1829 !important;
-        border-color: rgba(249, 168, 212, 0.65) !important;
-        color: #fce7f3 !important;
-      }
-      .seats-integrated-boat-tabs .tab.t-31 .tab-emp-label {
-        color: #fbcfe8 !important;
       }
       .seats-integrated-boat-tabs .tab.t-31.active {
         background: linear-gradient(180deg, #702657 0%, #4d193b 100%) !important;
@@ -1500,44 +1488,17 @@ let shopLongPressFired = false;
         border: 2px solid #f9a8d4 !important;
         box-shadow: 0 0 0 1px rgba(249, 168, 212, 0.75) !important;
       }
-      /* 32号船タブ（水色系：非選択時も淡いスカイブルー枠＋ディープブルー背景） */
-      .seats-integrated-boat-tabs .tab.t-32 {
-        background: #152b47 !important;
-        border-color: rgba(125, 211, 252, 0.68) !important;
-        color: #e0f2fe !important;
-      }
-      .seats-integrated-boat-tabs .tab.t-32 .tab-emp-label {
-        color: #bae6fd !important;
-      }
       .seats-integrated-boat-tabs .tab.t-32.active {
         background: linear-gradient(180deg, #0369a1 0%, #0c4a6e 100%) !important;
         color: #ffffff !important;
         border: 2px solid #7dd3fc !important;
         box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.75) !important;
       }
-      /* 27号船タブ（エメラルドグリーン系） */
-      .seats-integrated-boat-tabs .tab.t-27 {
-        background: #13302b !important;
-        border-color: rgba(110, 231, 183, 0.65) !important;
-        color: #d1fae5 !important;
-      }
-      .seats-integrated-boat-tabs .tab.t-27 .tab-emp-label {
-        color: #a7f3d0 !important;
-      }
       .seats-integrated-boat-tabs .tab.t-27.active {
         background: linear-gradient(180deg, #047857 0%, #064e3b 100%) !important;
         color: #ffffff !important;
         border: 2px solid #6ee7b7 !important;
         box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.75) !important;
-      }
-      /* 25号船タブ（モスグリーン系） */
-      .seats-integrated-boat-tabs .tab.t-25 {
-        background: #1d311f !important;
-        border-color: rgba(134, 239, 172, 0.62) !important;
-        color: #dcfce7 !important;
-      }
-      .seats-integrated-boat-tabs .tab.t-25 .tab-emp-label {
-        color: #bbf7d0 !important;
       }
       .seats-integrated-boat-tabs .tab.t-25.active {
         background: linear-gradient(180deg, #2d5a30 0%, #1e3d20 100%) !important;
