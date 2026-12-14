@@ -1561,13 +1561,99 @@ let shopLongPressFired = false;
         margin-bottom: 6px !important;
         white-space: nowrap !important;
       }
-      .single-boat-frame .hull-side-head {
+     .single-boat-frame .hull-side-head {
         text-align: center !important;
         font-size: 18px !important;
         font-weight: 400 !important;
         color: #f8fafc !important;
         letter-spacing: 0.08em !important;
         margin-bottom: 8px !important;
+      }
+
+      /* 座席の編集中バナー＆各席・一番後ろの追加・削除ボタン */
+      .seat-editing-banner {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        background: #172033 !important;
+        border: 1.5px solid #475569 !important;
+        border-radius: 14px !important;
+        padding: 10px 14px !important;
+        margin-bottom: 12px !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+      }
+      .seat-editing-banner-title {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        font-size: 17px !important;
+        font-weight: 400 !important;
+        color: #f8fafc !important;
+        line-height: 1.3 !important;
+      }
+      .seat-editing-banner-sub {
+        font-size: 13.5px !important;
+        color: #fbbf24 !important;
+        margin-top: 2px !important;
+      }
+      .seat-editing-done-btn {
+        background: #d97706 !important;
+        color: #ffffff !important;
+        border: 1px solid #fbbf24 !important;
+        border-radius: 10px !important;
+        padding: 8px 16px !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+      }
+      .seat-slot-edit-bar {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
+        padding: 5px 6px !important;
+        margin-top: 6px !important;
+        margin-bottom: 3px !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        border: 1px solid #334155 !important;
+        border-radius: 8px !important;
+      }
+      .seat-slot-edit-bar:first-child {
+        margin-top: 0 !important;
+      }
+      .seat-slot-edit-btn {
+        background: transparent !important;
+        border: none !important;
+        padding: 4px 3px !important;
+        font-size: 13.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        box-shadow: none !important;
+      }
+      .seat-slot-edit-btn.add {
+        color: #f8fafc !important;
+      }
+      .seat-slot-edit-btn.del {
+        color: #f87171 !important;
+      }
+      .seat-slot-tail-add-bar {
+        margin-top: 6px !important;
+      }
+      .seat-slot-tail-add-btn {
+        width: 100% !important;
+        padding: 8px 6px !important;
+        font-size: 14px !important;
+        font-weight: 400 !important;
+        color: #f8fafc !important;
+        background: rgba(15, 23, 42, 0.9) !important;
+        border: 1px dashed #64748b !important;
+        border-radius: 8px !important;
+        text-align: center !important;
+        white-space: nowrap !important;
       }
 
       /* 座席表ステップ中：上部の重複した釣り物帯を非表示にし、中段の1枚の状況カードへ集約 */
@@ -3868,29 +3954,26 @@ function insertSeatAt(bIdx, sk, index) {
   if (!b) return;
   const capKey = sk === "leftSeats" ? "leftCap" : "rightCap", sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
   if (b[sk].length >= 15) { toast("1舷あたりの最大席数（15席）に達しています"); return; }
-  pushUndo(`${b.name} ${sideLabel}${index + 1}番前に1席挿入`);
+  pushUndo(`${b.name} ${sideLabel}${index + 1}番に座席追加`);
   b[sk].splice(index, 0, null); b[capKey] = b[sk].length; save(); render();
-  const posLabel = index >= b[sk].length - 1 ? "オオドモ（最後尾）" : `${index + 1}番の位置`;
-  toast(`＋ ${b.name} ${sideLabel}の${posLabel}に1席追加しました`);
+  toast(`${b.name} ${sideLabel}${index + 1}番に1席追加しました`);
 }
 
 function deleteSeatAt(bIdx, sk, index) {
   const cur = getCur(), b = cur.boats[bIdx];
   if (!b) return;
   const capKey = sk === "leftSeats" ? "leftCap" : "rightCap", sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
-  if (b[sk].length <= 1) { toast("最低1席は必要です"); return; }
   const target = b[sk][index];
   if (target && target.type === "ASSIGNED") { toast(`${index + 1}番には ${target.name}様 が座っているため削除できません（先に移動か解除してください）`); return; }
   if (isMarkSeat(target)) { toast(`${index + 1}番には「${formatMarkLabel(target)}」が入っているため削除できません（先に解除してください）`); return; }
-  showCustomConfirm(`${b.name} ${sideLabel}${index + 1}番の空席を削除して、後ろの席を1つずつ前へ詰めますか？`, () => {
+  showCustomConfirm(`${b.name} ${sideLabel}${index + 1}番を削除して、後ろの席を1つずつ前へ詰めますか？`, () => {
     pushUndo(`${b.name} ${sideLabel}${index + 1}番を削除`);
     b[sk].splice(index, 1); b[capKey] = b[sk].length; save(); render();
     if (!alertIfSlotSeatDeficit(cur)) {
-      toast(`− ${b.name} ${sideLabel}${index + 1}番を削除し、後ろを詰めました`);
+      toast(`${b.name} ${sideLabel}${index + 1}番を削除しました`);
     }
   });
 }
-
 function canFitAll(boatsSnap, unplaced) {
   if (!unplaced || unplaced.length === 0) return true;
   let markedSlots = 0; const blocks = [];
@@ -5055,12 +5138,17 @@ function blkTitle(blk) {
 
 function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
   const editMode = !state.menuCollapsed && state.seatEditMode;
+  if (!editMode) {
+    return seatsArr.map((c, i) => seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`])).join("");
+  }
   let html = "";
   seatsArr.forEach((c, i) => {
-    if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${i})">＋ ${i + 1}番の前に1席挿入</button>`;
-    html += `<div class="seat-row-box">${seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`])}${editMode ? `<button type="button" class="del-slot-btn" onclick="deleteSeatAt(${bi},'${sk}',${i})">− ${i + 1}番を削除して詰める</button>` : ""}</div>`;
+    const posNum = i + 1;
+    html += `<div class="seat-slot-edit-bar"><button type="button" class="seat-slot-edit-btn add" onclick="insertSeatAt(${bi},'${sk}',${i})">+ ${posNum}番に追加</button><button type="button" class="seat-slot-edit-btn del" onclick="deleteSeatAt(${bi},'${sk}',${i})">× ${posNum}番を削除</button></div>`;
+    html += seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`]);
   });
-  if (editMode) html += `<button type="button" class="insert-slot-btn" onclick="insertSeatAt(${bi},'${sk}',${seatsArr.length})">＋ オオドモ（最後尾）に1席追加</button>`;
+  const tailNum = seatsArr.length + 1;
+  html += `<div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'${sk}',${seatsArr.length})">+ ${tailNum}番に追加</button></div>`;
   return html;
 }
 
@@ -5616,13 +5704,21 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
-    const b = cur.boats[bi], code = getBoatCode(b.name);
+   const b = cur.boats[bi], code = getBoatCode(b.name);
     const privFitCls = getPrivacyFitClass(b);
     const pulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
     const seatAdjustBar = state.menuCollapsed
       ? ""
-      : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''} ${pulseCls}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : (deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −")}</button></div>`;
-    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div class="hull-side-head">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
+      : (state.seatEditMode
+          ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
+          : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${pulseCls}" onclick="toggleSeatEditMode()">${deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −"}</button></div>`);
+    const leftEmptyHtml = state.seatEditMode
+      ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">左舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'leftSeats',0)">+ 1番に追加</button></div>`
+      : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`;
+    const rightEmptyHtml = state.seatEditMode
+      ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">右舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'rightSeats',0)">+ 1番に追加</button></div>`
+      : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`;
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
