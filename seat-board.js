@@ -1465,6 +1465,12 @@ let shopLongPressFired = false;
         opacity: 1 !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
+      .seats-integrated-boat-tabs .tab,
+      .seats-integrated-boat-tabs .tab span,
+      .seats-integrated-boat-tabs .tab .tab-ship-label,
+      .seats-integrated-boat-tabs .tab .tab-emp-label {
+        font-weight: 400 !important;
+      }
       .seats-integrated-boat-tabs .tab .tab-ship-label {
         font-size: 16.5px !important;
         line-height: 1.2 !important;
