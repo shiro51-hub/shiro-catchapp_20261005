@@ -2469,13 +2469,6 @@ function getShopFrameSummary(slot) {
   });
   unheldMultiList.sort((a, b) => b - a);
 
-  const singleBagRuns = getContiguousSingleBagRuns(s);
-  const autoMatchedByBagRuns = matchSingleBagRunsToUnheldMultiGroups(unheldMultiList, singleBagRuns);
-  const runMatchedCountBySize = new Map();
-  autoMatchedByBagRuns.forEach(sz => {
-    runMatchedCountBySize.set(sz, (runMatchedCountBySize.get(sz) || 0) + 1);
-  });
-
   return sizes.map(sz => {
     const arrivedGroups = arrivedBySize.get(sz) || 0;
     const needGroups = unplacedBySize.get(sz) || 0;
@@ -2483,8 +2476,7 @@ function getShopFrameSummary(slot) {
     const bagBlocks = bagBlocksBySize.get(sz) || 0;
     const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
     const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
-    const runMatched = sz >= 2 ? (runMatchedCountBySize.get(sz) || 0) : 0;
-    const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags + runMatched;
+    const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags;
     const remGroups = Math.max(0, needGroups - heldBlocks);
     const totalGroups = arrivedGroups + needGroups;
     // 余分通知の自動「解除」ボタンで消す対象は店取り枠（shopBlocks）のみに限定し、荷物席は勝手に消さない
@@ -2791,10 +2783,10 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
                 break;
               }
             }
-            if (!valid || emptyCnt < 1) continue;
+           if (!valid || (emptyCnt + bagCnt) !== sz) continue;
             let score = 0;
             if (bagCnt === 0) score += 5000;
-            score -= bagCnt * 1200;
+            score -= bagCnt * 1500;
             if (st + sz === len) score += 80000;
             score += rank * 12000;
             if (easyBoat) score += 1500;
