@@ -2402,7 +2402,7 @@ function getShopFrameSummary(slot) {
         countedSplitGroups.add(sgid);
         placedBlocksBySize.set(blk.splitTotalSize, (placedBlocksBySize.get(blk.splitTotalSize) || 0) + 1);
       }
-    } else if (blk.actualLen >= blk.size) {
+    } else if (blk.actualLen >= blk.size || (blk.autoPlaced && blk.actualLen >= 1)) {
       placedBlocksBySize.set(blk.size, (placedBlocksBySize.get(blk.size) || 0) + 1);
     }
   });
