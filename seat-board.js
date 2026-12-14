@@ -1395,6 +1395,57 @@ let shopLongPressFired = false;
       #guestListModalBody .gs-title {
         color: #cbd5e1 !important;
       }
+
+      /* 上部メニューの乱雑さ解消：操作ボタン（荷物・仮席取り）を上へ集約し、船タブは座席表のすぐ真上へ直結 */
+      #topBars {
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      #topBars #staffModeBar {
+        order: 1 !important;
+        margin-bottom: 6px !important;
+      }
+      #topBars #fishTabsBar {
+        order: 2 !important;
+      }
+      #topBars #boatTabs {
+        display: none !important;
+      }
+      .seats-integrated-boat-tabs {
+        display: grid !important;
+        grid-auto-flow: column !important;
+        grid-auto-columns: 1fr !important;
+        gap: 6px !important;
+        margin: 2px 0 8px !important;
+        padding: 4px !important;
+        border-radius: 12px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        border: 1px solid rgba(148, 163, 184, 0.38) !important;
+      }
+      .seats-integrated-boat-tabs .tab {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-height: 48px !important;
+        padding: 5px 4px !important;
+        border-radius: 9px !important;
+        font-weight: 400 !important;
+      }
+      .seats-integrated-boat-tabs .tab .tab-ship-label {
+        font-size: 16.5px !important;
+        line-height: 1.2 !important;
+      }
+      .seats-integrated-boat-tabs .tab .tab-emp-label {
+        font-size: 13.5px !important;
+        line-height: 1.15 !important;
+      }
+      .seats-integrated-boat-tabs .tab.t-31.active {
+        background: linear-gradient(180deg, #5c2249 0%, #451937 100%) !important;
+        color: #ffffff !important;
+        border-color: #f9a8d4 !important;
+        box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.65) !important;
+      }
     `;    (document.head || document.documentElement).appendChild(style);
   };
   if (document.readyState === "loading") {
@@ -5051,12 +5102,14 @@ function render() {
   shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
   shopBtn.textContent = "● 仮席取り";
 
-  let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
+let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
     const emp = b.leftSeats.filter(x => !x).length + b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
     tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${b.name}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空${emp}</span></button>`;
   });
-  document.getElementById("boatTabs").innerHTML = tabsHtml;
+  const oldTopBoatTabs = document.getElementById("boatTabs");
+  if (oldTopBoatTabs) oldTopBoatTabs.innerHTML = "";
+  const integratedBoatTabsHtml = `<div class="seats-integrated-boat-tabs" role="tablist" aria-label="船の切替">${tabsHtml}</div>`;
 
   const activeGuests = getActiveGuests(cur);
   updateBottomGuestBarDisplay();
@@ -5300,7 +5353,7 @@ function render() {
 
   let seatsSectionHtml = "";
   if (cur.view === "overview") {
-    seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + cur.boats.map((b, bi) => {
+    seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + integratedBoatTabsHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       const privFitCls = getPrivacyFitClass(b);
       return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls}"><div class="ov-head"><b style="font-size:20px;">${b.name}【座席表】</b><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
@@ -5314,7 +5367,7 @@ function render() {
     const seatAdjustBar = state.menuCollapsed
       ? ""
       : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${state.seatEditMode ? 'on' : ''} ${pulseCls}" onclick="toggleSeatEditMode()">${state.seatEditMode ? "釣り座 ＋ / −：ON（終了する）" : (deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −")}</button></div>`;
-    seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
+   seatsSectionHtml = capStatusMeterHtml + topAutoActionBarHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`}</div><div><div style="text-align:center;font-size:16px;font-weight:400;color:#e2e8f0;margin-bottom:6px;">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
