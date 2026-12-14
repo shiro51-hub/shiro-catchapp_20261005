@@ -43,7 +43,7 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
       }
 
-/* ヘッダー1段目・2段目のメリハリ整理：右上はスリムな「メニュー ▲/▼」、2段目は無彩色・薄枠・小ぶりサイズで統一 */
+/* ヘッダー1段目・2段目の動的レイアウト：閉時はタイトル横へ、開時は2段目横一列へ配置 */
       header .h-top,
       #staffHeaderBtns {
         box-sizing: border-box !important;
@@ -57,24 +57,25 @@ let shopLongPressFired = false;
         display: flex !important;
         align-items: center !important;
         justify-content: flex-start !important;
-        gap: 8px !important;
+        gap: 6px !important;
       }
       #staffHeaderBtns button {
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        gap: 5px !important;
-        width: auto !important;
+        gap: 4px !important;
         min-width: 0 !important;
         font-weight: 400 !important;
         white-space: nowrap !important;
         box-sizing: border-box !important;
       }
-      /* 「設定」ボタン：無彩色（ダークスレート＋薄めのグレー枠）・小ぶりな高さ・文字サイズは下の「荷物」「仮席取り」と同じ20px */
+      /* 「設定」ボタン：戻る・進むとメニュー▲の間の隙間いっぱいに広げて押しやすくする（20px・無彩色薄枠） */
       #staffHeaderBtns button[onclick*="setupModal"] {
-        margin-left: auto !important;
-        min-height: 38px !important;
-        padding: 5px 14px !important;
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        min-height: 36px !important;
+        padding: 5px 10px !important;
         font-size: 20px !important;
         line-height: 1.1 !important;
         border-radius: 999px !important;
@@ -83,12 +84,14 @@ let shopLongPressFired = false;
         border: 1px solid rgba(148, 163, 184, 0.55) !important;
         box-shadow: none !important;
       }
-      /* 「戻る」「進む」ボタン：控えめな補助サイズ・無彩色の薄枠で統一 */
+      /* 「戻る」「進む」ボタン：コンパクト補助サイズ・無彩色の薄枠で統一 */
       #undoBtn,
       #redoBtn {
+        flex: 0 0 auto !important;
+        width: auto !important;
         min-height: 36px !important;
-        padding: 5px 11px !important;
-        font-size: 14px !important;
+        padding: 5px 10px !important;
+        font-size: 13.5px !important;
         line-height: 1.1 !important;
         border-radius: 999px !important;
       }
@@ -107,17 +110,18 @@ let shopLongPressFired = false;
         border: 1px solid #93c5fd !important;
       }
 
-      /* 右上の「メニュー ▲/▼」ボタン：○/×をなくした1行スリム表示・薄めの枠線 */
+      /* 「メニュー ▲/▼」ボタン：開閉どちらの配置でも横幅を統一（104px固定） */
       #menuToggleBtn,
       .menu-toggle-btn {
         display: inline-flex !important;
         flex-direction: row !important;
         align-items: center !important;
         justify-content: center !important;
-        width: auto !important;
-        min-width: 0 !important;
-        max-width: none !important;
-        padding: 6px 13px !important;
+        flex: 0 0 104px !important;
+        width: 104px !important;
+        min-width: 104px !important;
+        max-width: 104px !important;
+        padding: 6px 10px !important;
         min-height: 36px !important;
         border-radius: 999px !important;
         background: rgba(15, 23, 42, 0.85) !important;
@@ -127,7 +131,6 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         box-shadow: none !important;
         box-sizing: border-box !important;
-        flex-shrink: 0 !important;
       }
       #menuToggleBtn.collapsed {
         background: #0c1e3e !important;
@@ -139,7 +142,9 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         line-height: 1.1 !important;
         white-space: nowrap !important;
-      }      /* 画面最下部「予約一覧へ （釣り物）」「座席管理へ （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
+      }     
+
+ /* 画面最下部「予約一覧へ （釣り物）」「座席管理へ （釣り物）」切替ボタン（濃紺＋黄色枠統一・中央揃え） */
       #quickGuestBtn,
       .quick-guest-btn,
       .quick-guest-btn.is-open {
@@ -5315,7 +5320,18 @@ function render() {
 
 menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span>`;
   menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
-  staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "flex", "important");  const setupBtnEl = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
+  staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "flex", "important");
+  const hTopEl = document.querySelector("header .h-top") || (staffHeaderBtns && staffHeaderBtns.parentElement ? staffHeaderBtns.parentElement.querySelector(".h-top") : null);
+  if (state.menuCollapsed) {
+    if (hTopEl && menuToggleBtn.parentElement !== hTopEl) {
+      hTopEl.appendChild(menuToggleBtn);
+    }
+  } else {
+    if (menuToggleBtn.parentElement !== staffHeaderBtns) {
+      staffHeaderBtns.appendChild(menuToggleBtn);
+    }
+  }
+  const setupBtnEl = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
   if (setupBtnEl && !setupBtnEl.dataset.styledGear) {
     setupBtnEl.dataset.styledGear = "1";
     setupBtnEl.textContent = "⚙ 設定";
