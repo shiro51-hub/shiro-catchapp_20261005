@@ -4340,7 +4340,7 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    iif (cur && cur.type === "BAG") {
+   if (cur && cur.type === "BAG") {
       const grpId = cur.bagGroupId || null;
       const oldSize = getBagGroupSize(cur);
       const label = formatBagSeatTextLabel(cur);
