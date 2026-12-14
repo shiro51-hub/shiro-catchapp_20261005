@@ -1106,6 +1106,23 @@ let shopLongPressFired = false;
       .shop-banner button[onclick="clearSel()"] {
         border-color: #fde047 !important;
       }
+
+      /* 座席表の「■ 荷物」マス（背景はそのまま・文字と■マークを落ち着いた薄めの水色で統一） */
+      .seat.bag,
+      .mini-seat.bag {
+        border-color: rgba(125, 211, 252, 0.58) !important;
+        color: #bae6fd !important;
+      }
+      .seat.bag .s-name,
+      .mini-seat.bag .bag-seat-line {
+        color: #bae6fd !important;
+        font-weight: 400 !important;
+      }
+      .seat.bag .bag-dot-mark,
+      .mini-seat.bag .bag-dot-mark {
+        color: #7dd3fc !important;
+        font-weight: 400 !important;
+      }
      .mini-seat .mini-seat-num {
         display: inline-block !important;
         width: 24px !important;
@@ -1655,9 +1672,9 @@ function getBagGroupSize(c) {
 
 function formatBagSeatLabel(c) {
   const sz = getBagGroupSize(c);
-  return sz > 1 ? `■ 荷物 (${sz}人分)` : "■ 荷物";
+  const labelText = sz > 1 ? `荷物 (${sz}人分)` : "荷物";
+  return `<span class="bag-seat-line"><span class="bag-dot-mark">■</span> ${labelText}</span>`;
 }
-
 function recalculateBagGroupCount(slot, bagGroupId) {
   if (!slot || !bagGroupId) return 0;
   const matchingSeats = [];
@@ -4323,10 +4340,10 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    if (cur && cur.type === "BAG") {
+    iif (cur && cur.type === "BAG") {
       const grpId = cur.bagGroupId || null;
       const oldSize = getBagGroupSize(cur);
-      const label = formatBagSeatLabel(cur);
+      const label = formatBagSeatTextLabel(cur);
       showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
         pushUndo(`${label}の解除`);
         curSlot.boats[bIdx][sk][seatIdx] = null;
@@ -4788,11 +4805,11 @@ function handleSeatClick(bIdx, sk, idx) {
     return;
   }
 
-  if (isMarkSeat(cur)) {
+ if (isMarkSeat(cur)) {
     if (cur.type === "BAG") {
       const grpId = cur.bagGroupId || null;
       const oldSize = getBagGroupSize(cur);
-      const desc = formatBagSeatLabel(cur);
+      const desc = formatBagSeatTextLabel(cur);
       showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${desc}」を解除しますか？`, () => {
         pushUndo(`${desc}の解除`);
         curSlot.boats[bIdx][sk][seatIdx] = null;
@@ -4825,12 +4842,16 @@ function handleSeatClick(bIdx, sk, idx) {
   toast("下の「予約一覧」からお名前を選ぶか、「店取り」で人数枠を確保してください");
 }
 
+function formatBagSeatTextLabel(c) {
+  const sz = getBagGroupSize(c);
+  return sz > 1 ? `■ 荷物 (${sz}人分)` : "■ 荷物";
+}
+
 function formatMarkLabel(c) {
   if (!c) return "";
   if (c.type === "BAG") {
-    return formatBagSeatLabel(c);
-  }
-  if (c.blockId && !c.holderName) {
+    return formatBagSeatTextLabel(c);
+  }  if (c.blockId && !c.holderName) {
     return `${c.blockSize || ""}名枠`;
   }
   return c.holderName ? (c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`) : "店取り";
