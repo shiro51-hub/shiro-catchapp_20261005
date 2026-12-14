@@ -5162,6 +5162,11 @@ function render() {
   topBars.style.display = "block";
   bottomGuestBar.style.display = "block";
   document.getElementById("staffModeBar").style.display = state.menuCollapsed ? "none" : "flex";
+  Array.from(topBars.children).forEach(el => {
+    if (el.id !== "staffModeBar" && el.id !== "boatTabs") {
+      el.style.setProperty("display", "none", "important");
+    }
+  });
 
   const bagBtn = document.getElementById("bagModeBtn");
   const isBagActive = state.markMode === "BAG" || Boolean(pendingBagGroup);
