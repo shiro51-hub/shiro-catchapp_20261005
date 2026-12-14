@@ -229,7 +229,7 @@ let shopLongPressFired = false;
       #quickPrivacyBtn.is-on,
       .quick-privacy-btn.is-on {
         background: #0c1e3e !important;
-        border: 2px solid #facc15 !important;
+        border: 2px solid #fef08a !important;
         box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
       }
       #quickPrivacyBtn.is-on .qp-label {
