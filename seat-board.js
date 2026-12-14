@@ -1039,11 +1039,12 @@ let shopLongPressFired = false;
         transform: none !important;
         margin: 0 !important;
         padding: 0 !important;
-        width: 28px !important;
-        min-width: 28px !important;
-        flex: 0 0 28px !important;
+        width: 32px !important;
+        min-width: 32px !important;
+        flex: 0 0 32px !important;
         text-align: left !important;
         font-size: 17px !important;
+        font-weight: 400 !important;
         font-variant-numeric: tabular-nums !important;
         line-height: 1.1 !important;
       }
@@ -1122,6 +1123,9 @@ let shopLongPressFired = false;
         min-width: 24px !important;
         flex: 0 0 24px !important;
         text-align: left !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.1 !important;
         font-variant-numeric: tabular-nums !important;
         box-sizing: border-box !important;
       }
