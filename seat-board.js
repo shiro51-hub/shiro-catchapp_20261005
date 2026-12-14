@@ -143,11 +143,11 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
       }     
 
- /* 画面最下部「予約一覧へ （釣り物）」（濃い青）と「座席管理へ （釣り物）」（薄めの黄色枠）の切替ボタン */
+/* 画面最下部「予約一覧へ （釣り物）」（濃い青）と「座席管理へ （釣り物）」（薄めの黄色枠）の切替ボタン */
       #quickGuestBtn,
       .quick-guest-btn {
-        background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%) !important;
-        border: 2px solid #3b82f6 !important;
+        background: #0c1e3e !important;
+        border: 2px solid #2563eb !important;
         color: #ffffff !important;
         box-shadow: 0 6px 18px rgba(2, 6, 23, 0.72) !important;
       }
