@@ -1434,9 +1434,11 @@ let shopLongPressFired = false;
         display: none !important;
       }
       .seats-integrated-boat-tabs {
-        display: grid !important;
-        grid-auto-flow: column !important;
-        grid-auto-columns: 1fr !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
         gap: 7px !important;
         margin: 2px 0 10px !important;
         padding: 6px !important;
@@ -1445,20 +1447,26 @@ let shopLongPressFired = false;
         border: 1.5px solid rgba(148, 163, 184, 0.58) !important;
         box-shadow: 0 3px 10px rgba(2, 6, 23, 0.45) !important;
       }
+      .seats-integrated-boat-tabs::-webkit-scrollbar {
+        display: none !important;
+      }
       /* 非選択の船タブはすべて落ち着いたモノトーン（ダークスレートグレー）に統一 */
       .seats-integrated-boat-tabs .tab {
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
+        flex: 0 0 auto !important;
+        min-width: 76px !important;
         min-height: 50px !important;
-        padding: 5px 4px !important;
+        padding: 5px 10px !important;
         border-radius: 9px !important;
         font-weight: 400 !important;
         background: #1b2538 !important;
         color: #cbd5e1 !important;
         border: 1.5px solid #475569 !important;
         opacity: 1 !important;
+        white-space: nowrap !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
       .seats-integrated-boat-tabs .tab,
@@ -5265,13 +5273,11 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>仮席取り</span></div>`;
       }
     } else {
+      } else {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
       const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
-      const order = getGuestMemberOrderInSlot(getCur(), seatsArr, c, i);
-      const seatCleanNote = order === 1 ? extractSeatAndExportNote(c.note) : "";
-      const bdg = seatCleanNote ? seatCleanNote.split("/").map(n => `<span class="badge">${n.trim()}</span>`).join("") : "";
-      body = `<div class="s-main-col"><div class="s-name">${guestLabel}</div>${bdg ? `<div class="s-badges">${bdg}</div>` : ""}</div>`;
+      body = `<div class="s-main-col"><div class="s-name">${guestLabel}</div></div>`;
     }
   } else if (h) {
     cls += " " + h;
@@ -5737,6 +5743,11 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
+
+  const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
+  if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
+    activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+  }
 
   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
