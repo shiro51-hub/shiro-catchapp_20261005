@@ -5748,12 +5748,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
   }
 
-  const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
-  if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
-    activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
-  }
-
-  const nextSeatsAnchor = document.getElementById("seatsArea");
+    const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
     const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
     const deltaY = nextSeatsTop - prevSeatsTop;
