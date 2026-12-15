@@ -5289,11 +5289,11 @@ function render() {
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
     resetShopModeState();
   }
-  if (state.selId && !state.markMode) {
+  
+    if (state.selId && !state.markMode) {
     const curSlotCheck = getCur();
     const selGuestCheck = getActiveGuests(curSlotCheck).find(x => String(x.id) === String(state.selId));
-    const needCntCheck = selGuestCheck ? getBoardGuestCount(selGuestCheck) : null;
-    if (!selGuestCheck || (needCntCheck !== null && countAssignedSeatsForGuest(selGuestCheck.id) >= needCntCheck)) {
+    if (!selGuestCheck) {
       state.selId = null;
       state.customSplitMode = false;
     }
