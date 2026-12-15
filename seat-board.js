@@ -1057,6 +1057,10 @@ let shopLongPressFired = false;
         gap: 3px !important;
         text-align: center !important;
       }
+      .seat.assigned .s-main-col {
+        align-items: flex-start !important;
+        text-align: left !important;
+      }
       .seat .s-name {
         width: 100% !important;
         text-align: center !important;
@@ -1064,6 +1068,9 @@ let shopLongPressFired = false;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
+      }
+      .seat.assigned .s-name {
+        text-align: left !important;
       }
       .seat .s-badges {
         display: flex !important;
@@ -3716,17 +3723,17 @@ function getFittedSeatFontSizePx(labelText, isMini) {
     units += txt.charCodeAt(k) > 255 ? 2 : 1.05;
   }
   if (isMini) {
-    if (units <= 11) return null;
-    if (units <= 13) return 15.5;
-    if (units <= 15) return 14;
-    if (units <= 18) return 12.5;
-    return 11.5;
+    if (units <= 10.5) return null;
+    if (units <= 12.5) return 14.5;
+    if (units <= 14.5) return 13;
+    if (units <= 17.5) return 11.5;
+    return 10.5;
   } else {
-    if (units <= 12) return null;
-    if (units <= 14) return 18.5;
-    if (units <= 16) return 16.5;
-    if (units <= 19) return 15;
-    return 13.5;
+    if (units <= 11.5) return null;
+    if (units <= 13.5) return 16.5;
+    if (units <= 15.5) return 14.5;
+    if (units <= 18.5) return 13;
+    return 12;
   }
 }
 function buildExport32JsonString() {
