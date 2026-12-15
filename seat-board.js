@@ -1433,9 +1433,10 @@ let shopLongPressFired = false;
       #topBars #boatTabs {
         display: none !important;
       }
-     seats-integrated-boat-tabs {
-        display: flex !important;
-        flex-wrap: nowrap !important;
+     .seats-integrated-boat-tabs {
+        display: grid !important;
+        grid-auto-flow: column !important;
+        grid-auto-columns: minmax(76px, 1fr) !important;
         overflow-x: auto !important;
         -webkit-overflow-scrolling: touch !important;
         scrollbar-width: none !important;
@@ -1456,10 +1457,9 @@ let shopLongPressFired = false;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
-        flex: 0 0 auto !important;
-        min-width: 76px !important;
+        min-width: 0 !important;
         min-height: 50px !important;
-        padding: 5px 10px !important;
+        padding: 5px 8px !important;
         border-radius: 9px !important;
         font-weight: 400 !important;
         background: #1b2538 !important;
