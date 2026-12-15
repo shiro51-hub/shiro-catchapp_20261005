@@ -1433,7 +1433,7 @@ let shopLongPressFired = false;
       #topBars #boatTabs {
         display: none !important;
       }
-      .seats-integrated-boat-tabs {
+     seats-integrated-boat-tabs {
         display: flex !important;
         flex-wrap: nowrap !important;
         overflow-x: auto !important;
@@ -5273,7 +5273,6 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>仮席取り</span></div>`;
       }
     } else {
-      } else {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
       const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
@@ -5743,6 +5742,11 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
+
+  const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
+  if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
+    activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+  }
 
   const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
   if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
