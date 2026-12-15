@@ -1072,6 +1072,13 @@ let shopLongPressFired = false;
       .seat.assigned .s-name {
         text-align: left !important;
       }
+      .mini-seat.assigned > span:last-child {
+        text-align: left !important;
+        padding-left: 2px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
       .seat .s-badges {
         display: flex !important;
         align-items: center !important;
