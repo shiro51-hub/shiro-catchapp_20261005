@@ -3722,27 +3722,7 @@ function formatAssignedGuestLabel(seatsArr, c, i) {
   return `${cleanName} (${order}/${total})`;
 }
 
-// 必要事項（席番号・名前・人数）が枠幅を超える場合は自動でフォントサイズを縮小して見切れを防ぐ
-function getFittedSeatFontSizePx(labelText, isMini) {
-  const txt = String(labelText || "");
-  let units = 0;
-  for (let k = 0; k < txt.length; k++) {
-    units += txt.charCodeAt(k) > 255 ? 2 : 1.05;
-  }
-  if (isMini) {
-    if (units <= 10.5) return null;
-    if (units <= 12.5) return 14.5;
-    if (units <= 14.5) return 13;
-    if (units <= 17.5) return 11.5;
-    return 10.5;
-  } else {
-    if (units <= 11.5) return null;
-    if (units <= 13.5) return 16.5;
-    if (units <= 15.5) return 14.5;
-    if (units <= 18.5) return 13;
-    return 12;
-  }
-}
+
 function buildExport32JsonString() {
   let b32 = null, b32Fish = "", b32Slot = null;
   for (const f of state.fishList) {
@@ -5256,9 +5236,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     } else {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
-      const labelStr = formatAssignedGuestLabel(seatsArr, c, i);
-      const fitPx = getFittedSeatFontSizePx(labelStr, true);
-      txt = fitPx ? `<span style="font-size:${fitPx}px;line-height:1.15;">${labelStr}</span>` : labelStr;
+      txt = formatAssignedGuestLabel(seatsArr, c, i);
     }
   } else if (h) {
     cls += " " + h;
@@ -5324,9 +5302,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
       const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
-      const fitPx = getFittedSeatFontSizePx(guestLabel, false);
-      const nameStyle = fitPx ? ` style="font-size:${fitPx}px !important;line-height:1.2 !important;"` : "";
-      body = `<div class="s-main-col"><div class="s-name"${nameStyle}>${guestLabel}</div></div>`;
+      body = `<div class="s-main-col"><div class="s-name">${guestLabel}</div></div>`;
     }
   } else if (h) {
     cls += " " + h;
