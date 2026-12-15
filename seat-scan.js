@@ -1430,26 +1430,50 @@ function toggleCancelGuest() {
       removeGuestFromSlot(found.slot, id);
       clearMarksForGuestInSlot(found.slot, id);
       if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
+
+      let autoCleaned = [];
+      let rebalRes = null;
+      if (found.slot.step === "seats") {
+        autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
+        rebalRes = computeMultiShopPlacementOnSlot(found.slot);
+      }
+
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       closeModal("editModal");
-      toast(`${displayName} 様に「×」をつけました`);
+
+      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+      if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}`);
+      } else {
+        toast(`${displayName} 様に「×」をつけました${cleanedNote}`);
+      }
     });
     return;
   } else {
     pushUndo(`${displayName}様のキャンセル解除`);
     found.guest.cancelled = false;
+
+    let rebalRes = null;
+    if (found.slot.step === "seats") {
+      rebalRes = computeMultiShopPlacementOnSlot(found.slot);
+    }
+
     save(); render();
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     closeModal("editModal");
+
     if (!alertIfSlotSeatDeficit(found.slot)) {
-      toast(`${displayName} 様のキャンセルを解除しました`);
+      if (rebalRes && !rebalRes.ok) {
+        toast(`${displayName} 様のキャンセルを解除しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+      } else if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${displayName} 様のキャンセルを解除し、複数枠を自動再配置しました`);
+      } else {
+        toast(`${displayName} 様のキャンセルを解除しました`);
+      }
     }
     return;
   }
-  save(); render();
-  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("editModal");
 }
 
 function stepEdit(d) {
