@@ -3208,8 +3208,9 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     }
   }
 
-  // ④ どうしても全員を連続席に収められない場合のみ、多い順に確定し、入りきらない組だけ最小限の半分分割を行う
+ // ④ どうしても全員を連続席に収められない場合のみ、多い順に確定し、入りきらない組だけ最小限の半分分割を行う（2名以下は1名ずつに分断しない）
   const tryPlaceHalfSplitGroup = (boatsArr, totalSz) => {
+    if (Number(totalSz) <= 2) return false;
     const halfA = Math.ceil(totalSz / 2);
     const halfB = Math.floor(totalSz / 2);
     if (halfB < 1) return false;
