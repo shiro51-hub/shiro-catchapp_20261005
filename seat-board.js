@@ -1072,6 +1072,17 @@ let shopLongPressFired = false;
       .seat.assigned .s-name {
         text-align: left !important;
       }
+      /* 個別船タブのみ：座席番号と名前の間の隙間を詰めて右側の文字切れを防ぐ */
+      .seat {
+        gap: 4px !important;
+        padding-left: 8px !important;
+        padding-right: 6px !important;
+      }
+      .seat .s-pos {
+        width: 24px !important;
+        min-width: 24px !important;
+        flex: 0 0 24px !important;
+      }
       .mini-seat.assigned > span:last-child {
         text-align: left !important;
         padding-left: 2px !important;
