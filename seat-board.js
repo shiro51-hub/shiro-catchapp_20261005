@@ -1451,6 +1451,16 @@ let shopLongPressFired = false;
       .seats-integrated-boat-tabs::-webkit-scrollbar {
         display: none !important;
       }
+      /* 全船とも左右舷の列幅を画面のど真ん中（50%：50%）で完全固定 */
+      .hull,
+      .mini-hull {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+      }
+      .hull > div,
+      .mini-hull > div {
+        min-width: 0 !important;
+      }
       /* 非選択の船タブはすべて落ち着いたモノトーン（ダークスレートグレー）に統一 */
       .seats-integrated-boat-tabs .tab {
         display: flex !important;
@@ -3698,6 +3708,27 @@ function formatAssignedGuestLabel(seatsArr, c, i) {
   return `${cleanName} (${order}/${total})`;
 }
 
+// 必要事項（席番号・名前・人数）が枠幅を超える場合は自動でフォントサイズを縮小して見切れを防ぐ
+function getFittedSeatFontSizePx(labelText, isMini) {
+  const txt = String(labelText || "");
+  let units = 0;
+  for (let k = 0; k < txt.length; k++) {
+    units += txt.charCodeAt(k) > 255 ? 2 : 1.05;
+  }
+  if (isMini) {
+    if (units <= 11) return null;
+    if (units <= 13) return 15.5;
+    if (units <= 15) return 14;
+    if (units <= 18) return 12.5;
+    return 11.5;
+  } else {
+    if (units <= 12) return null;
+    if (units <= 14) return 18.5;
+    if (units <= 16) return 16.5;
+    if (units <= 19) return 15;
+    return 13.5;
+  }
+}
 function buildExport32JsonString() {
   let b32 = null, b32Fish = "", b32Slot = null;
   for (const f of state.fishList) {
@@ -5211,7 +5242,9 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     } else {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
-      txt = formatAssignedGuestLabel(seatsArr, c, i);
+      const labelStr = formatAssignedGuestLabel(seatsArr, c, i);
+      const fitPx = getFittedSeatFontSizePx(labelStr, true);
+      txt = fitPx ? `<span style="font-size:${fitPx}px;line-height:1.15;">${labelStr}</span>` : labelStr;
     }
   } else if (h) {
     cls += " " + h;
@@ -5273,11 +5306,13 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       } else {
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>仮席取り</span></div>`;
       }
-    } else {
+   } else {
       cls += " assigned";
       if (c.autoAssigned) cls += " auto-assigned";
       const guestLabel = formatAssignedGuestLabel(seatsArr, c, i);
-      body = `<div class="s-main-col"><div class="s-name">${guestLabel}</div></div>`;
+      const fitPx = getFittedSeatFontSizePx(guestLabel, false);
+      const nameStyle = fitPx ? ` style="font-size:${fitPx}px !important;line-height:1.2 !important;"` : "";
+      body = `<div class="s-main-col"><div class="s-name"${nameStyle}>${guestLabel}</div></div>`;
     }
   } else if (h) {
     cls += " " + h;
