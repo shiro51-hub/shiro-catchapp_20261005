@@ -1137,34 +1137,38 @@ let shopLongPressFired = false;
       .seat.assigned .s-name {
         text-align: left !important;
       }
-     /* 個別船・全体表示とも：座席番号と名前の間の隙間を詰めて左寄せにし、右側の文字切れを防ぐ */
+     /* 個別船・全体表示とも：左側の余白と席番号幅をさらに半文字分詰めて左寄せにし、4文字苗字＋連番も枠内に収める */
       .seat {
-        gap: 3px !important;
-        padding-left: 6px !important;
-        padding-right: 5px !important;
-      }
-      .seat .s-pos {
-        width: 22px !important;
-        min-width: 22px !important;
-        flex: 0 0 22px !important;
-      }
-      .seat.shop .s-shop-line {
-        justify-content: flex-start !important;
-        padding: 0 2px !important;
-      }
-      .mini-seat {
-        justify-content: flex-start !important;
-        padding-left: 5px !important;
+        gap: 2px !important;
+        padding-left: 4px !important;
         padding-right: 4px !important;
       }
-      .mini-seat .mini-seat-num {
+      .seat .s-pos {
         width: 20px !important;
         min-width: 20px !important;
         flex: 0 0 20px !important;
       }
+      .seat.shop .s-shop-line {
+        justify-content: flex-start !important;
+        padding: 0 2px 0 0 !important;
+      }
+      .mini-seat {
+        justify-content: flex-start !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+      }
+      .mini-seat .mini-seat-num {
+        width: 19px !important;
+        min-width: 19px !important;
+        flex: 0 0 19px !important;
+      }
+      .mini-seat.shop .m-shop-line {
+        padding-left: 1px !important;
+        padding-right: 2px !important;
+      }
       .mini-seat.assigned > span:last-child {
         text-align: left !important;
-        padding-left: 2px !important;
+        padding-left: 1px !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
@@ -5374,7 +5378,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       if (seq && seq.groupLen >= 2) {
         if (seq.posInGroup >= 2) cls += " is-cont";
         const baseSeqLabel = c.holderName ? c.holderName : seq.label;
-        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></span>`;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:3px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></span>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${label}</span></span>`;
@@ -5440,7 +5444,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       if (seq && seq.groupLen >= 2) {
         if (seq.posInGroup >= 2) cls += " is-cont";
         const baseSeqLabel = c.holderName ? c.holderName : seq.label;
-        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></div>`;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:3px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></div>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${label}</span></div>`;
