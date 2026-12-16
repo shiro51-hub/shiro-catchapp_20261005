@@ -1166,12 +1166,60 @@ let shopLongPressFired = false;
         padding-left: 1px !important;
         padding-right: 2px !important;
       }
-      .mini-seat.assigned > span:last-child {
+     .mini-seat.assigned > span:last-child {
         text-align: left !important;
-        padding-left: 1px !important;
+        padding-left: 2px !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
+      }
+      /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める */
+      .seat.is-overflow-left {
+        gap: 1px !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+      }
+      .seat.is-overflow-left .s-pos {
+        width: 19px !important;
+        min-width: 19px !important;
+        flex: 0 0 19px !important;
+      }
+      .seat.is-overflow-left .s-main-col {
+        align-items: flex-start !important;
+        text-align: left !important;
+      }
+      .seat.is-overflow-left .s-name,
+      .seat.is-overflow-left .s-shop-line {
+        justify-content: flex-start !important;
+        text-align: left !important;
+        padding: 0 !important;
+        text-overflow: clip !important;
+      }
+      .seat.is-overflow-left .shop-dot-mark,
+      .seat.is-overflow-left .bag-dot-mark {
+        margin-right: 2px !important;
+      }
+      .mini-seat.is-overflow-left {
+        justify-content: flex-start !important;
+        padding-left: 2px !important;
+        padding-right: 2px !important;
+      }
+      .mini-seat.is-overflow-left .mini-seat-num {
+        width: 18px !important;
+        min-width: 18px !important;
+        flex: 0 0 18px !important;
+      }
+      .mini-seat.is-overflow-left > span:last-child,
+      .mini-seat.is-overflow-left .m-shop-line {
+        justify-content: flex-start !important;
+        text-align: left !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        text-overflow: clip !important;
+      }
+      .mini-seat.is-overflow-left .shop-dot-mark,
+      .mini-seat.is-overflow-left .bag-dot-mark {
+        margin-right: 2px !important;
       }
       .seat .s-badges {
         display: flex !important;
@@ -5458,6 +5506,46 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
   return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div>${body}</button>`;
 }
+
+// 全体表示・個別表示・中身の種類を問わず、枠からはみ出る1マスだけを自動検出して「①一番左に詰める → ②フォントサイズ自動縮小」を行う
+function fitOverflowingSeatCells(container) {
+  if (!container || state.menuCollapsed) return;
+  const cells = container.querySelectorAll(".seat, .mini-seat");
+  cells.forEach(cell => {
+    if (cell.classList.contains("priv-closed") || cell.classList.contains("priv-open")) return;
+    const isMini = cell.classList.contains("mini-seat");
+    const target = cell.querySelector(".s-shop-line, .s-name, .m-shop-line") || (isMini ? cell.querySelector("span:last-child") : null);
+    if (!target) return;
+
+    const textContent = (target.textContent || "").trim();
+    if (!textContent || textContent === "空" || textContent === "空席") return;
+
+    const isOverflowing = () => {
+      const cellRect = cell.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (!cellRect.width || !targetRect.width) return false;
+      const rightLimit = cellRect.right - 3;
+      return target.scrollWidth > Math.ceil(target.clientWidth) + 1 || targetRect.right > rightLimit;
+    };
+
+    // はみ出ていない通常のマスは一切変更しない
+    if (!isOverflowing()) return;
+
+    // ステップ①：まずその1マスだけ席番号のすぐ右隣まで一番左に詰める
+    cell.classList.add("is-overflow-left");
+
+    // ステップ②：一番左に詰めてもまだ枠からはみ出る場合のみ、その1マスだけフォントサイズを0.5pxずつ縮小する
+    if (isOverflowing()) {
+      let currentSize = parseFloat(window.getComputedStyle(target).fontSize) || (isMini ? 17.5 : 21);
+      const minSize = isMini ? 11.5 : 13.5;
+      while (isOverflowing() && currentSize > minSize) {
+        currentSize = Math.round((currentSize - 0.5) * 10) / 10;
+        target.style.setProperty("font-size", `${currentSize}px`, "important");
+      }
+    }
+  });
+}
+
 function render() {
   installModeAutoOffHooks();
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
@@ -5944,6 +6032,8 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
+
+  fitOverflowingSeatCells(main);
 
   const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
   if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
