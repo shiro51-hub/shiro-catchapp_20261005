@@ -1710,13 +1710,18 @@ async function runOcr() {
   - 魚種名が1つしか書かれていない場合も targets の1要素として出力すること。
 2. 各魚種の枠内では、紙の上から下へ「段（行）」ごとに配列 rows で出力すること。1段目に4組あれば rows[0] に4要素、2段目に5組あれば rows[1] に5要素のように、元の段と左から右の並び順を忠実に再現すること。
 3. 名前の後ろに (L) または （L） がある場合は女性を示す表記として認識しつつ、表示や名前文字列からは削ったり言い換えたりせず、そのまま (L) または （L） の形で name に残すこと。
-4. 名前と人数の読み取りは厳密に行い、推測で名前や数字を捏造しないこと。
+4. 名前と人数の読み取り・検算ルール（最重要・厳守）:
+  - まず各魚種の枠内・下部に書かれた合計人数メモ（例：「63」「計63」「63 -> 21 22 20」の先頭数字など）を正確に読み取り writtenTotal（数値または null）に入れること。
+  - 名前の横に人数が書かれていない明確な単独名（例: 秋場、小柳、菅澤、長谷川、村田、内藤、杉浦、橋本 など）は count: 1、countUnknown: false とすること。
+  - すべての組の count を合計した値と writtenTotal を必ず検算すること:
+    (A) 合計人数（writtenTotal）が明確に読み取れており、全組の count の足し算が writtenTotal とピタッと一致する場合：手書きに多少のクセがあっても合計で裏付けが取れているため、その数字で確定（countUnknown: false）してよい。
+    (B) 合計人数と1名でも合わない場合、または writtenTotal 自体が書かれていない・かすれて読めない場合：絶対に適当な推測や当てずっぽうで数字を確定させないこと。特に「5と4」「3と8」「2と7」「1と7」「6と0」など別の数字に見える余地が少しでもあったり、書き直し・二重線・潰れがある組は、必ず count: null、countUnknown: true とすること（無理に帳尻合わせで数字を捏造しないこと）。
   - 名前がかすれている・崩し字で読めない・判別不能な場合は無理に当てず name: ""、nameUnknown: true とすること。
-  - 名前の横に人数が書かれていない明確な単独名（例: 秋場、小柳、菅澤、長谷川、村田、内藤、杉浦、橋本 など）は count: 1、countUnknown: false とし、人数の数字がかすれている・消えている・判別不能・曖昧な場合は推測せず count: null、countUnknown: true とすること。
 5. 仕立船の枠や取消線、下部の合計数字メモ（「63 -> 21 22 20」など）は客リストに含めないこと。
 6. 名前の前の点(・)は hasDot: true、竿+数字は rod（数値）、カラは kara: true とすること。
 7. 各お客様の名前のすぐ下に書かれているアルファベットや略号（C1、C2など車の台数、T＝電車、BY＝二輪車全般、JK＝ライフジャケット貸出など）を必ず読み取り、電車は "(電車)" ではなく "T" 1文字とし、大文字表記（複数ある場合は半角スペース区切り、例: "C1 JK" や "T" や "BY"）で subText に入れること。書かれていない場合は "" とすること。
-8. ちょっとしたメモや船指定・席数指定（例: 「31号船」「32」「32 2席」など、31や32の船指定・席数指定やその他の補足メモ）が書かれている場合は、解析できる範囲で memo に抽出すること。ただし、subText に入れた記号（C1/T/BY/JK等）や名前の (L) は memo に重複して入れないこと。9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。
+8. ちょっとしたメモや船指定・席数指定（例: 「31号船」「32」「32 2席」など、31や32の船指定・席数指定やその他の補足メモ）が書かれている場合は、解析できる範囲で memo に抽出すること。ただし、subText に入れた記号（C1/T/BY/JK等）や名前の (L) は memo に重複して入れないこと。
+9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。
 出力形式:{"targets":[{"fish":"カワハギ","writtenTotal":42,"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
 
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -1781,9 +1786,12 @@ async function runOcr() {
       }
       if (flatGuests.length === 0) return;
 
+      const parsedWritten = Number(t.writtenTotal);
+      const validWritten = Number.isInteger(parsedWritten) && parsedWritten > 0 ? parsedWritten : null;
+
       if (!newFishData[fishName]) {
         const slot = createEmptyFishSlot(fishName);
-        slot.ocrWrittenTotal = t.writtenTotal || null;
+        slot.ocrWrittenTotal = validWritten;
         slot.guests = flatGuests;
         newFishData[fishName] = slot;
         newFishList.push(fishName);
@@ -1791,6 +1799,9 @@ async function runOcr() {
         const existing = newFishData[fishName];
         const rowOffset = existing.guests.length > 0 ? Math.max(...existing.guests.map(x => x.row)) + 1 : 0;
         flatGuests.forEach(fg => existing.guests.push({ ...fg, row: fg.row + rowOffset }));
+        if (validWritten !== null) {
+          existing.ocrWrittenTotal = (existing.ocrWrittenTotal || 0) + validWritten;
+        }
       }
     });
 
@@ -1807,8 +1818,17 @@ async function runOcr() {
 
     const totalGroups = newFishList.reduce((s, f) => s + newFishData[f].guests.length, 0);
     const totalPeople = newFishList.reduce((s, f) => s + newFishData[f].guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0), 0);
+    const mismatchFishList = newFishList.filter(f => {
+      const slot = newFishData[f];
+      if (!slot.ocrWrittenTotal) return false;
+      const calc = slot.guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
+      return calc !== slot.ocrWrittenTotal;
+    });
+
     if (unconfirmedGuestCount > 0) {
-      toast(`読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組）。名前または人数が未確定の予約が ${unconfirmedGuestCount}件 あります。赤枠をタップして入力してください`);
+      toast(`読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組）。人数または名前が未確定の行が ${unconfirmedGuestCount}件 あります。赤枠をタップして確認してください`, "alert");
+    } else if (mismatchFishList.length > 0) {
+      toast(`⚠ 読み取り完了（${mismatchFishList.join("・")}の合計人数が紙の記載と一致しません）。内容を確認してください`, "alert");
     } else {
       toast(`読み取り完了！（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）`);
     }
