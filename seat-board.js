@@ -1007,15 +1007,15 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 18px rgba(255, 194, 224, 0.32) !important;
       }
 
-     /* 32号船（水色系：中央に #6D9FE7 を配置し、左右の外側に向かって引き締める水色グラデーション） */
+     /* 32号船（日本ペイント G75-60P ベース：中央に #4C8DC7 を配置し、左右の外側に向かって引き締めるグラデーション） */
       body.theme-32 {
-        background: #152f59 !important;
+        background: #132d47 !important;
       }
       .ov-card.card-32,
       .single-boat-frame.frame-32 {
-        background: linear-gradient(90deg, #1d427a 0%, #3b6db8 10%, #6d9fe7 26%, #6d9fe7 74%, #3b6db8 90%, #1d427a 100%) !important;
-        border: 2px solid #a8c8f5 !important;
-        box-shadow: inset 0 0 18px rgba(168, 200, 245, 0.3) !important;
+        background: linear-gradient(90deg, #193e61 0%, #2e6496 10%, #4c8dc7 26%, #4c8dc7 74%, #2e6496 90%, #193e61 100%) !important;
+        border: 2px solid #9ac5eb !important;
+        box-shadow: inset 0 0 18px rgba(154, 197, 235, 0.28) !important;
       }
 
     /* 27号船（エメラルドグリーン系：両端は深めの青緑＋中央少し明るめで視認性確保） */
@@ -1677,12 +1677,11 @@ let shopLongPressFired = false;
         box-shadow: 0 0 12px rgba(255, 126, 185, 0.5) !important;
       }
 .seats-integrated-boat-tabs .tab.t-32.active {
-        background: linear-gradient(180deg, #4a80d4 0%, #244f91 100%) !important;
+        background: linear-gradient(180deg, #3c77ad 0%, #204b73 100%) !important;
         color: #ffffff !important;
-        border: 2px solid #a8c8f5 !important;
-        box-shadow: 0 0 12px rgba(109, 159, 231, 0.48) !important;
-      }
-      .seats-integrated-boat-tabs .tab.t-27.active {
+        border: 2px solid #9ac5eb !important;
+        box-shadow: 0 0 12px rgba(76, 141, 199, 0.48) !important;
+      }      .seats-integrated-boat-tabs .tab.t-27.active {
         background: linear-gradient(180deg, #047857 0%, #064e3b 100%) !important;
         color: #ffffff !important;
         border: 2px solid #6ee7b7 !important;
