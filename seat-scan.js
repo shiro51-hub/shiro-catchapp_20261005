@@ -1409,8 +1409,6 @@ function openEdit(id) {
   openModal("editModal");
 
   if (!isGuestCancelled(found.guest) && (unknownName || currentCnt === null)) {
-    const missingLabel = [unknownName ? "名前" : "", currentCnt === null ? "人数" : ""].filter(Boolean).join("と");
-    toast(`${missingLabel}が読み取れませんでした。入力して保存してください`);
     setTimeout(() => {
       if (unknownName && nameInp) nameInp.focus();
       else if (currentCnt === null && cntInp) cntInp.focus();
