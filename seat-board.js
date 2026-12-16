@@ -1933,7 +1933,6 @@ function onBagCountInput(inputEl) {
   if (pendingBagGroup && num === 1) {
     cancelPendingBagGroup(true, false);
     render();
-    toast("1人分に戻し、途中選択を解除しました");
   } else if (pendingBagGroup) {
     render();
   }
@@ -1966,7 +1965,6 @@ function activateBagModeWithTargetCount(targetCount) {
   } else {
     pendingBagGroup = null;
     render();
-    toast("■ 荷物モード：荷物が置いてある席をタップしてください");
   }
 }
 
@@ -1985,7 +1983,6 @@ function onBagCountConfirm(inputEl) {
     } else if (pendingBagGroup) {
       cancelPendingBagGroup(false, true);
       render();
-      toast("1人分に戻し、荷物をオフにしました");
     }
   } finally {
     setTimeout(() => { _bagConfirmLock = false; }, 120);
@@ -3989,10 +3986,8 @@ function toast(msg, opt) {
 function toggleMarkMode(mode) {
   if (mode === "BAG") {
     if (state.markMode === "BAG" || pendingBagGroup) {
-      const hadPending = Boolean(pendingBagGroup);
       cancelPendingBagGroup(false, true);
       render();
-      toast(hadPending ? "選択をキャンセルし、1人分に戻しました" : "荷物をオフにしました");
       return;
     }
     const targetCount = getBagTargetCount();
@@ -4014,7 +4009,6 @@ function toggleMarkMode(mode) {
     } else {
       pendingBagGroup = null;
       render();
-      toast("■ 荷物モード：荷物が置いてある席をタップしてください");
     }
     return;
   }
@@ -4032,19 +4026,12 @@ function toggleMarkMode(mode) {
     state.selId = null;
   }
   render();
-  if (state.markMode === "SHOP") {
-    toast("仮席取り：人数枠をタップするか、「複数枠を自動配置」を押してください");
-  } else {
-    toast("仮席取りをオフにしました");
-  }
 }
 
 function turnOffBagModeFromBanner() {
   if (state.markMode !== "BAG" && !pendingBagGroup) return;
-  const hadPending = Boolean(pendingBagGroup);
   cancelPendingBagGroup(false, true);
   render();
-  toast(hadPending ? "選択をキャンセルし、1人分に戻しました" : "荷物をオフにしました");
 }
 window.turnOffBagModeFromBanner = turnOffBagModeFromBanner;
 function selectShopSlotSize(sz) {
