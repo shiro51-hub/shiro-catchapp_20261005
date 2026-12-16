@@ -688,7 +688,7 @@ let shopLongPressFired = false;
         line-height: 1.1 !important;
         z-index: 2 !important;
       }
-      .priv-open-circle {
+     .priv-open-circle {
         position: absolute !important;
         left: 50% !important;
         top: 50% !important;
@@ -700,10 +700,6 @@ let shopLongPressFired = false;
         line-height: 1 !important;
         text-align: center !important;
         pointer-events: none !important;
-      }
-      .mini-hull .priv-open-circle,
-      .mini-seat .priv-open-circle {
-        font-size: 17.5px !important;
       }
       .priv-slot-center-wrap,
       .mini-seat .priv-slot-center-wrap {
@@ -723,10 +719,6 @@ let shopLongPressFired = false;
         text-align: center !important;
         pointer-events: none !important;
       }
-      .mini-hull .priv-slot-sym,
-      .mini-seat .priv-slot-sym {
-        font-size: 17.5px !important;
-      }
       .priv-auto-slot .priv-slot-sym {
         color: #6ee7b7 !important;
       }
@@ -743,11 +735,6 @@ let shopLongPressFired = false;
         line-height: 1 !important;
         white-space: nowrap !important;
         pointer-events: none !important;
-      }
-      .mini-hull .priv-slot-cnt,
-      .mini-seat .priv-slot-cnt {
-        left: calc(50% + 13px) !important;
-        font-size: 17.5px !important;
       }
       .priv-auto-slot .priv-slot-cnt {
         color: #a7f3d0 !important;
