@@ -5509,8 +5509,9 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
 
 // 全体表示・個別表示・中身の種類を問わず、枠からはみ出る1マスだけを自動検出して「①一番左に詰める → ②フォントサイズ自動縮小」を行う
 function fitOverflowingSeatCells(container) {
-  if (!container || state.menuCollapsed) return;
-  const cells = container.querySelectorAll(".seat, .mini-seat");
+  const root = container || (typeof document !== "undefined" ? document.getElementById("main") : null);
+  if (!root || state.menuCollapsed) return;
+  const cells = root.querySelectorAll(".seat, .mini-seat");
   cells.forEach(cell => {
     if (cell.classList.contains("priv-closed") || cell.classList.contains("priv-open")) return;
     const isMini = cell.classList.contains("mini-seat");
@@ -5524,7 +5525,8 @@ function fitOverflowingSeatCells(container) {
       const cellRect = cell.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       if (!cellRect.width || !targetRect.width) return false;
-      const rightLimit = cellRect.right - 3;
+      const rightMargin = isMini ? 5 : 4;
+      const rightLimit = cellRect.right - rightMargin;
       return target.scrollWidth > Math.ceil(target.clientWidth) + 1 || targetRect.right > rightLimit;
     };
 
@@ -5544,6 +5546,17 @@ function fitOverflowingSeatCells(container) {
       }
     }
   });
+}
+
+if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
+  window._seatFitHooksInstalled = true;
+  window.addEventListener("load", () => fitOverflowingSeatCells());
+  window.addEventListener("resize", () => {
+    if (typeof render === "function") render();
+  });
+  if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => fitOverflowingSeatCells()).catch(() => {});
+  }
 }
 
 function render() {
@@ -6034,6 +6047,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   syncBagFixedTopBanner();
 
   fitOverflowingSeatCells(main);
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => fitOverflowingSeatCells(main));
+  }
 
   const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
   if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
