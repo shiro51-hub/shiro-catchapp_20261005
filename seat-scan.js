@@ -720,7 +720,6 @@ function resetAllNewDay() {
 function selectGuestFromModal(id) {
   const found = findGuestAcrossAllFish(id);
   if (state.guestEditMode) {
-    state.guestEditMode = false;
     openEdit(id);
     return;
   }
@@ -1475,9 +1474,10 @@ function addGuest() {
   targetSlot.guests.push({ id: makeUniqueId("add"), name, nameUnknown: false, subText, count, note, cancelled: false, row: nextRow, col: 0 });
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
- save(); render();
-  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("addModal");
+ state.guestEditMode = false;
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      closeModal("editModal");
   if (!alertIfSlotSeatDeficit(targetSlot)) {
     toast(`【${fish}】に ${name}様を追加しました`);
   }
@@ -1556,6 +1556,7 @@ function toggleCancelGuest() {
       rebalRes = computeMultiShopPlacementOnSlot(found.slot);
     }
 
+    state.guestEditMode = false;
     save(); render();
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     closeModal("editModal");
@@ -1683,6 +1684,7 @@ function saveEdit() {
     toast(`${name} 様を「${nextFish}」へ移動しました${srcCleanupNote}`);
   }
 
+ state.guestEditMode = false;
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
@@ -1695,6 +1697,7 @@ function saveEdit() {
 function delGuest() {
   const id = document.getElementById("editId").value;
   showCustomConfirm("この予約をリストから完全に削除しますか？", () => {
+    state.guestEditMode = false;
     removeVerifyGuest(id);
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     closeModal("editModal");
