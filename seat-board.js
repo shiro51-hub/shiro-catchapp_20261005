@@ -1137,16 +1137,30 @@ let shopLongPressFired = false;
       .seat.assigned .s-name {
         text-align: left !important;
       }
-      /* 個別船タブのみ：座席番号と名前の間の隙間を詰めて右側の文字切れを防ぐ */
+     /* 個別船・全体表示とも：座席番号と名前の間の隙間を詰めて左寄せにし、右側の文字切れを防ぐ */
       .seat {
-        gap: 4px !important;
-        padding-left: 8px !important;
-        padding-right: 6px !important;
+        gap: 3px !important;
+        padding-left: 6px !important;
+        padding-right: 5px !important;
       }
       .seat .s-pos {
-        width: 24px !important;
-        min-width: 24px !important;
-        flex: 0 0 24px !important;
+        width: 22px !important;
+        min-width: 22px !important;
+        flex: 0 0 22px !important;
+      }
+      .seat.shop .s-shop-line {
+        justify-content: flex-start !important;
+        padding: 0 2px !important;
+      }
+      .mini-seat {
+        justify-content: flex-start !important;
+        padding-left: 5px !important;
+        padding-right: 4px !important;
+      }
+      .mini-seat .mini-seat-num {
+        width: 20px !important;
+        min-width: 20px !important;
+        flex: 0 0 20px !important;
       }
       .mini-seat.assigned > span:last-child {
         text-align: left !important;
@@ -5359,7 +5373,8 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       const seq = getSeatSequenceInfo(seatsArr, i);
       if (seq && seq.groupLen >= 2) {
         if (seq.posInGroup >= 2) cls += " is-cont";
-        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${seq.label} (${seq.posInGroup}/${seq.groupLen})</span></span>`;
+        const baseSeqLabel = c.holderName ? c.holderName : seq.label;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></span>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${label}</span></span>`;
@@ -5424,7 +5439,8 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       const seq = getSeatSequenceInfo(seatsArr, i);
       if (seq && seq.groupLen >= 2) {
         if (seq.posInGroup >= 2) cls += " is-cont";
-        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${seq.label} (${seq.posInGroup}/${seq.groupLen})</span></div>`;
+        const baseSeqLabel = c.holderName ? c.holderName : seq.label;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})</span></div>`;
       } else if (c.holderName) {
         const label = c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`;
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${label}</span></div>`;
