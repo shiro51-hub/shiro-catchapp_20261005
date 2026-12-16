@@ -5521,13 +5521,39 @@ function fitOverflowingSeatCells(container) {
     const textContent = (target.textContent || "").trim();
     if (!textContent || textContent === "空" || textContent === "空席") return;
 
+    // 前回の縮小スタイルがあれば一旦リセットして素の状態で判定する
+    cell.classList.remove("is-overflow-left");
+    target.style.removeProperty("font-size");
+
+    // 箱(span/div)全体の幅ではなく、実際の文字(テキストノード)だけの実測幅と右端を測る
+    const getActualTextRight = () => {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const rects = range.getClientRects();
+        if (rects && rects.length > 0) {
+          let maxRight = 0;
+          for (let r = 0; r < rects.length; r++) {
+            if (rects[r].width > 0 && rects[r].right > maxRight) {
+              maxRight = rects[r].right;
+            }
+          }
+          if (maxRight > 0) return maxRight;
+        }
+      } catch (e) {}
+      return 0;
+    };
+
     const isOverflowing = () => {
       const cellRect = cell.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      if (!cellRect.width || !targetRect.width) return false;
+      if (!cellRect.width) return false;
       const rightMargin = isMini ? 5 : 4;
       const rightLimit = cellRect.right - rightMargin;
-      return target.scrollWidth > Math.ceil(target.clientWidth) + 1 || targetRect.right > rightLimit;
+      const actualTextRight = getActualTextRight();
+      if (actualTextRight > 0) {
+        return actualTextRight > rightLimit;
+      }
+      return target.scrollWidth > Math.ceil(target.clientWidth) + 1;
     };
 
     // はみ出ていない通常のマスは一切変更しない
@@ -5547,7 +5573,6 @@ function fitOverflowingSeatCells(container) {
     }
   });
 }
-
 if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
   window._seatFitHooksInstalled = true;
   window.addEventListener("load", () => fitOverflowingSeatCells());
