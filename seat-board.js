@@ -1145,6 +1145,32 @@ let shopLongPressFired = false;
         padding-right: 1em !important;
         box-sizing: border-box !important;
       }
+      /* 31号船の座席表背景グラデーション（全体表示カード・個別表示ボード）：一回り明るく鮮やかなピンク系 */
+      .boat-card[data-boat-index="0"],
+      .boat-card[data-boat="31"],
+      .boat-board[data-boat-index="0"],
+      .boat-board[data-boat="31"],
+      .seat-board-wrap[data-boat-index="0"],
+      .seat-board-wrap[data-boat="31"],
+      #main[data-active-boat="0"] .boat-board,
+      #main[data-active-boat="0"] .seat-board-wrap {
+        background: linear-gradient(180deg, #b84b86 0%, #8e3468 48%, #592043 100%) !important;
+        border-color: rgba(255, 138, 198, 0.58) !important;
+      }
+      /* 31号船タブ：選択中・通常時ともに座席表に合わせて一回り明るく鮮やかなピンク系 */
+      .seats-integrated-boat-tabs .tab[data-boat-index="0"],
+      .seats-integrated-boat-tabs .tab[data-boat="31"],
+      .seats-integrated-boat-tabs .tab:nth-child(2) {
+        border-color: rgba(255, 128, 192, 0.65) !important;
+        background: linear-gradient(180deg, rgba(214, 78, 148, 0.34) 0%, rgba(128, 42, 88, 0.28) 100%) !important;
+      }
+      .seats-integrated-boat-tabs .tab[data-boat-index="0"].active,
+      .seats-integrated-boat-tabs .tab[data-boat="31"].active,
+      .seats-integrated-boat-tabs .tab:nth-child(2).active {
+        border-color: #ff7ec2 !important;
+        background: linear-gradient(180deg, rgba(235, 88, 162, 0.52) 0%, rgba(145, 48, 98, 0.44) 100%) !important;
+        box-shadow: 0 0 12px rgba(255, 126, 194, 0.38) !important;
+      }
      /* 個別船・全体表示とも：左側の余白と席番号幅をさらに半文字分詰めて左寄せにし、4文字苗字＋連番も枠内に収める */
       .seat {
         gap: 2px !important;
