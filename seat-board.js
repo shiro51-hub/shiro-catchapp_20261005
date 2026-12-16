@@ -1145,31 +1145,23 @@ let shopLongPressFired = false;
         padding-right: 1em !important;
         box-sizing: border-box !important;
       }
-      /* 31号船の座席表背景グラデーション（全体表示カード・個別表示ボード）：一回り明るく鮮やかなピンク系 */
-      .boat-card[data-boat-index="0"],
-      .boat-card[data-boat="31"],
-      .boat-board[data-boat-index="0"],
-      .boat-board[data-boat="31"],
-      .seat-board-wrap[data-boat-index="0"],
-      .seat-board-wrap[data-boat="31"],
-      #main[data-active-boat="0"] .boat-board,
-      #main[data-active-boat="0"] .seat-board-wrap {
-        background: linear-gradient(180deg, #b84b86 0%, #8e3468 48%, #592043 100%) !important;
-        border-color: rgba(255, 138, 198, 0.58) !important;
+     /* 31号船の座席表背景（全体表示カード・個別表示ボード）：両サイドが薄め・明るめの鮮やかなピンクの横グラデーション */
+      .boat-31-bright-pink-board {
+        background: linear-gradient(90deg, #ff7eb9 0%, #d94c8f 26%, #a82e68 50%, #d94c8f 74%, #ff7eb9 100%) !important;
+        border-color: #ff99c8 !important;
+        box-shadow: 0 4px 18px rgba(255, 110, 180, 0.28) !important;
       }
-      /* 31号船タブ：選択中・通常時ともに座席表に合わせて一回り明るく鮮やかなピンク系 */
-      .seats-integrated-boat-tabs .tab[data-boat-index="0"],
-      .seats-integrated-boat-tabs .tab[data-boat="31"],
-      .seats-integrated-boat-tabs .tab:nth-child(2) {
-        border-color: rgba(255, 128, 192, 0.65) !important;
-        background: linear-gradient(180deg, rgba(214, 78, 148, 0.34) 0%, rgba(128, 42, 88, 0.28) 100%) !important;
+      /* 31号船タブ：選択中・通常時ともに鮮やかな明るいピンク */
+      .boat-31-bright-pink-tab {
+        border-color: #ff85c0 !important;
+        background: linear-gradient(180deg, rgba(255, 110, 180, 0.42) 0%, rgba(217, 76, 143, 0.34) 100%) !important;
+        color: #fff5fa !important;
       }
-      .seats-integrated-boat-tabs .tab[data-boat-index="0"].active,
-      .seats-integrated-boat-tabs .tab[data-boat="31"].active,
-      .seats-integrated-boat-tabs .tab:nth-child(2).active {
-        border-color: #ff7ec2 !important;
-        background: linear-gradient(180deg, rgba(235, 88, 162, 0.52) 0%, rgba(145, 48, 98, 0.44) 100%) !important;
-        box-shadow: 0 0 12px rgba(255, 126, 194, 0.38) !important;
+      .boat-31-bright-pink-tab.active {
+        border-color: #ffb3d9 !important;
+        background: linear-gradient(90deg, #ff7eb9 0%, #d94c8f 50%, #ff7eb9 100%) !important;
+        box-shadow: 0 0 14px rgba(255, 126, 185, 0.55) !important;
+        color: #ffffff !important;
       }
      /* 個別船・全体表示とも：左側の余白と席番号幅をさらに半文字分詰めて左寄せにし、4文字苗字＋連番も枠内に収める */
       .seat {
@@ -5542,6 +5534,37 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div>${body}</button>`;
 }
 
+// 31号船の座席表カード/ボードおよび31号船タブを確実に検出して、両サイドが明るく鮮やかなピンクへ変更する
+function applyBoat31BrightPinkTheme(container) {
+  const root = container || (typeof document !== "undefined" ? document.getElementById("main") : null);
+  if (!root) return;
+
+  // 1. 31号船タブの検出とクラス付与
+  const tabs = root.querySelectorAll(".seats-integrated-boat-tabs .tab, .tab");
+  tabs.forEach(tab => {
+    const txt = (tab.textContent || "").replace(/\s+/g, "");
+    if (txt.includes("31号船") || txt.includes("第31")) {
+      tab.classList.add("boat-31-bright-pink-tab");
+    }
+  });
+
+  // 2. 第31 山下丸の座席表枠（全体表示カード・個別表示ボード）の検出とクラス付与
+  const allBlocks = root.querySelectorAll("div, section, article");
+  allBlocks.forEach(el => {
+    if (!el.querySelector(".seat, .mini-seat")) return;
+    const text = el.textContent || "";
+    const has31 = text.includes("第31") || text.includes("31号船");
+    const hasOtherBoat = text.includes("第32") || text.includes("32号船") || text.includes("第27") || text.includes("27号船") || text.includes("第25") || text.includes("25号船") || text.includes("智丸");
+    if (has31 && !hasOtherBoat) {
+      const bg = window.getComputedStyle(el).backgroundImage || "";
+      const border = window.getComputedStyle(el).borderWidth || "";
+      if ((bg && bg !== "none") || (border && border !== "0px")) {
+        el.classList.add("boat-31-bright-pink-board");
+      }
+    }
+  });
+}
+
 // 全体表示・個別表示・中身の種類を問わず、枠からはみ出る1マスだけを自動検出して「①一番左に詰める → ②フォントサイズ自動縮小」を行う
 function fitOverflowingSeatCells(container) {
   const root = container || (typeof document !== "undefined" ? document.getElementById("main") : null);
@@ -6106,9 +6129,13 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
 
+  applyBoat31BrightPinkTheme(main);
   fitOverflowingSeatCells(main);
   if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => fitOverflowingSeatCells(main));
+    requestAnimationFrame(() => {
+      applyBoat31BrightPinkTheme(main);
+      fitOverflowingSeatCells(main);
+    });
   }
 
   const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
