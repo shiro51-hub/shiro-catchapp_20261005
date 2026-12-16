@@ -1134,8 +1134,16 @@ let shopLongPressFired = false;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
       }
-      .seat.assigned .s-name {
+     .seat.assigned .s-name {
         text-align: left !important;
+      }
+      .seat .s-name.s-empty {
+        padding-right: 1em !important;
+        box-sizing: border-box !important;
+      }
+      .mini-seat .mini-empty-label {
+        padding-right: 1em !important;
+        box-sizing: border-box !important;
       }
      /* 個別船・全体表示とも：左側の余白と席番号幅をさらに半文字分詰めて左寄せにし、4文字苗字＋連番も枠内に収める */
       .seat {
@@ -5434,7 +5442,8 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     else txt = h === "fit-ok" ? "+ 案内OK" : "並び不可";
   }
   const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
-  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
+  const isPureEmpty = !c && !h;
+  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span class="${isPureEmpty ? "mini-empty-label" : ""}" style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
 }
 
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
