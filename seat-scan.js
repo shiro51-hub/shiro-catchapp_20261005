@@ -1125,7 +1125,7 @@ function ensureGuestCardGradientStyles() {
       color: #fde047 !important;
     }
     #guestListModalBody .g-bottom-memo .g-shop-inline {
-      color: #fdba74 !important;
+      color: #fde047 !important;
     }
     #guestListModalBody .g-bottom-memo .g-cancel-inline {
       color: #fca5a5 !important;
