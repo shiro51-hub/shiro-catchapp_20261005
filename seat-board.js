@@ -778,8 +778,55 @@ let shopLongPressFired = false;
         margin-bottom: 6px !important;
       }
       #guestListModalBody .gs-head {
-        display: block !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
         margin-bottom: 7px !important;
+      }
+      #guestListModalBody .gs-head .gs-title {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      .ym-seat-hold-btn {
+        flex: 0 0 auto !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
+        padding: 5px 11px !important;
+        border-radius: 999px !important;
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1.5px solid #475569 !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.06em !important;
+        line-height: 1.15 !important;
+        cursor: pointer !important;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+      }
+      .ym-seat-hold-btn .ym-seat-dot {
+        display: inline-block !important;
+        width: 10px !important;
+        height: 10px !important;
+        border-radius: 50% !important;
+        border: 1.5px solid #94a3b8 !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+      }
+      .ym-seat-hold-btn.is-on {
+        background: linear-gradient(180deg, #1e3a5f 0%, #172554 100%) !important;
+        color: #fef08a !important;
+        border: 1.5px solid #fde047 !important;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.35) !important;
+      }
+      .ym-seat-hold-btn.is-on .ym-seat-dot {
+        border-color: #fde047 !important;
+        background: #fde047 !important;
       }
       #guestListModalBody .gs-action-row {
         display: grid !important;
@@ -2478,7 +2525,8 @@ function installModeAutoOffHooks() {
         guestModal.style.display === "block";
 
       if (isOpen && !wasOpen) {
-        const hadShop = state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId;
+        const keepNamedShop = state.markMode === "SHOP" && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId;
+        const hadShop = !keepNamedShop && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId);
         const hadBag = state.markMode === "BAG";
         if (hadShop) resetShopModeState();
         if (hadBag) deactivateBagMode();

@@ -415,6 +415,25 @@ function toggleGuestEditMode() {
   }
 }
 
+function toggleNamedSeatHoldMode() {
+  if (state.menuCollapsed) return;
+  const isCurrentlyNamedShop = state.markMode === "SHOP" && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId;
+  if (isCurrentlyNamedShop) {
+    resetShopModeState();
+  } else {
+    state.markMode = "SHOP";
+    state.shopSlotSize = null;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.guestEditMode = false;
+  }
+  render();
+  if (document.getElementById("guestListModal").classList.contains("open")) {
+    renderGuestListModal();
+  }
+}
+window.toggleNamedSeatHoldMode = toggleNamedSeatHoldMode;
+
 function updateBottomGuestBarDisplay() {
   const cur = getCur();
   const m = document.getElementById("guestListModal");
@@ -1314,6 +1333,11 @@ function renderGuestListModal() {
     listHtml = `<div class="g-count-groups-wrap">${unplacedBlocksHtml}${cancelledBlockHtml}</div>${placedAccordionHtml}`;
   }
 
+  const isNamedShopOn = !state.menuCollapsed && state.markMode === "SHOP" && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId;
+  const seatHoldBtnHtml = (!state.menuCollapsed && cur.step === "seats")
+    ? `<button type="button" class="ym-seat-hold-btn ${isNamedShopOn ? "is-on" : ""}" aria-pressed="${isNamedShopOn}" onclick="toggleNamedSeatHoldMode()"><span class="ym-seat-dot" aria-hidden="true"></span><span>SEAT</span></button>`
+    : "";
+
   const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()">${isAsc ? "▼" : "▲"}</button>`;
   const addBtnHtml = `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
   const editToggleBtnHtml = `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
@@ -1358,7 +1382,7 @@ function renderGuestListModal() {
     }
   }
 
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div></div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${seatHoldBtnHtml}</div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}`;
 }
 
 function renderFishTabsBar() {
@@ -2010,6 +2034,10 @@ function closeModal(id) {
   if (modalEl) modalEl.classList.remove("open");
   if (id === "guestListModal") {
     state.guestEditMode = false;
+    if (state.markMode === "SHOP" && !state.selId && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId) {
+      resetShopModeState();
+      render();
+    }
     updateBottomGuestBarDisplay();
     forceScrollAllToTop(null);
     requestAnimationFrame(() => forceScrollAllToTop(null));
