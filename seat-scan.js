@@ -1547,10 +1547,18 @@ function saveEdit() {
       loc.cell.holderName = name;
       loc.cell.holderCount = count;
     });
+
+    if (found.slot.step === "seats") {
+      cleanupExcessShopBlocksInSlot(found.slot);
+      computeMultiShopPlacementOnSlot(found.slot);
+    }
   } else {
-    removeGuestFromSlot(found.slot, id);
-    clearMarksForGuestInSlot(found.slot, id);
-    found.slot.guests = found.slot.guests.filter(x => String(x.id) !== targetId);
+    const srcFish = found.fish;
+    const srcSlot = found.slot;
+    removeGuestFromSlot(srcSlot, id);
+    clearMarksForGuestInSlot(srcSlot, id);
+    srcSlot.guests = srcSlot.guests.filter(x => String(x.id) !== targetId);
+
     if (!state.fishData[nextFish]) {
       state.fishData[nextFish] = createEmptyFishSlot(nextFish);
       if (!state.fishList.includes(nextFish)) state.fishList.push(nextFish);
@@ -1558,7 +1566,36 @@ function saveEdit() {
     const dstSlot = state.fishData[nextFish];
     const nextRow = dstSlot.guests.length > 0 ? Math.max(...dstSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
     dstSlot.guests.push({ ...found.guest, name, nameUnknown: false, subText, count, note, row: nextRow, col: 0 });
-    toast(`${name} 様を「${nextFish}」へ移動しました`);
+
+    if (srcSlot.step === "seats") {
+      cleanupExcessShopBlocksInSlot(srcSlot);
+      computeMultiShopPlacementOnSlot(srcSlot);
+    }
+
+    const remainingActiveInSrc = getActiveGuests(srcSlot);
+    let srcCleanupNote = "";
+    if (remainingActiveInSrc.length === 0) {
+      srcSlot.boats = [];
+      srcSlot.step = "verify";
+      srcSlot.view = "overview";
+      if ((srcSlot.guests || []).length === 0 && state.fishList.length > 1) {
+        delete state.fishData[srcFish];
+        state.fishList = state.fishList.filter(f => f !== srcFish);
+        if (state.activeFish === srcFish) {
+          state.activeFish = nextFish;
+          draftBoats = sortBoatsByStandardOrder(dstSlot.boats || []).map(b => ({
+            name: b.name,
+            leftCap: Number(b.leftCap),
+            rightCap: Number(b.rightCap)
+          }));
+        }
+        srcCleanupNote = `（${srcFish}は0名になったため配船とタブを自動解除しました）`;
+      } else {
+        srcCleanupNote = `（${srcFish}は0名になったため配船を自動解除しました）`;
+      }
+    }
+
+    toast(`${name} 様を「${nextFish}」へ移動しました${srcCleanupNote}`);
   }
 
   save(); render();
