@@ -579,8 +579,8 @@ let shopLongPressFired = false;
       .mini-seat.priv-manual-slot {
         position: relative !important;
         overflow: visible !important;
-        background: rgba(63, 29, 9, 0.82) !important;
-        border: 1.5px solid rgba(251, 191, 36, 0.88) !important;
+        background: linear-gradient(180deg, #172554 0%, #0f172a 100%) !important;
+        border: 1.5px solid rgba(250, 204, 21, 0.85) !important;
       }
       .seat.priv-closed,
       .mini-seat.priv-closed {
@@ -723,7 +723,7 @@ let shopLongPressFired = false;
         color: #6ee7b7 !important;
       }
       .priv-manual-slot .priv-slot-sym {
-        color: #fbbf24 !important;
+        color: #fde047 !important;
       }
       .priv-slot-cnt {
         position: absolute !important;
@@ -740,11 +740,11 @@ let shopLongPressFired = false;
         color: #a7f3d0 !important;
       }
       .priv-manual-slot .priv-slot-cnt {
-        color: #fde68a !important;
+        color: #fef9c3 !important;
       }
       /* プライバシーモード中の連結棒の色と最前面表示 */
       .priv-auto-slot.grp-bracket { --grp-line-color: #34d399; }
-      .priv-manual-slot.grp-bracket { --grp-line-color: #fbbf24; }
+      .priv-manual-slot.grp-bracket { --grp-line-color: #fde047; }
       .seat.grp-bracket .grp-corner-line,
       .mini-seat.grp-bracket .grp-corner-line {
         display: block !important;
