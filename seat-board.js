@@ -280,11 +280,16 @@ let shopLongPressFired = false;
         letter-spacing: 0.02em !important;
       }
 
-      /* 各船詳細画面の大きめ「釣り座 ＋ / −」ボタン */
+      /* 各船詳細画面の大きめ「座席 ＋ / −」ボタン */
       .seat-edit-toggle-large {
+        display: flex !important;
+        align-items: baseline !important;
+        justify-content: center !important;
+        flex-wrap: wrap !important;
+        gap: 2px !important;
         width: 100% !important;
         padding: 13px 16px !important;
-        font-size: 19px !important;
+        font-size: 20px !important;
         font-weight: 400 !important;
         letter-spacing: 0.03em !important;
         border-radius: 12px !important;
@@ -292,6 +297,19 @@ let shopLongPressFired = false;
         color: #f8fafc !important;
         border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
         cursor: pointer !important;
+      }
+      .seat-edit-toggle-large .seat-edit-main-label {
+        font-size: 20px !important;
+        font-weight: 400 !important;
+        color: #f8fafc !important;
+      }
+      .seat-edit-toggle-large .seat-edit-sub-note {
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        color: #93c5fd !important;
+      }
+      .seat-edit-toggle-large.is-deficit-pulse .seat-edit-sub-note {
+        color: #fecaca !important;
       }
       .seat-edit-toggle-large.on {
         background: #1e3a8a !important;
@@ -5809,11 +5827,19 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
    const b = cur.boats[bi], code = getBoatCode(b.name);
     const privFitCls = getPrivacyFitClass(b);
     const pulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
+    const isMultiBoat = cur.boats.length >= 2;
+    const scopePrefix = isMultiBoat ? "全体 " : "";
+    let seatBtnSubHtml = "";
+    if (deficitInfo.isShort) {
+      seatBtnSubHtml = `<span class="seat-edit-sub-note">（${scopePrefix}あと${deficitInfo.shortSeats}席不足）</span>`;
+    } else if (deficitInfo.adjSeats > 0) {
+      seatBtnSubHtml = `<span class="seat-edit-sub-note">（${scopePrefix}調整用 +${deficitInfo.adjSeats}席）</span>`;
+    }
     const seatAdjustBar = state.menuCollapsed
       ? ""
       : (state.seatEditMode
-          ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
-          : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${pulseCls}" onclick="toggleSeatEditMode()">${deficitInfo.isShort ? `釣り座 ＋ / −（あと${deficitInfo.shortSeats}席不足）` : "釣り座 ＋ / −"}</button></div>`);
+          ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">${scopePrefix}あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
+          : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${pulseCls}" onclick="toggleSeatEditMode()"><span class="seat-edit-main-label">座席 ＋ / −</span>${seatBtnSubHtml}</button></div>`);
     const leftEmptyHtml = state.seatEditMode
       ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">左舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'leftSeats',0)">+ 1番に追加</button></div>`
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`;
