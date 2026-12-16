@@ -1758,12 +1758,36 @@ let shopLongPressFired = false;
       .mid-status-bottom {
         display: flex !important;
         align-items: center !important;
-        justify-content: space-between !important;
-        gap: 8px !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
         padding-top: 6px !important;
         border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
-        font-size: 15.5px !important;
-        color: #e2e8f0 !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        color: #f8fafc !important;
+        white-space: nowrap !important;
+      }
+      .mid-empty-detail-bar {
+        padding: 6px 11px !important;
+        border-radius: 10px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        line-height: 1.4 !important;
+        text-align: center !important;
+        background: rgba(56, 189, 248, 0.16) !important;
+        color: #7dd3fc !important;
+        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+        word-break: break-word !important;
+      }
+      .mid-status-card.is-short .mid-empty-detail-bar {
+        background: rgba(239, 68, 68, 0.26) !important;
+        color: #fecaca !important;
+        border-color: rgba(248, 113, 113, 0.72) !important;
+      }
+      .mid-status-card.is-exact .mid-empty-detail-bar {
+        background: rgba(16, 185, 129, 0.18) !important;
+        color: #6ee7b7 !important;
+        border-color: rgba(52, 211, 153, 0.5) !important;
       }
       .mid-status-card .top-auto-actions-wrap {
         margin: 2px 0 0 !important;
@@ -5675,13 +5699,35 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   const deficitInfo = checkSlotSeatDeficit(cur);
   const meterCapBreakdown = getSlotCapacityBreakdown(cur);
   const meterCls = deficitInfo.isShort ? "is-short" : (deficitInfo.adjSeats === 0 ? "is-exact" : "");
-  const meterBadge = deficitInfo.isShort
-    ? `⚠ 不足 ${deficitInfo.shortSeats}席`
-    : (deficitInfo.adjSeats === 0 ? "ぴったり 0席" : `調整用 +${deficitInfo.adjSeats}席（純粋空き ${meterCapBreakdown.emptySeats}席）`);
+  const adjInlineText = deficitInfo.isShort
+    ? `<span style="color:#fecaca;">⚠ 不足 ${deficitInfo.shortSeats}席</span>`
+    : (deficitInfo.adjSeats === 0 ? "調整用 0席" : `調整用 +${deficitInfo.adjSeats}席`);
+
+  const topFrameSummary = getShopFrameSummary(cur);
+  const unheldItems = topFrameSummary
+    .filter(item => item.remGroups > 0)
+    .sort((a, b) => b.size - a.size);
+
+  let emptyDetailText = "";
+  if (deficitInfo.isShort) {
+    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（先に「釣り座 ＋ / −」で席を増やしてください）`;
+  } else if (unheldItems.length > 0) {
+    const hasMultiUnheld = unheldItems.some(item => item.size >= 2);
+    if (hasMultiUnheld) {
+      const breakdownStr = unheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
+      emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（未確保：${breakdownStr}）`;
+    } else {
+      const singleRemCnt = unheldItems[0].remGroups;
+      emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（未配置 1名様 ${singleRemCnt}名）`;
+    }
+  } else if (meterCapBreakdown.emptySeats > 0) {
+    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（すべて調整用）`;
+  } else {
+    emptyDetailText = `空席合計：0席（すべて確定・仮置き済）`;
+  }
 
   let topAutoActionBarHtml = "";
   if (!state.menuCollapsed) {
-    const topFrameSummary = getShopFrameSummary(cur);
     const remMultiTop = topFrameSummary
       .filter(item => item.size >= 2 && item.remGroups > 0)
       .reduce((acc, item) => acc + item.remGroups, 0);
@@ -5732,9 +5778,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
           <span class="mid-boats-sub">${boatNamesSummary}</span>
         </div>
         <div class="mid-status-bottom">
-          <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席</span>
-          <span class="cap-status-badge">${meterBadge}</span>
+          <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席 ／ ${adjInlineText}</span>
         </div>
+        <div class="mid-empty-detail-bar">${emptyDetailText}</div>
         ${topAutoActionBarHtml}
       </div>
     `;
