@@ -1007,15 +1007,15 @@ let shopLongPressFired = false;
         box-shadow: inset 0 0 18px rgba(255, 194, 224, 0.32) !important;
       }
 
-     /* 32号船（日本ペイント G75-60P ベース：中央に #4C8DC7 を配置し、左右の外側に向かって引き締めるグラデーション） */
+    /* 32号船（日本ペイント G75-60P 見本帳ベース：中央を少し明るめ・薄めの落ち着いた色調にし、外側に向かって濃く引き締める） */
       body.theme-32 {
-        background: #132d47 !important;
+        background: #192942 !important;
       }
       .ov-card.card-32,
       .single-boat-frame.frame-32 {
-        background: linear-gradient(90deg, #193e61 0%, #2e6496 10%, #4c8dc7 26%, #4c8dc7 74%, #2e6496 90%, #193e61 100%) !important;
-        border: 2px solid #9ac5eb !important;
-        box-shadow: inset 0 0 18px rgba(154, 197, 235, 0.28) !important;
+        background: linear-gradient(90deg, #223757 0%, #476796 10%, #6d8dbb 26%, #6d8dbb 74%, #476796 90%, #223757 100%) !important;
+        border: 2px solid #a8c0e0 !important;
+        box-shadow: inset 0 0 18px rgba(168, 192, 224, 0.28) !important;
       }
 
     /* 27号船（エメラルドグリーン系：両端は深めの青緑＋中央少し明るめで視認性確保） */
@@ -1675,13 +1675,14 @@ let shopLongPressFired = false;
         color: #ffffff !important;
         border: 2px solid #ffb3d9 !important;
         box-shadow: 0 0 12px rgba(255, 126, 185, 0.5) !important;
-      }
-.seats-integrated-boat-tabs .tab.t-32.active {
-        background: linear-gradient(180deg, #3c77ad 0%, #204b73 100%) !important;
+      } 
+     .seats-integrated-boat-tabs .tab.t-32.active {
+        background: linear-gradient(180deg, #5b7ba8 0%, #344e75 100%) !important;
         color: #ffffff !important;
-        border: 2px solid #9ac5eb !important;
-        box-shadow: 0 0 12px rgba(76, 141, 199, 0.48) !important;
-      }      .seats-integrated-boat-tabs .tab.t-27.active {
+        border: 2px solid #a8c0e0 !important;
+        box-shadow: 0 0 12px rgba(109, 141, 187, 0.45) !important;
+      }     
+     .seats-integrated-boat-tabs .tab.t-27.active {
         background: linear-gradient(180deg, #047857 0%, #064e3b 100%) !important;
         color: #ffffff !important;
         border: 2px solid #6ee7b7 !important;
