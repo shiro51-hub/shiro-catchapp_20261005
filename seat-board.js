@@ -4052,6 +4052,25 @@ function deleteSelectedShopBlock() {
     toast(`${blk.size}名枠の仮席取りを解除しました`);
   });
 }
+
+function clearSelectedHolderShopMarks() {
+  if (!state.selId) return;
+  const curSlot = getCur();
+  const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+  if (!g) return;
+  const shopNow = countShopSeatsForGuest(g.id);
+  if (shopNow <= 0) return;
+  showCustomConfirm(`${g.name}様（${shopNow}席分）の仮席取りをすべて解除しますか？`, () => {
+    pushUndo(`${g.name}様の仮席取り解除`);
+    clearMarksForGuestInSlot(curSlot, g.id);
+    selectGuestForSeatAssignment(null);
+    resetShopModeState();
+    save();
+    render();
+    toast(`${g.name}様の仮席取りを解除しました`);
+  });
+}
+window.clearSelectedHolderShopMarks = clearSelectedHolderShopMarks;
 function setCustomSplitMode(isSplit) {
   state.customSplitMode = Boolean(isSplit);
   state.activeShopDraftBlockId = null;
@@ -5139,6 +5158,22 @@ function handleSeatClick(bIdx, sk, idx) {
     return;
   }
 
+  if (cur && isShopSeat(cur) && cur.holderId) {
+    const shopNow = countShopSeatsForGuest(cur.holderId);
+    const gObj = getActiveGuests(curSlot).find(x => String(x.id) === String(cur.holderId));
+    const totalCnt = gObj ? (Number(gObj.count) || 1) : (Number(cur.holderCount) || 1);
+    const isPartialSplit = Boolean(gObj && shopNow > 0 && shopNow < totalCnt);
+    state.markMode = "SHOP";
+    state.shopSlotSize = null;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.selId = String(cur.holderId);
+    state.customSplitMode = isPartialSplit;
+    render();
+    toast(`${cur.holderName}様の仮席取りを選択中（移動先の空席をタップ、または再タップで解除）`);
+    return;
+  }
+
  if (isMarkSeat(cur)) {
     if (cur.type === "BAG") {
       const grpId = cur.bagGroupId || null;
@@ -5680,7 +5715,10 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const remBadge = state.customSplitMode
       ? `<span style="font-size:16px; font-weight:400; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
       : "";
-    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fb923c' : '#93c5fd'}; flex-shrink:0;">閉じる</button></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
+    const clearNamedShopBtnHtml = (isShopMode && shopNow > 0)
+      ? `<button type="button" onclick="clearSelectedHolderShopMarks()" style="padding:8px 12px; font-size:15.5px; font-weight:400; color:#fecaca; background:rgba(127,29,29,0.55); border-color:#f87171; flex-shrink:0;">解除</button>`
+      : "";
+    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">${clearNamedShopBtnHtml}<button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fb923c' : '#93c5fd'};">閉じる</button></div></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
   }
 
   const hl = {};
