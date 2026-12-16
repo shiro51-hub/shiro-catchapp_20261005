@@ -305,30 +305,41 @@
   </div>
 
   <div class="modal-bg" id="editModal">
-    <div class="modal">
-      <div class="m-head"><span>予約の修正・キャンセル・削除</span><button type="button" class="modal-close-lg" onclick="closeModal('editModal')">✕ 閉じる</button></div>
+    <div class="modal" style="padding:14px 14px 16px;">
+      <div class="m-head" style="margin-bottom:8px;"><span>予約の修正・キャンセル・削除</span><button type="button" class="modal-close-lg" onclick="closeModal('editModal')">✕ 閉じる</button></div>
       <input type="hidden" id="editId" />
-      <div class="field">
-        <label>釣り物（魚種）</label>
-        <input type="text" id="editFish" list="editFishDatalist" placeholder="例：カワハギ、アジ" />
+      <div class="field" style="margin-bottom:8px;">
+        <label style="margin-bottom:3px; font-size:14px;">釣り物（魚種）</label>
+        <input type="text" id="editFish" list="editFishDatalist" placeholder="例：カワハギ、アジ" style="padding:8px 10px;" />
         <datalist id="editFishDatalist"></datalist>
       </div>
-      <div class="field"><label>代表者名</label><input type="text" id="editName" /></div>
-      <div class="field"><label>来船・装備記号（C1/C2=車・T=電車・BY=二輪車・JK=ライジャケ）</label><input type="text" id="editSub" placeholder="例：C1 / T / BY / JK" /></div>
-      <div class="field">
-        <label>人数</label>
-        <div style="display:flex; gap:10px; align-items:center;">
-          <button type="button" style="padding:11px 20px; font-size:21px;" onclick="stepEdit(-1)">−</button>
-          <input type="number" id="editCount" min="1" max="15" style="text-align:center; font-weight:800;" />
-          <button type="button" style="padding:11px 20px; font-size:21px;" onclick="stepEdit(1)">＋</button>
+      <div style="display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:8px; margin-bottom:8px; align-items:end;">
+        <div class="field" style="margin-bottom:0;">
+          <label style="margin-bottom:3px; font-size:14px;">代表者名</label>
+          <input type="text" id="editName" style="padding:8px 10px;" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label style="margin-bottom:3px; font-size:14px;">人数</label>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" style="padding:8px 12px; font-size:19px; line-height:1.1; flex-shrink:0;" onclick="stepEdit(-1)">−</button>
+            <input type="number" id="editCount" min="1" max="15" style="text-align:center; font-weight:800; padding:8px 4px; min-width:0;" />
+            <button type="button" style="padding:8px 12px; font-size:19px; line-height:1.1; flex-shrink:0;" onclick="stepEdit(1)">＋</button>
+          </div>
         </div>
       </div>
-      <div class="field"><label>メモ（前日場所取 / 竿 / カラ）</label><input type="text" id="editNote" /></div>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <button type="button" class="warning" id="toggleCancelBtn" style="width:100%; padding:13px; font-weight:900;" onclick="toggleCancelGuest()">✕ キャンセル（×印をつける）</button>
+      <div class="field" style="margin-bottom:8px;">
+        <label style="margin-bottom:3px; font-size:14px;">記号（C1/C2=車・T=電車・BY=二輪車・JK=ライジャケ）</label>
+        <input type="text" id="editSub" placeholder="例：C1 / T / BY / JK" style="padding:8px 10px;" />
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label style="margin-bottom:3px; font-size:14px;">メモ（前日場所取 / 竿 / カラ）</label>
+        <input type="text" id="editNote" style="padding:8px 10px;" />
+      </div>
+      <div style="display:flex; flex-direction:column; gap:7px;">
+        <button type="button" class="warning" id="toggleCancelBtn" style="width:100%; padding:11px; font-weight:900;" onclick="toggleCancelGuest()">✕ キャンセル（×印をつける）</button>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="danger" style="flex:1; padding:12px;" onclick="delGuest()">完全削除</button>
-          <button type="button" class="primary" style="flex:1; padding:12px;" onclick="saveEdit()">保存</button>
+          <button type="button" class="danger" style="flex:1; padding:11px;" onclick="delGuest()">完全削除</button>
+          <button type="button" class="primary" style="flex:1; padding:11px;" onclick="saveEdit()">保存</button>
         </div>
       </div>
     </div>
