@@ -3641,7 +3641,7 @@ function buildSplitSwitchHtml() {
         並び配置
       </button>
       <button type="button" class="placement-capsule-btn ${isFree ? "is-selected" : ""}" aria-pressed="${isFree}" onclick="setCustomSplitMode(true)">
-        自由配置
+        自由分割配置
       </button>
     </div>
   `;
@@ -4008,7 +4008,7 @@ function setCustomSplitMode(isSplit) {
   state.customSplitMode = Boolean(isSplit);
   state.activeShopDraftBlockId = null;
   render();
-  toast(state.customSplitMode ? "自由配置：1席ずつ好きな場所をタップしてください" : "並び配置に切り替えました");
+  toast(state.customSplitMode ? "自由分割配置：1席ずつ好きな場所をタップしてください" : "並び配置に切り替えました");
 }
 
 function toggleCustomSplitMode() {
@@ -4277,7 +4277,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
     const cnt = Number(g.count) || 1, currentLen = curSlot.boats[bIdx][sk].length;
     if (cnt > currentLen) {
-      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えてください`);
+      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由分割配置」に切り替えてください`);
       return;
     }
 
@@ -4316,14 +4316,14 @@ function handleSeatClick(bIdx, sk, idx) {
 
     for (let i = st; i < st + cnt; i++) {
       if (!isSelectableInPrivacyMode(curSlot.boats[bIdx][sk][i])) {
-        toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由配置」にしてください`);
+        toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由分割配置」にしてください`);
         return;
       }
     }
 
     const ev = evalPlace(bIdx, sk, st, g);
     if (!ev.valid) {
-      toast(`配置できません。別の○をタップするか「自由配置」にしてください`);
+      toast(`配置できません。別の○をタップするか「自由分割配置」にしてください`);
       return;
     }
 
@@ -4413,7 +4413,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
         const blockIdToUse = draftBlk ? draftBlk.blockId : makeUniqueId("sblk");
         const nextPos = draftBlk ? (draftBlk.actualLen + 1) : 1;
-        pushUndo(`仮席取り ${sz}名枠の自由配置(${nextPos}/${sz})`);
+        pushUndo(`仮席取り ${sz}名枠の自由分割配置(${nextPos}/${sz})`);
         curSlot.boats[bIdx][sk][seatIdx] = {
           type: "SHOP",
           blockId: blockIdToUse,
@@ -4438,7 +4438,7 @@ function handleSeatClick(bIdx, sk, idx) {
       }
 
       if (sz > currentLen) {
-        toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません。「自由配置」に切り替えてください`); return;
+        toast(`${sz}名枠は片舷（${currentLen}席）に入りきりません。「自由分割配置」に切り替えてください`); return;
       }
       if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
         state.markMode = null;
@@ -4527,14 +4527,14 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
 
-      if (holderCount > currentLen) {
-        toast(`${holderName}様は${holderCount}名のため片舷に入りきりません。「自由配置」に切り替えてください`); return;
+     if (holderCount > currentLen) {
+        toast(`${holderName}様は${holderCount}名のため片舷に入りきりません。「自由分割配置」に切り替えてください`); return;
       }
 
       let st = seatIdx;
       if (st + holderCount > currentLen) st = Math.max(0, currentLen - holderCount);
       if (!canPlaceShopBlockAt(bIdx, sk, st, holderCount, null, selHolder.id)) {
-        toast(`他の確定客や荷物・仮席取りと重なるため一括確保できません。分ける場合は「自由配置」に切り替えてください`); return;
+        toast(`他の確定客や荷物・仮席取りと重なるため一括確保できません。分ける場合は「自由分割配置」に切り替えてください`); return;
       }
 
       pushUndo(`${holderName}様(${holderCount}名)の仮席取り一括確保`);
@@ -4771,12 +4771,12 @@ function handleSeatClick(bIdx, sk, idx) {
           save();
           render();
           const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-          if (rebalRes && !rebalRes.ok) {
+         if (rebalRes && !rebalRes.ok) {
             toast(`${g.name}様（全${g.count}名）を確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
           } else if (rebalRes && rebalRes.placedCount > 0) {
             toast(`${g.name}様（全${g.count}名）を確定し、複数枠を自動再配置しました${cleanedNote}`);
           } else {
-            toast(`${g.name}様（全${g.count}名）の自由配置が完了しました${cleanedNote}`);
+            toast(`${g.name}様（全${g.count}名）の自由分割配置が完了しました${cleanedNote}`);
           }
         } else {
           save();
@@ -4902,7 +4902,7 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
     if (cnt > currentLen) {
-      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由配置」に切り替えて左右に分けてください`); return;
+      toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由分割配置」に切り替えて左右に分けてください`); return;
     }
 
     // 連続した「■ 荷物」をタップした場合も先頭へずらさず、タップした席をそのまま起点にする
@@ -4936,9 +4936,9 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     }
 
-    const ev = evalPlace(bIdx, sk, st, g);
+   const ev = evalPlace(bIdx, sk, st, g);
     if (!ev.valid) {
-      toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由配置」に切り替えてください`); return;
+      toast(`他の確定済みのお客様と重なるため配置できません。分ける場合は「自由分割配置」に切り替えてください`); return;
     }
 
     const targetCoords = [];
