@@ -961,7 +961,7 @@ let shopLongPressFired = false;
         color: #7dd3fc !important;
       }
       #guestListModalBody .g-compact-subline .g-shop-inline {
-        color: #fdba74 !important;
+        color: #fde047 !important;
       }
       #guestListModalBody .g-compact-subline .g-cancel-inline {
         color: #fca5a5 !important;
@@ -1367,8 +1367,8 @@ let shopLongPressFired = false;
         bottom: 0px !important;
         border-bottom: 2.5px solid var(--grp-line-color) !important;
       }
-      /* 線の色（仮席取り＝明るいアンバーオレンジ系／確定客＝明るいスカイブルー系） */
-      .grp-shop { --grp-line-color: #fbbf24; }
+     /* 線の色（● SEAT＝明るいイエロー系／確定客＝明るいスカイブルー系） */
+      .grp-shop { --grp-line-color: #fde047; }
       .grp-cust { --grp-line-color: #7dd3fc; }
 
       /* 名前・人数未確定（要確認）行の赤枠・目立つ表示 */
@@ -1545,8 +1545,8 @@ let shopLongPressFired = false;
         padding: 7px 10px !important;
         border-radius: 9px !important;
         background: rgba(15, 23, 42, 0.62) !important;
-        border: 1px solid rgba(251, 191, 36, 0.42) !important;
-        color: #fde68a !important;
+        border: 1px solid rgba(253, 224, 71, 0.48) !important;
+        color: #fef9c3 !important;
         font-size: 14.5px !important;
         font-weight: 400 !important;
         display: flex !important;
@@ -5824,7 +5824,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       <div class="selected-banner shop-banner">
         <div class="selected-banner-top" style="align-items:center; margin-bottom:2px;">
           ${draftBadge}
-          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; margin-left:auto; flex-shrink:0;">閉じる</button>
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fde047; margin-left:auto; flex-shrink:0;">閉じる</button>
         </div>
         ${singleReserveBarHtml}
         ${buildSplitSwitchHtml()}
@@ -5843,10 +5843,10 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
             <div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div>
             <div class="selected-banner-sub">${selBlkGuide}</div>
           </div>
-          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fb923c; flex-shrink:0;">閉じる</button>
+          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fde047; flex-shrink:0;">閉じる</button>
         </div>
-        <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #facc15; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
-          <span style="color:#facc15; font-size:20px; line-height:1;">✕</span>
+        <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #fde047; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
+          <span style="color:#fde047; font-size:20px; line-height:1;">✕</span>
           <span>この ${selBlk.size}名枠（全${selBlk.actualLen}席）の ● SEAT を解除する</span>
         </button>
       </div>
@@ -5865,12 +5865,12 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
           : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい空席または「配置済みの人数枠」をタップ"));
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
     const remBadge = state.customSplitMode
-      ? `<span style="font-size:16px; font-weight:400; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
+      ? `<span style="font-size:16px; font-weight:400; color:#fef08a;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
       : "";
     const clearNamedShopBtnHtml = (isShopMode && shopNow > 0)
       ? `<button type="button" onclick="clearSelectedHolderShopMarks()" style="padding:8px 12px; font-size:15.5px; font-weight:400; color:#fecaca; background:rgba(127,29,29,0.55); border-color:#f87171; flex-shrink:0;">解除</button>`
       : "";
-    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">${clearNamedShopBtnHtml}<button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fb923c' : '#93c5fd'};">閉じる</button></div></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
+    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">${clearNamedShopBtnHtml}<button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fde047' : '#93c5fd'};">閉じる</button></div></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
   }
 
   const hl = {};
