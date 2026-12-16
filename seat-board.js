@@ -625,6 +625,42 @@ let shopLongPressFired = false;
         max-height: 56px !important;
         overflow: hidden !important;
       }
+      /* プライバシーOFF時：片側8人以下の船はマスの高さ・文字サイズをプライバシーON時と同じサイズ（74px・21px）へ拡大 */
+      .ov-card.normal-fit-8 .mini-seat {
+        height: 74px !important;
+        min-height: 74px !important;
+        max-height: 74px !important;
+        padding: 6px 10px !important;
+        font-size: 21px !important;
+      }
+      .ov-card.normal-fit-8 .mini-seat .mini-seat-num {
+        width: 32px !important;
+        min-width: 32px !important;
+        flex: 0 0 32px !important;
+        font-size: 17px !important;
+      }
+      .ov-card.normal-fit-8 .mini-seat .m-shop-line,
+      .ov-card.normal-fit-8 .mini-seat .bag-seat-line {
+        font-size: 21px !important;
+      }
+      .single-boat-frame.normal-fit-8 .seat {
+        height: 74px !important;
+        min-height: 74px !important;
+        max-height: 74px !important;
+        padding: 6px 10px !important;
+        font-size: 21px !important;
+      }
+      .single-boat-frame.normal-fit-8 .seat .s-pos {
+        width: 32px !important;
+        min-width: 32px !important;
+        flex: 0 0 32px !important;
+        font-size: 17px !important;
+      }
+      .single-boat-frame.normal-fit-8 .seat .s-name,
+      .single-boat-frame.normal-fit-8 .seat .s-shop-line,
+      .single-boat-frame.normal-fit-8 .seat .bag-seat-line {
+        font-size: 21px !important;
+      }
      /* プライバシーON時：25号船・27号船の9〜10席用（高さは収めつつ文字・丸サイズは通常時と統一） */
       .priv-fit-10 .seat.priv-open,
       .priv-fit-10 .seat.priv-auto-slot,
@@ -5573,10 +5609,11 @@ function fitOverflowingSeatCells(container) {
     // ステップ①：まずその1マスだけ席番号のすぐ右隣まで一番左に詰める
     cell.classList.add("is-overflow-left");
 
-    // ステップ②：一番左に詰めてもまだ枠からはみ出る場合のみ、その1マスだけフォントサイズを0.5pxずつ縮小する
+// ステップ②：一番左に詰めてもまだ枠からはみ出る場合のみ、その1マスだけフォントサイズを0.5pxずつ縮小する
     if (isOverflowing()) {
-      let currentSize = parseFloat(window.getComputedStyle(target).fontSize) || (isMini ? 17.5 : 21);
-      const minSize = isMini ? 11.5 : 13.5;
+      const isExpandedMini = isMini && Boolean(cell.closest(".normal-fit-8"));
+      let currentSize = parseFloat(window.getComputedStyle(target).fontSize) || ((isMini && !isExpandedMini) ? 17.5 : 21);
+      const minSize = (isMini && !isExpandedMini) ? 11.5 : 13.5;
       while (isOverflowing() && currentSize > minSize) {
         currentSize = Math.round((currentSize - 0.5) * 10) / 10;
         target.style.setProperty("font-size", `${currentSize}px`, "important");
@@ -6052,18 +6089,26 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     return maxSide <= 10 ? "priv-fit-10" : "priv-fit-12";
   };
 
+  const getNormalFitClass = (boatObj) => {
+    if (state.menuCollapsed || !boatObj) return "";
+    const maxSide = Math.max((boatObj.leftSeats || []).length, (boatObj.rightSeats || []).length);
+    return maxSide <= 8 ? "normal-fit-8" : "";
+  };
+
  let seatsSectionHtml = "";
   if (cur.view === "overview") {
     seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + cur.boats.map((b, bi) => {
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       const privFitCls = getPrivacyFitClass(b);
-      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
+      const normFitCls = getNormalFitClass(b);
+      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
    const b = cur.boats[bi], code = getBoatCode(b.name);
     const privFitCls = getPrivacyFitClass(b);
+    const normFitCls = getNormalFitClass(b);
     const pulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
     const isMultiBoat = cur.boats.length >= 2;
     const scopePrefix = isMultiBoat ? "全体 " : "";
@@ -6084,7 +6129,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const rightEmptyHtml = state.seatEditMode
       ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">右舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'rightSeats',0)">+ 1番に追加</button></div>`
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`;
-    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
