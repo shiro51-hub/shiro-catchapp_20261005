@@ -3493,7 +3493,7 @@ function alertIfSlotSeatDeficit(slot) {
   const res = checkSlotSeatDeficit(s);
   if (!res.isShort) return false;
   toast(
-    `【${s.fish}】の座席数が ${res.shortSeats}席 足りません（船の定員 ${res.totalSeats}席 ／ 予約 ${res.totalGuests}名）\n「釣り座 ＋ / −」で席を増やすか、配船を調整してください`,
+    `【${s.fish}】の座席数が ${res.shortSeats}席 足りません（船の定員 ${res.totalSeats}席 ／ 予約 ${res.totalGuests}名）\n「座席 ＋ / −」で席を増やすか、配船を調整してください`,
     "alert"
   );
   return true;
@@ -5726,9 +5726,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
 
-  let emptyDetailText = "";
+ let emptyDetailText = "";
   if (deficitInfo.isShort) {
-    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（先に「釣り座 ＋ / −」で席を増やしてください）`;
+    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（先に「座席 ＋ / −」で席を増やしてください）`;
   } else if (unheldItems.length > 0) {
     const hasMultiUnheld = unheldItems.some(item => item.size >= 2);
     if (hasMultiUnheld) {
