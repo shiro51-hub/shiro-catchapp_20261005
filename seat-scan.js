@@ -546,7 +546,7 @@ function toggleDraftBoat(name) {
     if (existingBoat) {
       const hasOccupied = [...(existingBoat.leftSeats || []), ...(existingBoat.rightSeats || [])].some(c => c !== null);
       if (hasOccupied) {
-        toast(`${name} には確定済み・店取り・荷物が残っているため外せません（先に座席を空にしてください）`);
+        toast(`${name} には確定済み・● SEAT・荷物が残っているため外せません（先に座席を空にしてください）`);
         return;
       }
     }
@@ -662,7 +662,7 @@ function startWithDraft() {
     if (!orderedDraft.some(d => d.name === oldName)) {
       const hasOccupied = [...(oldBoat.leftSeats || []), ...(oldBoat.rightSeats || [])].some(c => c !== null);
       if (hasOccupied) {
-        toast(`${oldName} には確定済み・店取り・荷物が残っているため外せません`);
+        toast(`${oldName} には確定済み・● SEAT・荷物が残っているため外せません`);
         return;
       }
     }
@@ -676,12 +676,12 @@ function startWithDraft() {
     if (old) {
       const leftRes = shrinkSeatsPreservingOccupied(old.leftSeats, lc);
       if (!leftRes.ok) {
-        toast(`${b.name} 左舷には確定済み・店取り・荷物が${leftRes.occupiedCount}席入っているため ${lc}席 に減らせません`);
+        toast(`${b.name} 左舷には確定済み・● SEAT・荷物が${leftRes.occupiedCount}席入っているため ${lc}席 に減らせません`);
         return;
       }
       const rightRes = shrinkSeatsPreservingOccupied(old.rightSeats, rc);
       if (!rightRes.ok) {
-        toast(`${b.name} 右舷には確定済み・店取り・荷物が${rightRes.occupiedCount}席入っているため ${rc}席 に減らせません`);
+        toast(`${b.name} 右舷には確定済み・● SEAT・荷物が${rightRes.occupiedCount}席入っているため ${rc}席 に減らせません`);
         return;
       }
       nextBoats.push({ name: b.name, leftCap: lc, rightCap: rc, leftSeats: leftRes.seats, rightSeats: rightRes.seats });
@@ -781,8 +781,8 @@ function selectGuestFromModal(id) {
     window.scrollTo({ top: 0, behavior: "smooth" });
     const g = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
     if (g) {
-      if (state.markMode) toast(`${state.markMode === "BAG" ? "■ 荷物" : "店取り"}（${g.name}様 ${g.count}名）を付ける席をタップしてください`);
-      else toast(`${g.name}様(${g.count}名)を選択：座席または店取り枠をタップしてください`);
+      if (state.markMode) toast(`${state.markMode === "BAG" ? "■ 荷物" : "● SEAT"}（${g.name}様 ${g.count}名）を付ける席をタップしてください`);
+      else toast(`${g.name}様(${g.count}名)を選択：空席または「配置済みの人数枠」をタップしてください`);
     }
   }
 }
@@ -862,7 +862,7 @@ function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopN
       });
     }
     if (shopNow > 0) {
-      leftParts.push(`<span class="g-shop-inline">店取${shopNow}/${g.count}</span>`);
+      leftParts.push(`<span class="g-shop-inline">● SEAT ${shopNow}/${g.count}</span>`);
     }
     if (g.note) {
       leftParts.push(`<span>${g.note}</span>`);
@@ -1517,7 +1517,7 @@ function toggleCancelGuest() {
   const displayName = formatGuestNameLabel(found.guest);
   const cntLabel = getGuestCountValue(found.guest) ? `${getGuestCountValue(found.guest)}名` : "人数未確定";
   if (!isGuestCancelled(found.guest)) {
-    showCustomConfirm(`${displayName} 様（${cntLabel}）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・店取りマークは解除され、合計人数から除外されます）`, () => {
+    showCustomConfirm(`${displayName} 様（${cntLabel}）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・●SEAT マークは解除され、合計人数から除外されます）`, () => {
       pushUndo(`${displayName}様をキャンセル（×）`);
       found.guest.cancelled = true;
       removeGuestFromSlot(found.slot, id);

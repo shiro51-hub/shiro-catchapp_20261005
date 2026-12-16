@@ -3110,14 +3110,14 @@ function removeExcessShopBlocksBySize(size) {
   if (removeCount <= 0 || matchingBlocks.length === 0) return;
 
   const toRemove = matchingBlocks.slice(-removeCount);
-  pushUndo(`余分な ${targetSize}名枠（${toRemove.length}枠）の仮席取りを解除`);
+  pushUndo(`余分な ${targetSize}名枠（${toRemove.length}枠）の ● SEAT を解除`);
   toRemove.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
   if (state.selShopBlockId && toRemove.some(blk => isShopCellInSelectedBlock({ type: "SHOP", blockId: state.selShopBlockId, splitGroupId: blk.splitGroupId }, blk.blockId, curSlot))) {
     state.selShopBlockId = null;
   }
   save();
   render();
-  toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の仮席取りを解除しました`);
+  toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の ● SEAT を解除しました`);
 }
 
 // 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン（人数が多い順＋分断ゼロの全組組み合わせ探索）
@@ -4001,7 +4001,7 @@ function classifyToastLevel(cleanedMsg, opt) {
   if (typeof opt === "number" && opt > 0) return { type: "toast", duration: opt };
 
   // レベル3：警告・エラー・入力不備・操作不可（OKボタン押下まで消えない）
-  const isHardError = /(?:足りません|不足しています|達しています|必要です|できません|置けません|ありません|見つかりませんでした|未確定|読み取れませんでした|入力してください|選択してください|選んでください|読み込まれていません|すでに全員分|すでに座席確定済み|すでに荷物が置かれている|店取りが入っている席|確定済みの席|キャンセル済みの予約|連続した○がありません|配置できません|入りきりません|超えています|未配置：)/.test(cleanedMsg);
+  const isHardError = /(?:足りません|不足しています|達しています|必要です|できません|置けません|ありません|見つかりませんでした|未確定|読み取れませんでした|入力してください|選択してください|選んでください|読み込まれていません|すでに全員分|すでに座席確定済み|すでに荷物が置かれている|● SEAT が入っている席|確定済みの席|キャンセル済みの予約|連続した○がありません|配置できません|入りきりません|超えています|未配置：)/.test(cleanedMsg);
 
   if (isHardError) return { type: "alert" };
 
@@ -4107,12 +4107,12 @@ function deleteSelectedShopBlock() {
   const curSlot = getCur();
   const blk = findShopBlockById(state.selShopBlockId, curSlot);
   if (!blk) { state.selShopBlockId = null; render(); return; }
-  showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の仮席取りを解除しますか？`, () => {
-    pushUndo(`仮席取り ${blk.size}名枠の解除`);
+  showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の ● SEAT を解除しますか？`, () => {
+    pushUndo(`● SEAT ${blk.size}名枠の解除`);
     removeShopBlockById(curSlot, blk.blockId);
     state.selShopBlockId = null;
     save(); render();
-    toast(`${blk.size}名枠の仮席取りを解除しました`);
+    toast(`${blk.size}名枠の ● SEAT を解除しました`);
   });
 }
 
@@ -4123,14 +4123,14 @@ function clearSelectedHolderShopMarks() {
   if (!g) return;
   const shopNow = countShopSeatsForGuest(g.id);
   if (shopNow <= 0) return;
-  showCustomConfirm(`${g.name}様（${shopNow}席分）の仮席取りをすべて解除しますか？`, () => {
-    pushUndo(`${g.name}様の仮席取り解除`);
+  showCustomConfirm(`${g.name}様（${shopNow}席分）の ● SEAT をすべて解除しますか？`, () => {
+    pushUndo(`${g.name}様の ● SEAT 解除`);
     clearMarksForGuestInSlot(curSlot, g.id);
     selectGuestForSeatAssignment(null);
     resetShopModeState();
     save();
     render();
-    toast(`${g.name}様の仮席取りを解除しました`);
+    toast(`${g.name}様の ● SEAT を解除しました`);
   });
 }
 window.clearSelectedHolderShopMarks = clearSelectedHolderShopMarks;
@@ -4312,8 +4312,8 @@ function startSeatPress(bIdx, sk, idx) {
       });
     }));
     if (targets.length === 0) return;
-    showCustomConfirm(`${g.name} 様の店取り（${targets.length}席分）をまとめて本席確定していいですか？`, () => {
-      pushUndo(`${g.name}様の店取り${targets.length}席を一括確定`);
+    showCustomConfirm(`${g.name} 様の ● SEAT（${targets.length}席分）をまとめて本席確定していいですか？`, () => {
+      pushUndo(`${g.name}様の ● SEAT ${targets.length}席を一括確定`);
       targets.forEach(t => {
         curSlot.boats[t.bi][t.sk][t.si] = { type: "ASSIGNED", guestId: String(g.id), name: g.name, count: Number(g.count), note: g.note, autoAssigned: false };
       });
@@ -4528,7 +4528,7 @@ function handleSeatClick(bIdx, sk, idx) {
         }
 
         if (cur && isShopSeat(cur) && cur.blockId && draftBlk && String(cur.blockId) === String(draftBlk.blockId)) {
-          pushUndo(`店取り ${sz}名枠の1席解除`);
+          pushUndo(`● SEAT ${sz}名枠の1席解除`);
           curSlot.boats[bIdx][sk][seatIdx] = null;
           const afterBlk = findShopBlockById(draftBlk.blockId, curSlot);
           if (!afterBlk) state.activeShopDraftBlockId = null;
@@ -4538,12 +4538,12 @@ function handleSeatClick(bIdx, sk, idx) {
         }
 
         if (cur && isMarkSeat(cur)) {
-          toast("すでに他の荷物・店取りが入っている席です"); return;
+          toast("すでに他の荷物・● SEAT が入っている席です"); return;
         }
 
         const blockIdToUse = draftBlk ? draftBlk.blockId : makeUniqueId("sblk");
         const nextPos = draftBlk ? (draftBlk.actualLen + 1) : 1;
-        pushUndo(`仮席取り ${sz}名枠の自由分割配置(${nextPos}/${sz})`);
+        pushUndo(`● SEAT ${sz}名枠の自由分割配置(${nextPos}/${sz})`);
         curSlot.boats[bIdx][sk][seatIdx] = {
           type: "SHOP",
           blockId: blockIdToUse,
@@ -4583,11 +4583,11 @@ function handleSeatClick(bIdx, sk, idx) {
       let st = seatIdx;
       if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
       if (!canPlaceShopBlockAt(bIdx, sk, st, sz, null, null)) {
-        toast(`他の確定客や荷物・店取りと重なるため ${sz}名枠を置けません`); return;
+        toast(`他の確定客や荷物・● SEAT と重なるため ${sz}名枠を置けません`); return;
       }
 
       const newBlockId = makeUniqueId("sblk");
-      pushUndo(`仮席取り ${sz}名枠の配置`);
+      pushUndo(`● SEAT ${sz}名枠の配置`);
       const targetArr = curSlot.boats[bIdx][sk];
       for (let i = st; i < st + sz; i++) {
         targetArr[i] = {
@@ -4614,27 +4614,27 @@ function handleSeatClick(bIdx, sk, idx) {
 
       if (state.customSplitMode) {
         if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
-          pushUndo(`${holderName}様の仮席取り1席解除`);
+          pushUndo(`${holderName}様の ● SEAT 1席解除`);
           curSlot.boats[bIdx][sk][seatIdx] = null;
           save(); render();
-          toast(`${holderName}様の仮席取り1席を解除（現在 ${countShopSeatsForGuest(selHolder.id)}/${holderCount}席）`);
+          toast(`${holderName}様の ● SEAT 1席を解除（現在 ${countShopSeatsForGuest(selHolder.id)}/${holderCount}席）`);
           return;
         }
         if (countShopSeatsForGuest(selHolder.id) >= holderCount) {
-          toast(`${holderName} 様の仮席取りは上限（${holderCount}席）に達しています`); return;
+          toast(`${holderName} 様の ● SEAT は上限（${holderCount}席）に達しています`); return;
         }
         const execCustomHolderShop = () => {
-          pushUndo(`${holderName}様の仮席取り1席入力`);
+          pushUndo(`${holderName}様の ● SEAT 1席入力`);
           curSlot.boats[bIdx][sk][seatIdx] = { type: "SHOP", holderId: String(selHolder.id), holderName, holderCount };
           const afterShop = countShopSeatsForGuest(selHolder.id);
           if (afterShop >= holderCount) {
             selectGuestForSeatAssignment(null);
             resetShopModeState();
             save(); render();
-            toast(`${holderName}様（全${holderCount}名）の仮席取りが完了しました`);
+            toast(`${holderName}様（全${holderCount}名）の ● SEAT が完了しました`);
           } else {
             save(); render();
-            toast(`${holderName}様：仮席取り ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
+            toast(`${holderName}様：● SEAT ${afterShop}/${holderCount}席（残り ${holderCount - afterShop}席）`);
           }
         };
         if (cur && isMarkSeat(cur)) {
@@ -4646,13 +4646,13 @@ function handleSeatClick(bIdx, sk, idx) {
       }
 
       if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
-        showCustomConfirm(`${holderName}様（${holderCount}名）の仮席取りをすべて解除しますか？`, () => {
-          pushUndo(`${holderName}様の仮席取り解除`);
+        showCustomConfirm(`${holderName}様（${holderCount}名）の ● SEAT をすべて解除しますか？`, () => {
+          pushUndo(`${holderName}様の ● SEAT 解除`);
           clearMarksForGuestInSlot(curSlot, selHolder.id);
           selectGuestForSeatAssignment(null);
           resetShopModeState();
           save(); render();
-          toast(`${holderName}様の仮席取りを解除しました`);
+          toast(`${holderName}様の ● SEAT を解除しました`);
         });
         return;
       }
@@ -4664,10 +4664,10 @@ function handleSeatClick(bIdx, sk, idx) {
       let st = seatIdx;
       if (st + holderCount > currentLen) st = Math.max(0, currentLen - holderCount);
       if (!canPlaceShopBlockAt(bIdx, sk, st, holderCount, null, selHolder.id)) {
-        toast(`他の確定客や荷物・仮席取りと重なるため一括確保できません。分ける場合は「自由分割配置」に切り替えてください`); return;
+        toast(`他の確定客や荷物・● SEAT と重なるため一括確保できません。分ける場合は「自由分割配置」に切り替えてください`); return;
       }
 
-      pushUndo(`${holderName}様(${holderCount}名)の仮席取り一括確保`);
+      pushUndo(`${holderName}様(${holderCount}名)の ● SEAT 一括確保`);
       clearMarksForGuestInSlot(curSlot, selHolder.id);
       const targetArr = curSlot.boats[bIdx][sk];
       for (let i = st; i < st + holderCount; i++) {
@@ -4676,7 +4676,7 @@ function handleSeatClick(bIdx, sk, idx) {
       selectGuestForSeatAssignment(null);
       resetShopModeState();
       save(); render();
-      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に仮席取り確保しました`);
+      toast(`${holderName}様(${holderCount}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に ● SEAT 確保しました`);
       return;
     }
 
@@ -4721,7 +4721,7 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
       if (cur && isMarkSeat(cur)) {
-        toast("店取りが入っている席です。別の空席を選んでください");
+        toast("● SEAT が入っている席です。別の空席を選んでください");
         return;
       }
 
@@ -4804,12 +4804,12 @@ function handleSeatClick(bIdx, sk, idx) {
     if (!blk) { state.selShopBlockId = null; render(); return; }
 
     if (cur && isShopSeat(cur) && isShopCellInSelectedBlock(cur, state.selShopBlockId, curSlot)) {
-      showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の仮席取りを解除しますか？`, () => {
-        pushUndo(`仮席取り ${blk.size}名枠の解除`);
+      showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の ● SEAT を解除しますか？`, () => {
+        pushUndo(`● SEAT ${blk.size}名枠の解除`);
         removeShopBlockById(curSlot, blk.blockId);
         state.selShopBlockId = null;
         save(); render();
-        toast(`${blk.size}名枠の仮席取りを解除しました`);
+        toast(`${blk.size}名枠の ● SEAT を解除しました`);
       });
       return;
     }
@@ -4831,10 +4831,10 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     }
     if (!canPlaceShopBlockAt(bIdx, sk, st, sz, blk.blockId, null)) {
-      toast(`他の確定客や荷物・店取りと重なるため移動できません`); return;
+      toast(`他の確定客や荷物・● SEAT と重なるため移動できません`); return;
     }
 
-    pushUndo(`店取り ${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動`);
+    pushUndo(`● SEAT ${sz}名枠を ${boat.name} ${sideLabel}${st + 1}番〜 へ移動`);
     removeShopBlockById(curSlot, blk.blockId);
     const targetArr = curSlot.boats[bIdx][sk];
     for (let i = st; i < st + sz; i++) {
@@ -5005,7 +5005,7 @@ function handleSeatClick(bIdx, sk, idx) {
         }
         if (blk.actualLen === cnt) {
           const execConfirmExactShopBlock = () => {
-            pushUndo(`${g.name}様(${cnt}名)を店取り枠へ本席確定`);
+            pushUndo(`${g.name}様(${cnt}名)を ● SEAT 枠へ本席確定`);
             removeGuest(g.id);
             blk.locs.forEach(loc => {
               curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
@@ -5195,7 +5195,7 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
     if (bagCount + manualShopCount > 0) {
-      showCustomConfirm(`この場所には「荷物」または「店取り」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+      showCustomConfirm(`この場所には「■ 荷物」または「● SEAT」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
       return;
     }
 
@@ -5233,7 +5233,7 @@ function handleSeatClick(bIdx, sk, idx) {
     state.selId = String(cur.holderId);
     state.customSplitMode = isPartialSplit;
     render();
-    toast(`${cur.holderName}様の仮席取りを選択中（移動先の空席をタップ、または再タップで解除）`);
+    toast(`${cur.holderName}様の ● SEAT を選択中（移動先の空席をタップ、または再タップで解除）`);
     return;
   }
 
@@ -5271,7 +5271,7 @@ function handleSeatClick(bIdx, sk, idx) {
     return;
   }
 
-  toast("下の「予約一覧」からお名前を選ぶか、「仮席取り」で人数枠を確保してください");
+  toast("下の「予約一覧」からお名前を選ぶか、「● SEAT」で人数枠を確保してください");
 }
 
 function formatBagSeatTextLabel(c) {
@@ -5287,7 +5287,7 @@ function formatMarkLabel(c) {
   if (c.blockId && !c.holderName) {
     return `${c.blockSize || ""}名枠`;
   }
-  return c.holderName ? (c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`) : "仮席取り";
+  return c.holderName ? (c.holderCount ? `${c.holderName}(${c.holderCount})` : `${c.holderName}`) : "● SEAT";
 }
 
 function removeGuestFromSlot(slot, id) {
@@ -5331,7 +5331,7 @@ function changeCap(bIdx, side, d) {
   if (d < 0) {
     const shrinkRes = shrinkSeatsPreservingOccupied(b[sk], nxt);
     if (!shrinkRes.ok) {
-      toast(`${b.name} ${sideLabel}には確定済み・店取り・荷物が${shrinkRes.occupiedCount}席入っているため減らせません`);
+      toast(`${b.name} ${sideLabel}には確定済み・● SEAT・荷物が${shrinkRes.occupiedCount}席入っているため減らせません`);
       return;
     }
     pushUndo(`${b.name}の人数変更`);
@@ -5353,7 +5353,7 @@ function swapCaps(bIdx) {
   const leftRes = shrinkSeatsPreservingOccupied(b.leftSeats, nextLeftCap);
   const rightRes = shrinkSeatsPreservingOccupied(b.rightSeats, nextRightCap);
   if (!leftRes.ok || !rightRes.ok) {
-    toast("確定済み・店取り・荷物の席数が移動先の定員を超えるため入れ替えできません");
+    toast("確定済み・● SEAT・荷物の席数が移動先の定員を超えるため入れ替えできません");
     return;
   }
   pushUndo(`${b.name}の左右入替`);
@@ -5431,7 +5431,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
         const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
         txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>${displaySize}名</span></span>`;
       } else {
-        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>仮席取り</span></span>`;
+        txt = `<span class="m-shop-line"><span class="shop-dot-mark" style="margin-right:4px;">${dotMark}</span><span>SEAT</span></span>`;
       }
     } else {
       cls += " assigned";
@@ -5498,7 +5498,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
         const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
         body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>${displaySize}名</span></div>`;
       } else {
-        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>仮席取り</span></div>`;
+        body = `<div class="s-shop-line"><span class="shop-dot-mark" style="margin-right:6px;">${dotMark}</span><span>SEAT</span></div>`;
       }
    } else {
       cls += " assigned";
@@ -5754,7 +5754,7 @@ menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed 
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
-  shopBtn.textContent = "● 仮席取り";
+  shopBtn.textContent = "● SEAT";
 
 let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
@@ -5801,7 +5801,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
               </div>
               <div class="shop-frame-row-bottom">
                 <span class="shop-frame-sub">来店済 / ${item.arrivedGroups}${unit}</span>
-                <span class="shop-frame-sub">仮席取 / ${item.heldBlocks}${unit}</span>
+                <span class="shop-frame-sub">SEAT / ${item.heldBlocks}${unit}</span>
               </div>
             </button>
           `;
@@ -5847,7 +5847,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
         </div>
         <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #facc15; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
           <span style="color:#facc15; font-size:20px; line-height:1;">✕</span>
-          <span>この ${selBlk.size}名枠（全${selBlk.actualLen}席）の仮席取りを解除する</span>
+          <span>この ${selBlk.size}名枠（全${selBlk.actualLen}席）の ● SEAT を解除する</span>
         </button>
       </div>
     `;
@@ -5860,9 +5860,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       ? (state.customSplitMode ? "1席ずつ空いている○をタップ（左右・別船に分けて配置できます）" : "空いている○をタップすると人数分が×で確定します")
       : (state.markMode
           ? (isShopMode
-              ? (state.customSplitMode ? `仮席取り（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `仮席取り（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
+              ? (state.customSplitMode ? `● SEAT（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `● SEAT（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
               : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
-          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい座席または「仮席取り枠」をタップ"));
+          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい空席または「配置済みの人数枠」をタップ"));
     const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
     const remBadge = state.customSplitMode
       ? `<span style="font-size:16px; font-weight:400; color:#fed7aa;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
