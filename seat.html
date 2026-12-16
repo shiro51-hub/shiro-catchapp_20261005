@@ -246,7 +246,10 @@
       <div style="font-size:14px; color:var(--sub); margin-bottom:12px;">
         ※ すでに同じ釣り物がある場合は、予約グループをまとめて合流します。
       </div>
-      <button type="button" class="primary" style="width:100%; padding:13px;" onclick="applyRenameFish()">釣り物を変更する</button>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" class="primary" style="width:100%; padding:13px;" onclick="applyRenameFish()">釣り物を変更する</button>
+        <button type="button" class="danger" id="deleteFishBtn" style="width:100%; padding:12px;" onclick="deleteCurrentFishSlot()">🗑 この釣り物を削除する</button>
+      </div>
     </div>
   </div>
 

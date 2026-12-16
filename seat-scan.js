@@ -235,6 +235,34 @@ function switchSettingsTab(paneId) {
   });
 }
 
+function cleanupEmptyFishSlot(fishName, preferredNextFish) {
+  const slot = state.fishData[fishName];
+  if (!slot) return false;
+  const activeCount = getActiveGuests(slot).length;
+  if (activeCount > 0) return false;
+
+  slot.boats = [];
+  slot.step = "verify";
+  slot.view = "overview";
+
+  if ((slot.guests || []).length === 0 && state.fishList.length > 1) {
+    delete state.fishData[fishName];
+    state.fishList = state.fishList.filter(f => f !== fishName);
+    if (state.activeFish === fishName) {
+      const nextActive = (preferredNextFish && state.fishData[preferredNextFish])
+        ? preferredNextFish
+        : (state.fishList[0] || "不明");
+      state.activeFish = nextActive;
+      const dst = state.fishData[nextActive];
+      draftBoats = dst
+        ? sortBoatsByStandardOrder(dst.boats || []).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }))
+        : [];
+    }
+    return true;
+  }
+  return false;
+}
+
 function openRenameFishModal(fromFish) {
   const target = fromFish || state.activeFish || "不明";
   document.getElementById("renameFromFish").value = target;
@@ -243,7 +271,49 @@ function openRenameFishModal(fromFish) {
   inp.value = target === "不明" || target === "乗合" ? "" : target;
   const chipsEl = document.getElementById("fishPresetChips");
   chipsEl.innerHTML = PRESET_FISH.map(name => `<button type="button" class="preset-chip" onclick="document.getElementById('renameToFishInput').value='${name}'">${name}</button>`).join("");
+  const delBtn = document.getElementById("deleteFishBtn");
+  if (delBtn) {
+    delBtn.style.display = state.fishList.length > 1 ? "block" : "none";
+  }
   openModal("renameFishModal");
+}
+
+function deleteCurrentFishSlot() {
+  const targetFish = document.getElementById("renameFromFish").value;
+  if (!targetFish || !state.fishData[targetFish]) {
+    closeModal("renameFishModal");
+    return;
+  }
+  if (state.fishList.length <= 1) {
+    toast("最後の1つの釣り物は削除できません（全データ消去からリセットしてください）");
+    return;
+  }
+  const slot = state.fishData[targetFish];
+  const activeCnt = getActiveGuests(slot).length;
+  const confirmMsg = activeCnt > 0
+    ? `釣り物「${targetFish}」（有効予約 ${activeCnt}組・配船・座席データ）をすべて削除しますか？`
+    : `釣り物「${targetFish}」のタブと配船設定を削除しますか？`;
+
+  showCustomConfirm(confirmMsg, () => {
+    pushUndo(`釣り物「${targetFish}」を削除`);
+    delete state.fishData[targetFish];
+    state.fishList = state.fishList.filter(f => f !== targetFish);
+    if (state.activeFish === targetFish) {
+      state.activeFish = state.fishList[0] || "不明";
+      const nextSlot = state.fishData[state.activeFish];
+      draftBoats = nextSlot
+        ? sortBoatsByStandardOrder(nextSlot.boats || []).map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }))
+        : [];
+    }
+    state.selId = null;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.customSplitMode = false;
+    closeModal("renameFishModal");
+    save();
+    render();
+    toast(`釣り物「${targetFish}」を削除しました`);
+  });
 }
 
 function applyRenameFish() {
@@ -425,11 +495,16 @@ function removeVerifyGuest(id) {
   removeGuestFromSlot(found.slot, id);
   clearMarksForGuestInSlot(found.slot, id);
   found.slot.guests = found.slot.guests.filter(g => String(g.id) !== String(id));
+  if (found.slot.step === "seats") {
+    cleanupExcessShopBlocksInSlot(found.slot);
+    computeMultiShopPlacementOnSlot(found.slot);
+  }
+  const tabClosed = cleanupEmptyFishSlot(found.fish, null);
   if (String(state.selId) === String(id)) state.selId = null;
   const anyGuests = state.fishList.some(f => state.fishData[f] && state.fishData[f].guests.length > 0);
   if (!anyGuests) state.ocrLoaded = false;
   save(); render();
-  toast("リストから削除しました");
+  toast(tabClosed ? `リストから削除し、空になった「${found.fish}」のタブと配船を閉じました` : "リストから削除しました");
 }
 
 function confirmVerifiedGuests() {
@@ -1575,24 +1650,10 @@ function saveEdit() {
     const remainingActiveInSrc = getActiveGuests(srcSlot);
     let srcCleanupNote = "";
     if (remainingActiveInSrc.length === 0) {
-      srcSlot.boats = [];
-      srcSlot.step = "verify";
-      srcSlot.view = "overview";
-      if ((srcSlot.guests || []).length === 0 && state.fishList.length > 1) {
-        delete state.fishData[srcFish];
-        state.fishList = state.fishList.filter(f => f !== srcFish);
-        if (state.activeFish === srcFish) {
-          state.activeFish = nextFish;
-          draftBoats = sortBoatsByStandardOrder(dstSlot.boats || []).map(b => ({
-            name: b.name,
-            leftCap: Number(b.leftCap),
-            rightCap: Number(b.rightCap)
-          }));
-        }
-        srcCleanupNote = `（${srcFish}は0名になったため配船とタブを自動解除しました）`;
-      } else {
-        srcCleanupNote = `（${srcFish}は0名になったため配船を自動解除しました）`;
-      }
+      const closedSrcTab = cleanupEmptyFishSlot(srcFish, nextFish);
+      srcCleanupNote = closedSrcTab
+        ? `（${srcFish}は0名になったため配船とタブを自動解除しました）`
+        : `（${srcFish}は0名になったため配船を自動解除しました）`;
     }
 
     toast(`${name} 様を「${nextFish}」へ移動しました${srcCleanupNote}`);
