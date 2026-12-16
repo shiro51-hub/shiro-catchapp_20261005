@@ -1726,7 +1726,10 @@ async function runOcr() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: f.type || "image/jpeg", data: b64 } }] }],
-        generationConfig: { response_mime_type: "application/json" }
+        generationConfig: {
+          response_mime_type: "application/json",
+          temperature: 0
+        }
       })
     });
     const data = await resp.json();
@@ -1822,6 +1825,12 @@ async function runOcr() {
       const calc = slot.guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
       return calc !== slot.ocrWrittenTotal;
     });
+
+    if (unconfirmedGuestCount > 0 || mismatchFishList.length > 0) {
+      state.parsedSheetOpen = true;
+      save();
+      render();
+    }
 
     if (unconfirmedGuestCount > 0) {
       toast(`読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組）。人数または名前が未確定の行が ${unconfirmedGuestCount}件 あります。赤枠をタップして確認してください`, "alert");
