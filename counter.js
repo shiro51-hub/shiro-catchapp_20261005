@@ -145,7 +145,7 @@ const CounterCardTap = ({ side, seat, index, onCountDelta, onClear, totalSeats }
                     <span className="text-2xl font-black shrink-0">{seat.id}</span>
                     <span className={`text-lg font-bold truncate ${flashType ? 'text-white/90' : nameColor}`}>{seat.name || '-'} {seat.memo && `(${seat.memo})`}</span>
                 </div>
-                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : 'scale-100 dark:text-sky-200'}`}>
+                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : `scale-100 ${isPort ? 'dark:text-red-400' : 'dark:text-emerald-300'}`}`}>
                     {seat.count === '' ? '0' : seat.count}
                 </div>
             </div>
@@ -278,7 +278,7 @@ const CounterCardSlide = ({ side, seat, index, onCountDelta, totalSeats }) => {
                         {seat.name || '-'} {seat.memo && `(${seat.memo})`}
                     </span>
                 </div>
-                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : 'scale-100 dark:text-sky-200'}`}>
+                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : `scale-100 ${isPort ? 'dark:text-red-400' : 'dark:text-emerald-300'}`}`}>
                     {seat.count || '0'}
                 </div>
             </div>
@@ -304,7 +304,7 @@ const CounterKeypadCard = ({ side, seat, index, onSeatChange, totalSeats }) => {
                 <span className="text-2xl font-black shrink-0">{seat.id}</span>
                 <span className={`text-lg font-bold truncate ${nameColor}`}>{seat.name || '-'} {seat.memo && `(${seat.memo})`}</span>
             </div>
-            <input type="number" pattern="[0-9]*" inputMode="numeric" className="w-full h-full text-center text-4xl font-black bg-transparent focus:outline-none pt-5 text-current dark:text-sky-200" value={seat.count} onChange={(e) => onSeatChange(side, index, 'count', e.target.value)} />
+            <input type="number" pattern="[0-9]*" inputMode="numeric" className={`w-full h-full text-center text-4xl font-black bg-transparent focus:outline-none pt-5 text-current ${isPort ? 'dark:text-red-400' : 'dark:text-emerald-300'}`} value={seat.count} onChange={(e) => onSeatChange(side, index, 'count', e.target.value)} />
         </div>
     );
 };
