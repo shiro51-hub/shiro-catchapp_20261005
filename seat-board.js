@@ -408,12 +408,12 @@ let shopLongPressFired = false;
           #staffModeBar button {
         font-size: 20px !important;
       }
-      /* 荷物ボタン＋人数入力の左右2分割連結カプセル */
+     /* 荷物ボタン＋人数入力（パターンA：OFF時は1:1均等幅で人数入力を非表示、ON時のみ1人分を展開） */
       .bag-control-group {
         display: flex !important;
         align-items: stretch !important;
         gap: 0 !important;
-        flex: 1.45 !important;
+        flex: 1 !important;
         min-width: 0 !important;
         min-height: 52px !important;
         background: transparent !important;
@@ -421,7 +421,10 @@ let shopLongPressFired = false;
         padding: 0 !important;
         box-sizing: border-box !important;
       }
-      /* 左半分：■ 荷物ボタン（左側だけ角丸・右側はまっすぐ連結） */
+      .bag-control-group:has(.bag-btn.on) {
+        flex: 1.45 !important;
+      }
+      /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px） */
       .bag-control-group .bag-btn {
         flex: 1 !important;
         min-width: 0 !important;
@@ -430,22 +433,23 @@ let shopLongPressFired = false;
         font-size: 20px !important;
         font-weight: 400 !important;
         white-space: nowrap !important;
-        border-radius: 12px 0 0 12px !important;
+        border-radius: 12px !important;
         border: 2px solid #7dd3fc !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
-      /* 荷物ON時：左の荷物ボタン単体だけを明るい水色太枠＋発光で強調 */
+      /* ON時：左半分を明るい水色太枠＋発光で強調し、右側だけまっすぐ連結 */
       .bag-control-group .bag-btn.on {
         position: relative !important;
         z-index: 2 !important;
+        border-radius: 12px 0 0 12px !important;
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
         border: 3px solid #bae6fd !important;
         color: #ffffff !important;
         box-shadow: 0 0 0 1.5px #e0f2fe, 0 0 14px rgba(125, 211, 252, 0.72) !important;
       }
-      /* 右半分：人数入力エリア（左側はまっすぐ連結・右側だけ角丸・色褪せ解消＆ズレ補正） */
+      /* 人数入力エリア（OFF時は非表示、ON時のみ表示） */
       .bag-control-group .bag-count-label {
-        display: inline-flex !important;
+        display: none !important;
         align-items: baseline !important;
         justify-content: center !important;
         min-height: 52px !important;
@@ -458,6 +462,9 @@ let shopLongPressFired = false;
         cursor: pointer !important;
         flex-shrink: 0 !important;
         box-sizing: border-box !important;
+      }
+      .bag-control-group .bag-btn.on + .bag-count-label {
+        display: inline-flex !important;
       }
       .bag-control-group .bag-count-label:focus-within {
         border-color: #e0f2fe !important;
@@ -845,11 +852,11 @@ let shopLongPressFired = false;
         background: linear-gradient(180deg, #1e3a5f 0%, #172554 100%) !important;
         color: #fef08a !important;
         border: 1.5px solid #fde047 !important;
-        box-shadow: 0 0 8px rgba(250, 204, 21, 0.35) !important;
+        box-shadow: 0 0 8px rgba(255, 234, 0, 0.38) !important;
       }
       .ym-seat-hold-btn.is-on .ym-seat-dot {
-        border-color: #fde047 !important;
-        background: #fde047 !important;
+        border-color: #ffea00 !important;
+        background: #ffea00 !important;
       }
       #guestListModalBody .gs-action-row {
         display: grid !important;
@@ -5791,7 +5798,7 @@ menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed 
 
   const shopBtn = document.getElementById("shopModeBtn");
   shopBtn.className = isShopActive ? "shop-btn on" : "shop-btn";
-  shopBtn.textContent = "● SEAT";
+  shopBtn.innerHTML = `<span style="color:#ffea00;">●</span> SEAT`;
 
 let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
