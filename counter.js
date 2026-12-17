@@ -35,7 +35,7 @@ const ResetButton = ({ onReset, counterMode, setCounterMode }) => {
                     <button onClick={() => setCounterMode('slide')} className={`flex-1 flex items-center justify-center font-black text-[11px] sm:text-xs z-10 transition-colors duration-200 ${counterMode === 'slide' ? 'text-white' : 'text-gray-400 dark:text-slate-500'}`}><SwipeIcon className="w-3.5 h-3.5 mr-0.5 sm:mr-1" />スライド</button>
                     <button onClick={() => setCounterMode('keypad')} className={`flex-1 flex items-center justify-center font-black text-[11px] sm:text-xs z-10 transition-colors duration-200 ${counterMode === 'keypad' ? 'text-white' : 'text-gray-400 dark:text-slate-500'}`}><KeyboardIcon className="w-3.5 h-3.5 mr-0.5 sm:mr-1" />テンキー</button>
                 </div>
-                <button onClick={() => setConfirming(true)} className="w-1/3 border border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-800 rounded-lg flex flex-col items-center justify-center active:bg-gray-50 dark:active:bg-slate-700 transition-colors shadow-sm px-0.5 pt-0.5">
+                <button onClick={() => { setCounterMode('keypad'); setConfirming(true); }} className="w-1/3 border border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-800 rounded-lg flex flex-col items-center justify-center active:bg-gray-50 dark:active:bg-slate-700 transition-colors shadow-sm px-0.5 pt-0.5">
                     <span className="text-sky-500 mb-0.5"><RefreshIcon className="w-4 h-4" /></span> 
                     <span className="text-[11px] sm:text-xs font-black leading-none tracking-tighter">釣果リセット</span>
                 </button>
@@ -145,7 +145,7 @@ const CounterCardTap = ({ side, seat, index, onCountDelta, onClear, totalSeats }
                     <span className="text-2xl font-black shrink-0">{seat.id}</span>
                     <span className={`text-lg font-bold truncate ${flashType ? 'text-white/90' : nameColor}`}>{seat.name || '-'} {seat.memo && `(${seat.memo})`}</span>
                 </div>
-                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110' : 'scale-100'}`}>
+                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : 'scale-100 dark:text-sky-200'}`}>
                     {seat.count === '' ? '0' : seat.count}
                 </div>
             </div>
@@ -278,7 +278,7 @@ const CounterCardSlide = ({ side, seat, index, onCountDelta, totalSeats }) => {
                         {seat.name || '-'} {seat.memo && `(${seat.memo})`}
                     </span>
                 </div>
-                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110' : 'scale-100'}`}>
+                <div className={`text-4xl sm:text-5xl font-black mt-3 transition-transform duration-100 ${flashType ? 'scale-110 text-white' : 'scale-100 dark:text-sky-200'}`}>
                     {seat.count || '0'}
                 </div>
             </div>
@@ -304,7 +304,7 @@ const CounterKeypadCard = ({ side, seat, index, onSeatChange, totalSeats }) => {
                 <span className="text-2xl font-black shrink-0">{seat.id}</span>
                 <span className={`text-lg font-bold truncate ${nameColor}`}>{seat.name || '-'} {seat.memo && `(${seat.memo})`}</span>
             </div>
-            <input type="number" pattern="[0-9]*" inputMode="numeric" className="w-full h-full text-center text-4xl font-black bg-transparent focus:outline-none pt-5 text-current" value={seat.count} onChange={(e) => onSeatChange(side, index, 'count', e.target.value)} />
+            <input type="number" pattern="[0-9]*" inputMode="numeric" className="w-full h-full text-center text-4xl font-black bg-transparent focus:outline-none pt-5 text-current dark:text-sky-200" value={seat.count} onChange={(e) => onSeatChange(side, index, 'count', e.target.value)} />
         </div>
     );
 };
