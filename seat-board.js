@@ -408,21 +408,34 @@ let shopLongPressFired = false;
           #staffModeBar button {
         font-size: 20px !important;
       }
-     /* 荷物ボタン＋人数入力（パターンA：OFF時は1:1均等幅で人数入力を非表示、ON時のみ1人分を展開） */
+    /* 荷物ボタン＋SEATボタンの親枠：CSS Grid で OFF時は完全な 1:1、ON時のみ 1.45:1 */
+      #staffModeBar .mark-split {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      #staffModeBar .mark-split:has(.bag-btn.on) {
+        grid-template-columns: 1.45fr 1fr !important;
+      }
+      #staffModeBar .shop-btn {
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+      }
+      /* 荷物ボタン＋人数入力（パターンA：OFF時は人数入力を非表示、ON時のみ1人分を展開） */
       .bag-control-group {
         display: flex !important;
         align-items: stretch !important;
         gap: 0 !important;
-        flex: 1 !important;
+        width: 100% !important;
         min-width: 0 !important;
         min-height: 52px !important;
         background: transparent !important;
         border: none !important;
         padding: 0 !important;
         box-sizing: border-box !important;
-      }
-      .bag-control-group:has(.bag-btn.on) {
-        flex: 1.45 !important;
       }
       /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px） */
       .bag-control-group .bag-btn {
