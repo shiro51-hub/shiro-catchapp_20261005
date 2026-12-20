@@ -108,6 +108,30 @@ let shopLongPressFired = false;
         background: rgba(15, 23, 42, 0.85) !important;
         color: #e2e8f0 !important;
         border: 1px solid rgba(148, 163, 184, 0.75) !important;
+        transition: box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease !important;
+      }
+      @keyframes ymUndoPulse {
+        0%   { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.85); border-color: #7dd3fc; background: #1e3a8a; }
+        50%  { box-shadow: 0 0 14px 3px rgba(56, 189, 248, 0.7); border-color: #bae6fd; background: #1d4ed8; }
+        100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+      }
+      #undoBtn.is-just-pushed {
+        animation: ymUndoPulse 1.1s ease-out !important;
+      }
+      #toast .toast-undo-btn {
+        display: inline-flex;
+        align-items: center;
+        margin-left: 10px;
+        padding: 4px 12px;
+        font-size: 16px;
+        font-weight: 400;
+        color: #ffffff;
+        background: #1d4ed8;
+        border: 1.5px solid #93c5fd;
+        border-radius: 999px;
+        cursor: pointer;
+        vertical-align: middle;
+        white-space: nowrap;
       }
       /* 「メニュー ▲/▼」ボタン：開閉どちらの配置でも横幅を統一（104px固定） */
       #menuToggleBtn,
@@ -2472,10 +2496,21 @@ function captureSnapshot(label) {
   };
 }
 
+let _lastUndoPushTime = 0;
+
 function pushUndo(actionLabel) {
   undoStack.push(captureSnapshot(actionLabel));
   if (undoStack.length > 25) undoStack.shift();
   redoStack = [];
+  _lastUndoPushTime = Date.now();
+  const undoBtn = typeof document !== "undefined" ? document.getElementById("undoBtn") : null;
+  if (undoBtn) {
+    undoBtn.classList.remove("is-just-pushed");
+    void undoBtn.offsetWidth;
+    undoBtn.classList.add("is-just-pushed");
+    clearTimeout(undoBtn._pulseTm);
+    undoBtn._pulseTm = setTimeout(() => undoBtn.classList.remove("is-just-pushed"), 1150);
+  }
 }
 
 function undoLastAction() {
@@ -4096,6 +4131,23 @@ function toast(msg, opt) {
   const t = document.getElementById("toast");
   if (!t) return;
   t.textContent = cleanedMsg;
+
+  const isJustPushed = (Date.now() - _lastUndoPushTime) < 1500;
+  const isUndoableMsg = /(?:解除|削除|自動配置|再配置|再度割り振り|移動しました|確定しました|配置しました)/.test(cleanedMsg);
+  if (isJustPushed && isUndoableMsg && undoStack.length > 0) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-undo-btn";
+    btn.textContent = "↩ 戻す";
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      t.style.display = "none";
+      clearTimeout(t._tm);
+      undoLastAction();
+    };
+    t.appendChild(btn);
+  }
+
   t.style.display = "block";
   clearTimeout(t._tm);
   t._tm = setTimeout(() => { t.style.display = "none"; }, level.duration);
