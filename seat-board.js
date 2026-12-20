@@ -1254,23 +1254,27 @@ let shopLongPressFired = false;
       /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める */
       .seat.is-overflow-left {
         gap: 1px !important;
-        padding-left: 3px !important;
-        padding-right: 3px !important;
+        padding-left: 2px !important;
+        padding-right: 2px !important;
       }
       .seat.is-overflow-left .s-pos {
-        width: 19px !important;
-        min-width: 19px !important;
-        flex: 0 0 19px !important;
+        width: 15px !important;
+        min-width: 15px !important;
+        flex: 0 0 15px !important;
+        font-size: 15px !important;
       }
       .seat.is-overflow-left .s-main-col {
         align-items: flex-start !important;
         text-align: left !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
       }
       .seat.is-overflow-left .s-name,
       .seat.is-overflow-left .s-shop-line {
         justify-content: flex-start !important;
         text-align: left !important;
         padding: 0 !important;
+        letter-spacing: -0.02em !important;
         text-overflow: clip !important;
       }
       .seat.is-overflow-left .shop-dot-mark,
@@ -5686,13 +5690,16 @@ function fitOverflowingSeatCells(container) {
     const isOverflowing = () => {
       const cellRect = cell.getBoundingClientRect();
       if (!cellRect.width) return false;
-      const rightMargin = isMini ? 5 : 4;
+      if (target.scrollWidth > Math.floor(target.clientWidth) + 1) {
+        return true;
+      }
+      const rightMargin = isMini ? 4 : 3;
       const rightLimit = cellRect.right - rightMargin;
       const actualTextRight = getActualTextRight();
       if (actualTextRight > 0) {
         return actualTextRight > rightLimit;
       }
-      return target.scrollWidth > Math.ceil(target.clientWidth) + 1;
+      return false;
     };
 
     // はみ出ていない通常のマスは一切変更しない
