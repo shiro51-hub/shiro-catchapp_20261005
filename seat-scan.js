@@ -506,11 +506,13 @@ function adjustVerifyCount(id, delta) {
 function removeVerifyGuest(id) {
   const found = findGuestAcrossAllFish(id);
   if (!found) return;
+  const delCnt = !isGuestCancelled(found.guest) ? (getGuestCountValue(found.guest) || 0) : 0;
   pushUndo(`${formatGuestNameLabel(found.guest)}様を削除`);
   removeGuestFromSlot(found.slot, id);
   clearMarksForGuestInSlot(found.slot, id);
   found.slot.guests = found.slot.guests.filter(g => String(g.id) !== String(id));
   if (found.slot.step === "seats") {
+    if (delCnt > 0) autoAdjustSeatsByDelta(found.slot, -delCnt);
     cleanupExcessShopBlocksInSlot(found.slot);
     computeMultiShopPlacementOnSlot(found.slot);
   }
@@ -1448,6 +1450,22 @@ function openAddModalForFish(fishName) {
   openModal("addModal");
 }
 
+// 予約人数の増減に応じて、大型船（31/32号船）優先・ミヨシ＆トモ絶対キープで自動増減
+function autoAdjustSeatsByDelta(slot, delta) {
+  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) return "";
+  if (typeof calcProportionalSeatDelta !== "function" || typeof applySeatDeltaToBoat !== "function") return "";
+  const plan = calcProportionalSeatDelta(slot.boats, delta);
+  const changed = [];
+  slot.boats.forEach(b => {
+    const d = plan[b.name] || 0;
+    if (d !== 0) {
+      applySeatDeltaToBoat(b, d);
+      changed.push(`${b.name}${d > 0 ? `+${d}` : d}`);
+    }
+  });
+  return changed.length > 0 ? `（席自動調整: ${changed.join("・")}）` : "";
+}
+
 function addGuest() {
   const fish = normalizeFishLabel(document.getElementById("addFish").value || state.activeFish || "不明");
   const name = normalizeParsedName(document.getElementById("addName").value.trim());
@@ -1464,14 +1482,15 @@ function addGuest() {
   const targetSlot = state.fishData[fish];
   const nextRow = targetSlot.guests.length > 0 ? Math.max(...targetSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
   targetSlot.guests.push({ id: makeUniqueId("add"), name, nameUnknown: false, subText, count, note, cancelled: false, row: nextRow, col: 0 });
+  const adjMsg = autoAdjustSeatsByDelta(targetSlot, count);
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
- state.guestEditMode = false;
-      save(); render();
-      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-      closeModal("editModal");
+  state.guestEditMode = false;
+  save(); render();
+  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+  closeModal("addModal");
   if (!alertIfSlotSeatDeficit(targetSlot)) {
-    toast(`【${fish}】に ${name}様を追加しました`);
+    toast(`【${fish}】に ${name}様を追加しました${adjMsg}`);
   }
 }
 
@@ -1515,6 +1534,7 @@ function toggleCancelGuest() {
   if (!isGuestCancelled(found.guest)) {
     showCustomConfirm(`${displayName} 様（${cntLabel}）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・●SEAT マークは解除され、合計人数から除外されます）`, () => {
       pushUndo(`${displayName}様をキャンセル（×）`);
+      const cancelCnt = getGuestCountValue(found.guest) || 0;
       found.guest.cancelled = true;
       removeGuestFromSlot(found.slot, id);
       clearMarksForGuestInSlot(found.slot, id);
@@ -1523,6 +1543,7 @@ function toggleCancelGuest() {
       let autoCleaned = [];
       let rebalRes = null;
       if (found.slot.step === "seats") {
+        autoAdjustSeatsByDelta(found.slot, -cancelCnt);
         autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
         rebalRes = computeMultiShopPlacementOnSlot(found.slot);
       }
@@ -1541,10 +1562,12 @@ function toggleCancelGuest() {
     return;
   } else {
     pushUndo(`${displayName}様のキャンセル解除`);
+    const restoreCnt = getGuestCountValue(found.guest) || 0;
     found.guest.cancelled = false;
 
     let rebalRes = null;
     if (found.slot.step === "seats") {
+      autoAdjustSeatsByDelta(found.slot, restoreCnt);
       rebalRes = computeMultiShopPlacementOnSlot(found.slot);
     }
 
@@ -1594,12 +1617,18 @@ function saveEdit() {
   pushUndo(`${name}様の予約修正`);
   const targetId = String(id);
 
+  let editAdjMsg = "";
   if (found.fish === nextFish) {
+    const prevCount = getGuestCountValue(found.guest) || 0;
+    const countDiff = !isGuestCancelled(found.guest) ? (count - prevCount) : 0;
     found.guest.name = name;
     found.guest.nameUnknown = false;
     found.guest.subText = subText;
     found.guest.count = count;
     found.guest.note = note;
+    if (countDiff !== 0) {
+      editAdjMsg = autoAdjustSeatsByDelta(found.slot, countDiff);
+    }
 
     // すでに座席表に入っている席の位置は消さずに維持し、名前・人数・メモだけをそのまま更新する
     const orderedBoats = sortBoatsByStandardOrder(found.slot.boats || []);
@@ -1682,7 +1711,7 @@ function saveEdit() {
   closeModal("editModal");
   const checkSlot = state.fishData[nextFish];
   if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
-    toast("変更を保存しました");
+    toast(`変更を保存しました${editAdjMsg}`);
   }
 }
 
