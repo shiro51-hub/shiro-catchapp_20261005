@@ -1225,10 +1225,6 @@ function triggerClearAutoShopFromModal() {
   closeModal("guestListModal");
   clearAutoPlacedShopBlocks();
 }
-function triggerClearAutoShopFromModal() {
-  closeModal("guestListModal");
-  clearAutoPlacedShopBlocks();
-}
 
 function renderGuestListModal() {
   ensureGuestCardGradientStyles();
@@ -1927,7 +1923,26 @@ async function runOcr() {
       }
     });
 
-    if (newFishList.length === 0) throw new Error("予約データが見つかりませんでした。画像を確認してください。");
+    if (newFishList.length === 0) {
+      throw new Error("予約データが見つかりませんでした。現在の座席表はそのまま保護されています。");
+    }
+
+    const totalNewGroups = newFishList.reduce((s, f) => s + (newFishData[f]?.guests?.length || 0), 0);
+    if (totalNewGroups === 0) {
+      throw new Error("有効な予約グループが見つかりませんでした。現在の座席表はそのまま保護されています。");
+    }
+
+    const hasExistingData = (state.fishList || []).some(f => {
+      const fd = state.fishData?.[f];
+      return fd && ((fd.guests && fd.guests.length > 0) || (fd.boats && fd.boats.some(b => [...(b.leftSeats || []), ...(b.rightSeats || [])].some(c => c !== null))));
+    });
+    if (hasExistingData) {
+      const okOverwrite = confirm("すでに現在の予約・座席表データが入っています。\n新しく読み込んだデータで上書きしてよろしいですか？\n\n・OK：新しいデータで上書きする\n・キャンセル：現在の座席表をそのまま残す");
+      if (!okOverwrite) {
+        toast("現在の座席表を保護しました");
+        return;
+      }
+    }
 
     state.fishData = newFishData; state.fishList = newFishList; state.activeFish = newFishList[0];
     state.ocrLoaded = true; lastOcrImageDataUrl = previewUrl; state.ocrImage = previewUrl;

@@ -646,21 +646,21 @@ let shopLongPressFired = false;
         overflow: hidden !important;
       }
       /* プライバシーOFF時：片側8人以下の船はマスの高さ・文字サイズをプライバシーON時と同じサイズ（74px・21px）へ拡大 */
-      .ov-card.normal-fit-8 .mini-seat {
+      .ov-card.normal-fit-8 .mini-hull .mini-seat {
         height: 74px !important;
         min-height: 74px !important;
         max-height: 74px !important;
         padding: 6px 10px !important;
         font-size: 21px !important;
       }
-      .ov-card.normal-fit-8 .mini-seat .mini-seat-num {
+      .ov-card.normal-fit-8 .mini-hull .mini-seat .mini-seat-num {
         width: 32px !important;
         min-width: 32px !important;
         flex: 0 0 32px !important;
         font-size: 17px !important;
       }
-      .ov-card.normal-fit-8 .mini-seat .m-shop-line,
-      .ov-card.normal-fit-8 .mini-seat .bag-seat-line {
+      .ov-card.normal-fit-8 .mini-hull .mini-seat .m-shop-line,
+      .ov-card.normal-fit-8 .mini-hull .mini-seat .bag-seat-line {
         font-size: 21px !important;
       }
       .single-boat-frame.normal-fit-8 .seat {
@@ -2768,14 +2768,13 @@ function clearAutoPlacedShopBlocksInSlot(slot) {
     for (let i = 0; i < b[sk].length; i++) {
       const c = b[sk][i];
       if (isShopSeat(c) && c.autoPlaced && !c.holderId) {
-        b[sk][i] = null;
+        b[sk][i] = c.restoredBag ? c.restoredBag : null;
         removedSeats++;
       }
     }
   }));
   return removedSeats;
 }
-
 // 一部が削られて半端（actualLen < size）になった手動店取り枠の残骸を回収する
 function purgeBrokenManualShopBlocksInSlot(slot) {
   const s = slot || getCur();
@@ -3441,6 +3440,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
         const newBlockId = makeUniqueId("sblk");
         const targetArr = targetSlot.boats[c.bIdx][c.sk];
         for (let i = c.st; i < c.st + c.sz; i++) {
+          const prevBag = (targetArr[i] && targetArr[i].type === "BAG") ? { ...targetArr[i] } : null;
           targetArr[i] = {
             type: "SHOP",
             blockId: newBlockId,
@@ -3449,7 +3449,8 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
             autoPlaced: true,
             holderId: "",
             holderName: "",
-            holderCount: 0
+            holderCount: 0,
+            ...(prevBag ? { restoredBag: prevBag } : {})
           };
         }
       });
