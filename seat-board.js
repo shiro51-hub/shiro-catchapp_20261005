@@ -2142,9 +2142,11 @@ function checkAndPromptReassignAfterBagDecrease(slot, oldSize, newSize) {
     return cnt === oldSize && countAssignedSeatsForGuestInSlot(slot, g.id) < cnt;
   });
   if (hasUnplacedMatchingParty) return;
-  const detail = newSize > 0
+  const detail = newSize > 1
     ? `${oldSize}人分の荷物が残り ${newSize}人分 になりました。`
-    : `${oldSize}人分の荷物が解除されました。`;
+    : (newSize === 1
+        ? `${oldSize}人分の荷物が残り 1人分（通常荷物）に変わりました。`
+        : `${oldSize}人分の荷物が解除されました。`);
   showCustomConfirm(
     `${detail}\nこれまでの自動配置と合わなくなる可能性があります。再度、自動配置を行いますか？`,
     () => { runAutoPlaceMultiShopBlocks(true); }
@@ -3297,8 +3299,9 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
       for (const c of cands) {
         if (prev) {
+          const skOrder = (key) => (key === "leftSeats" ? 0 : 1);
           if (c.bIdx < prev.bIdx) continue;
-          if (c.bIdx === prev.bIdx && c.sk < prev.sk) continue;
+          if (c.bIdx === prev.bIdx && skOrder(c.sk) < skOrder(prev.sk)) continue;
           if (c.bIdx === prev.bIdx && c.sk === prev.sk && c.st <= prev.st) continue;
         }
         if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
@@ -4489,10 +4492,15 @@ function handleSeatClick(bIdx, sk, idx) {
               };
             });
           });
+          const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+          if (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0) {
+            computeMultiShopPlacementOnSlot(curSlot);
+          }
           selectGuestForSeatAssignment(null);
           save();
           render();
-          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
+          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました${cleanedNote}`);
           return;
         }
       }
@@ -5053,10 +5061,15 @@ function handleSeatClick(bIdx, sk, idx) {
                 };
               });
             });
+            const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+            if (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0) {
+              computeMultiShopPlacementOnSlot(curSlot);
+            }
             selectGuestForSeatAssignment(null);
             save();
             render();
-            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました`);
+            const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました${cleanedNote}`);
             return;
           }
         }
@@ -5646,6 +5659,7 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
   window._seatFitHooksInstalled = true;
   let lastViewportWidth = window.innerWidth;
   window.addEventListener("load", () => fitOverflowingSeatCells());
+  let resizeTimer = null;
   window.addEventListener("resize", () => {
     const activeEl = document.activeElement;
     const isInputFocused = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable);
@@ -5654,7 +5668,10 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
       return;
     }
     lastViewportWidth = currentWidth;
-    if (typeof render === "function") render();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (typeof render === "function") render();
+    }, 150);
   });
   if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => fitOverflowingSeatCells()).catch(() => {});
