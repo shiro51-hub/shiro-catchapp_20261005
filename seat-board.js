@@ -5655,8 +5655,14 @@ function fitOverflowingSeatCells(container) {
     if (!textContent || textContent === "空" || textContent === "空席") return;
 
     // 前回の縮小スタイルがあれば一旦リセットして素の状態で判定する
-    cell.classList.remove("is-overflow-left");
-    target.style.removeProperty("font-size");
+    const hadOverflowStyle = cell.classList.contains("is-overflow-left") || Boolean(target.style.fontSize);
+    if (hadOverflowStyle) {
+      cell.classList.remove("is-overflow-left");
+      target.style.removeProperty("font-size");
+    }
+
+    // 4文字未満の短い表記（例：2名、荷物、佐藤 など）は枠からはみ出ないため重い実測をスキップ
+    if (textContent.length < 4) return;
 
     // 箱(span/div)全体の幅ではなく、実際の文字(テキストノード)だけの実測幅と右端を測る
     const getActualTextRight = () => {
