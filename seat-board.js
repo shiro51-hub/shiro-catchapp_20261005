@@ -1251,16 +1251,16 @@ let shopLongPressFired = false;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
       }
-      /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める */
+      /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める（文字サイズは維持） */
       .seat.is-overflow-left {
-        gap: 1px !important;
+        gap: 0px !important;
         padding-left: 2px !important;
         padding-right: 2px !important;
       }
       .seat.is-overflow-left .s-pos {
-        width: 15px !important;
-        min-width: 15px !important;
-        flex: 0 0 15px !important;
+        width: 14px !important;
+        min-width: 14px !important;
+        flex: 0 0 14px !important;
         font-size: 15px !important;
       }
       .seat.is-overflow-left .s-main-col {
@@ -1274,8 +1274,14 @@ let shopLongPressFired = false;
         justify-content: flex-start !important;
         text-align: left !important;
         padding: 0 !important;
-        letter-spacing: -0.02em !important;
         text-overflow: clip !important;
+      }
+      /* ステップ② 文字の大きさ・高さは維持し、文字間隔だけをわずかに詰める */
+      .seat.is-overflow-tight .s-name,
+      .seat.is-overflow-tight .s-shop-line,
+      .mini-seat.is-overflow-tight > span:last-child,
+      .mini-seat.is-overflow-tight .m-shop-line {
+        letter-spacing: -0.05em !important;
       }
       .seat.is-overflow-left .shop-dot-mark,
       .seat.is-overflow-left .bag-dot-mark {
@@ -5658,10 +5664,11 @@ function fitOverflowingSeatCells(container) {
     const textContent = (target.textContent || "").trim();
     if (!textContent || textContent === "空" || textContent === "空席") return;
 
-    // 前回の縮小スタイルがあれば一旦リセットして素の状態で判定する
-    const hadOverflowStyle = cell.classList.contains("is-overflow-left") || Boolean(target.style.fontSize);
+    // 前回の縮小・詰めスタイルがあれば一旦リセットして素の状態で判定する
+    const hadOverflowStyle = cell.classList.contains("is-overflow-left") || cell.classList.contains("is-overflow-tight") || Boolean(target.style.fontSize);
     if (hadOverflowStyle) {
       cell.classList.remove("is-overflow-left");
+      cell.classList.remove("is-overflow-tight");
       target.style.removeProperty("font-size");
     }
 
@@ -5705,10 +5712,15 @@ function fitOverflowingSeatCells(container) {
     // はみ出ていない通常のマスは一切変更しない
     if (!isOverflowing()) return;
 
-    // ステップ①：まずその1マスだけ席番号のすぐ右隣まで一番左に詰める
+    // ステップ①：まずその1マスだけ文字サイズは変えず、席番号のすぐ右隣まで一番左に詰める
     cell.classList.add("is-overflow-left");
 
-// ステップ②：一番左に詰めてもまだ枠からはみ出る場合のみ、その1マスだけフォントサイズを0.5pxずつ縮小する
+    // ステップ②：まだはみ出る場合、文字の大きさは維持して文字間隔だけをわずかに詰める
+    if (isOverflowing()) {
+      cell.classList.add("is-overflow-tight");
+    }
+
+    // ステップ③：左詰め＋文字間隔詰めでも物理的に入りきらない場合のみ、最小限（0.5pxずつ）縮小する
     if (isOverflowing()) {
       const isExpandedMini = isMini && Boolean(cell.closest(".normal-fit-8"));
       let currentSize = parseFloat(window.getComputedStyle(target).fontSize) || ((isMini && !isExpandedMini) ? 17.5 : 21);
