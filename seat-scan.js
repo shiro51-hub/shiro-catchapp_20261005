@@ -1575,7 +1575,7 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
     <div style="width:100%;max-width:400px;background:#0f172a;border:1.5px solid #38bdf8;border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
       <div style="font-size:18px;font-weight:700;margin-bottom:6px;">席数の調整確認</div>
       <div style="font-size:14.5px;color:#cbd5e1;line-height:1.5;margin-bottom:14px;">
-        ${reasonLabel}<br>
+        ${reasonText}<br>
         予約が <strong style="color:${isAdd ? '#7dd3fc' : '#fca5a5'};font-size:16px;">${isAdd ? `+${absDelta}名` : `-${absDelta}名`}</strong> 変わりました。対象の船を選んでください。
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
