@@ -1316,8 +1316,9 @@ function renderGuestListModal() {
       const placedPeopleTotal = placedList.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
       const isPlacedOpen = Boolean(state.placedGuestsOpen);
       const placedArrow = isPlacedOpen ? "▲ 閉じる" : "▼ 表示";
+     const placedEditBtnHtml = `<div style="display:flex; justify-content:flex-end; margin-bottom:8px;"><button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button></div>`;
       const placedInnerHtml = isPlacedOpen
-        ? `<div class="placed-accordion-body"><div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
+        ? `<div class="placed-accordion-body">${placedEditBtnHtml}<div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
         : "";
       placedAccordionHtml = `<div class="placed-guests-accordion"><button type="button" class="placed-accordion-trigger" onclick="togglePlacedGuestsAccordion()"><span>座席確定済（${placedList.length}組・${placedPeopleTotal}名）</span><span class="placed-accordion-badge">${placedArrow}</span></button>${placedInnerHtml}</div>`;
     }
