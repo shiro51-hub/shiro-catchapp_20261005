@@ -1477,6 +1477,7 @@ function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
     rebalError = err;
   }
 
+  state.guestEditMode = false;
   save();
   render();
   if (document.getElementById("guestListModal").classList.contains("open")) {
@@ -1701,6 +1702,7 @@ function toggleCancelGuest() {
       clearMarksForGuestInSlot(found.slot, id);
       if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
 
+      state.guestEditMode = false;
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       closeModal("editModal");
