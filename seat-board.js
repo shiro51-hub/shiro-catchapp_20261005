@@ -5603,44 +5603,6 @@ function handleSeatClick(bIdx, sk, idx) {
       commitGroupPlacement();
     };
 
-      const decreasedSummaries = [];
-      affectedBagGroups.forEach((oldSize, grpId) => {
-        if (oldSize > 1) {
-          const newSize = recalculateBagGroupCount(curSlot, grpId);
-          decreasedSummaries.push({ oldSize, newSize });
-        }
-      });
-
-      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-      let rebalRes = null;
-      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
-        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
-      }
-      selectGuestForSeatAssignment(null);
-      save();
-      render();
-      const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
-      const sameSurnameNote = sameSurnameHit
-        ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
-        : "";
-      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-      if (rebalRes && !rebalRes.ok) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
-      } else if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
-      } else if (decreasedSummaries.length > 0) {
-        const s = decreasedSummaries[0];
-        toast(s.newSize > 0
-          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
-          : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
-      } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
-      }
-      decreasedSummaries.forEach(s => {
-        checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
-      });
-    };
-
   if (hitManualBlocks.length > 0) {
       const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
       const manualWarnMsg = simCheck.canRebalance
