@@ -1848,117 +1848,67 @@ function saveEdit() {
       return runs.flat();
     };
 
-    const keptAssigned = trimSeatsKeepContiguousAndEnds(assignedLocs, count);
-
-    // 人数を増やした場合は、現在の並びの「胴の間（真ん中）側」の空席から自動で広げて並びを維持する
-    if (keptAssigned.length > 0 && keptAssigned.length < count) {
-      let need = count - keptAssigned.length;
-      const baseLoc = keptAssigned[0];
-      const seatsArr = baseLoc.seats;
-      const centerIdx = (seatsArr.length - 1) / 2;
-
-      // 同じ舷（seatsArr）にあるこのお客様の席番号をまとめる
-      const sameSideIndices = keptAssigned
-        .filter(loc => loc.seats === seatsArr)
-        .map(loc => loc.idx)
-        .sort((a, b) => a - b);
-
-      let headIdx = sameSideIndices[0];
-      let tailIdx = sameSideIndices[sameSideIndices.length - 1];
-
-      const makeAssignedCell = (templateCell) => ({
-        ...templateCell,
-        type: "ASSIGNED",
-        guestId: targetId,
-        name: /\(分\)$/.test(String(templateCell.name || "")) ? `${name}(分)` : name,
-        count,
-        note
-      });
-
-      const isEmptySeatCell = (c) => !c || c.type === "EMPTY";
-
-      while (need > 0) {
-        const canHead = headIdx - 1 >= 0 && isEmptySeatCell(seatsArr[headIdx - 1]);
-        const canTail = tailIdx + 1 < seatsArr.length && isEmptySeatCell(seatsArr[tailIdx + 1]);
-        if (!canHead && !canTail) break;
-
-        let pickIdx;
-        if (canHead && canTail) {
-          // 両隣とも空いている場合は、胴の間（真ん中）に近い側を優先
-          const headDist = Math.abs((headIdx - 1) - centerIdx);
-          const tailDist = Math.abs((tailIdx + 1) - centerIdx);
-          pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
-        } else {
-          pickIdx = canHead ? (headIdx - 1) : (tailIdx + 1);
-        }
-
-        const newCell = makeAssignedCell(baseLoc.cell);
-        seatsArr[pickIdx] = newCell;
-        keptAssigned.push({ seats: seatsArr, idx: pickIdx, cell: newCell });
-        if (pickIdx < headIdx) headIdx = pickIdx;
-        if (pickIdx > tailIdx) tailIdx = pickIdx;
-        need -= 1;
-      }
-    }
-
-    keptAssigned.forEach(loc => {
-      const hadSplitSuffix = /\(分\)$/.test(String(loc.cell.name || ""));
-      loc.cell.name = hadSplitSuffix ? `${name}(分)` : name;
-      loc.cell.count = count;
-      loc.cell.note = note;
-    });
-
-    // 名前付き店取り枠が入っていた場合も同様に並びを維持し、胴の間寄りの端から解除する
-    const keptShop = trimSeatsKeepContiguousAndEnds(shopLocs, count);
-    keptShop.forEach(loc => {
-      loc.cell.holderName = name;
-      loc.cell.holderCount = count;
-    });
-   } else {
-    const srcFish = found.fish;
-    const srcSlot = found.slot;
-    removeGuestFromSlot(srcSlot, id);
-    clearMarksForGuestInSlot(srcSlot, id);
-    srcSlot.guests = srcSlot.guests.filter(x => String(x.id) !== targetId);
-
-    if (!state.fishData[nextFish]) {
-      state.fishData[nextFish] = createEmptyFishSlot(nextFish);
-      if (!state.fishList.includes(nextFish)) state.fishList.push(nextFish);
-    }
-    const dstSlot = state.fishData[nextFish];
-    const nextRow = dstSlot.guests.length > 0 ? Math.max(...dstSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
-    dstSlot.guests.push({ ...found.guest, name, nameUnknown: false, subText, count, note, row: nextRow, col: 0 });
-
-    const remainingActiveInSrc = getActiveGuests(srcSlot);
-    let srcCleanupNote = "";
-    if (remainingActiveInSrc.length === 0) {
-      const closedSrcTab = cleanupEmptyFishSlot(srcFish, nextFish);
-      srcCleanupNote = closedSrcTab
-        ? `（${srcFish}は0名になったため配船とタブを自動解除しました）`
-        : `（${srcFish}は0名になったため配船を自動解除しました）`;
-    } else if (srcSlot.step === "seats") {
-      runMultiShopRebalanceAndNotify(srcSlot, `「${srcFish}」から${name}様を移動しました。`, "");
-    }
-
-    toast(`${name} 様を「${nextFish}」へ移動しました${srcCleanupNote}`);
-  }
-
-  state.guestEditMode = false;
-  save(); render();
-  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("editModal");
-  const checkSlot = state.fishData[nextFish];
-  if (found.fish === nextFish && editCountDiff !== 0) {
-    openSeatAdjustConfirmDialog(checkSlot, editCountDiff, `${name}様の人数変更`, (adjMsg) => {
-      save(); render();
-      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-      if (!alertIfSlotSeatDeficit(checkSlot)) {
-        runMultiShopRebalanceAndNotify(checkSlot, `${name}様の変更を保存しました。`, adjMsg);
+    function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
+  if (!slot || !Array.isArray(slot.boats) || slot.boats.length === 0) return 0;
+  const orderedBoats = sortBoatsByStandardOrder(slot.boats);
+  const assignedLocs = [];
+  orderedBoats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    const seatsArr = b[sk] || [];
+    seatsArr.forEach((c, idx) => {
+      if (c && c.type === "ASSIGNED" && String(c.guestId) === String(targetId)) {
+        assignedLocs.push({ seats: seatsArr, idx, cell: c });
       }
     });
-  } else if (!alertIfSlotSeatDeficit(checkSlot)) {
-    runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
+  }));
+
+  if (assignedLocs.length === 0 || assignedLocs.length >= count) return 0;
+
+  let need = count - assignedLocs.length;
+  const baseLoc = assignedLocs[0];
+  const seatsArr = baseLoc.seats;
+  const centerIdx = (seatsArr.length - 1) / 2;
+
+  const sameSideIndices = assignedLocs
+    .filter(loc => loc.seats === seatsArr)
+    .map(loc => loc.idx)
+    .sort((a, b) => a - b);
+
+  let headIdx = sameSideIndices[0];
+  let tailIdx = sameSideIndices[sameSideIndices.length - 1];
+
+  const isEmptySeatCell = (c) => !c || c.type === "EMPTY";
+  let added = 0;
+
+  while (need > 0) {
+    const canHead = headIdx - 1 >= 0 && isEmptySeatCell(seatsArr[headIdx - 1]);
+    const canTail = tailIdx + 1 < seatsArr.length && isEmptySeatCell(seatsArr[tailIdx + 1]);
+    if (!canHead && !canTail) break;
+
+    let pickIdx;
+    if (canHead && canTail) {
+      const headDist = Math.abs((headIdx - 1) - centerIdx);
+      const tailDist = Math.abs((tailIdx + 1) - centerIdx);
+      pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
+    } else {
+      pickIdx = canHead ? (headIdx - 1) : (tailIdx + 1);
+    }
+
+    const hadSplitSuffix = /\(分\)$/.test(String(baseLoc.cell.name || ""));
+    seatsArr[pickIdx] = {
+      ...baseLoc.cell,
+      type: "ASSIGNED",
+      guestId: String(targetId),
+      name: hadSplitSuffix ? `${name}(分)` : name,
+      count,
+      note
+    };
+    if (pickIdx < headIdx) headIdx = pickIdx;
+    if (pickIdx > tailIdx) tailIdx = pickIdx;
+    need -= 1;
+    added += 1;
   }
+
+  return added;
 }
 
 function delGuest() {
