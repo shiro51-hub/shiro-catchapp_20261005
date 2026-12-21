@@ -142,13 +142,24 @@ function calcProportionalSeatDelta(boats, delta) {
         + plan[b.name];
       const ratio = currentTotal / base;
 
+      const is31 = String(b.name || "").includes("31");
       if (isAdd) {
-        if (ratio < bestScore || (ratio === bestScore && base > getBoatBaseCap(target.name))) {
+        const tieBreakBetter =
+          !target ||
+          ratio < bestScore ||
+          (ratio === bestScore && !is31 && String(target.name || "").includes("31")) ||
+          (ratio === bestScore && is31 === String(target.name || "").includes("31") && base > getBoatBaseCap(target.name));
+        if (tieBreakBetter) {
           bestScore = ratio;
           target = b;
         }
       } else {
-        if (ratio > bestScore || (ratio === bestScore && base < getBoatBaseCap(target.name))) {
+        const tieBreakBetter =
+          !target ||
+          ratio > bestScore ||
+          (ratio === bestScore && is31 && !String(target.name || "").includes("31")) ||
+          (ratio === bestScore && is31 === String(target.name || "").includes("31") && base < getBoatBaseCap(target.name));
+        if (tieBreakBetter) {
           bestScore = ratio;
           target = b;
         }
@@ -161,26 +172,32 @@ function calcProportionalSeatDelta(boats, delta) {
   return plan;
 }
 
-// 1隻に対して増減数 delta を左右バランス良く適用（ミヨシ・トモ絶対キープ）
+// 1隻に対して増減数 delta を適用（ミヨシ・トモ絶対キープ／端数はできる限り左舷を少なくする）
 function applySeatDeltaToBoat(boat, delta) {
-  if (!boat || !delta) return;
+  if (!boat || !delta) return 0;
   const isAdd = delta > 0;
   const steps = Math.abs(delta);
+  let applied = 0;
 
   for (let i = 0; i < steps; i++) {
     const leftLen = boat.leftSeats.length;
     const rightLen = boat.rightSeats.length;
 
     if (isAdd) {
-      const preferLeft = leftLen <= rightLen;
-      if (preferLeft && leftLen < 15) {
-        insertSeatKeepEnds(boat.leftSeats);
-      } else if (rightLen < 15) {
+      // 左右同じ時は「右舷」を優先して増やす（結果として奇数時は左舷が1席少なくなる）
+      const preferRight = rightLen <= leftLen;
+      if (preferRight && rightLen < 15) {
         insertSeatKeepEnds(boat.rightSeats);
+        applied++;
       } else if (leftLen < 15) {
         insertSeatKeepEnds(boat.leftSeats);
+        applied++;
+      } else if (rightLen < 15) {
+        insertSeatKeepEnds(boat.rightSeats);
+        applied++;
       }
     } else {
+      // 左右同じ時は「左舷」を優先して減らす（無理な場合は右舷へ）
       const preferLeft = leftLen >= rightLen;
       let removed = false;
       if (preferLeft) {
@@ -190,10 +207,12 @@ function applySeatDeltaToBoat(boat, delta) {
         removed = removeSeatKeepEnds(boat.rightSeats);
         if (!removed) removed = removeSeatKeepEnds(boat.leftSeats);
       }
+      if (removed) applied--;
     }
     boat.leftCap = boat.leftSeats.length;
     boat.rightCap = boat.rightSeats.length;
   }
+  return applied;
 }
 let draftBoats = [];
 let uidCounter = 1;

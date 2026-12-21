@@ -511,10 +511,16 @@ function removeVerifyGuest(id) {
   removeGuestFromSlot(found.slot, id);
   clearMarksForGuestInSlot(found.slot, id);
   found.slot.guests = found.slot.guests.filter(g => String(g.id) !== String(id));
-  if (found.slot.step === "seats") {
-    if (delCnt > 0) autoAdjustSeatsByDelta(found.slot, -delCnt);
+ if (found.slot.step === "seats") {
     cleanupExcessShopBlocksInSlot(found.slot);
     computeMultiShopPlacementOnSlot(found.slot);
+  }
+  if (delCnt > 0 && found.slot.step === "seats") {
+    openSeatAdjustConfirmDialog(found.slot, -delCnt, `${formatGuestNameLabel(found.guest)}様を削除`, (adjMsg) => {
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      if (adjMsg) toast(`席数を更新しました${adjMsg}`);
+    });
   }
   const tabClosed = cleanupEmptyFishSlot(found.fish, null);
   if (String(state.selId) === String(id)) state.selId = null;
@@ -1450,20 +1456,92 @@ function openAddModalForFish(fishName) {
   openModal("addModal");
 }
 
-// 予約人数の増減に応じて、大型船（31/32号船）優先・ミヨシ＆トモ絶対キープで自動増減
-function autoAdjustSeatsByDelta(slot, delta) {
-  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) return "";
-  if (typeof calcProportionalSeatDelta !== "function" || typeof applySeatDeltaToBoat !== "function") return "";
-  const plan = calcProportionalSeatDelta(slot.boats, delta);
-  const changed = [];
-  slot.boats.forEach(b => {
-    const d = plan[b.name] || 0;
-    if (d !== 0) {
-      applySeatDeltaToBoat(b, d);
-      changed.push(`${b.name}${d > 0 ? `+${d}` : d}`);
+// 船選択＋「選んだ船に増やす／から減らす」「自動調整しない」の確認ダイアログを表示
+function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {
+  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
+    if (typeof onDone === "function") onDone("");
+    return;
+  }
+
+  const isAdd = delta > 0;
+  const absDelta = Math.abs(delta);
+  const actionLabel = isAdd ? "選んだ船に増やす" : "選んだ船から減らす";
+
+  const oldModal = document.getElementById("ymSeatAdjustModal");
+  if (oldModal) oldModal.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "ymSeatAdjustModal";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  const boatChecksHtml = slot.boats.map((b, i) => {
+    const curTotal = (b.leftSeats ? b.leftSeats.length : (b.leftCap || 0)) + (b.rightSeats ? b.rightSeats.length : (b.rightCap || 0));
+    const leftLen = b.leftSeats ? b.leftSeats.length : (b.leftCap || 0);
+    const rightLen = b.rightSeats ? b.rightSeats.length : (b.rightCap || 0);
+    return `
+      <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#1e293b;border:1px solid #475569;cursor:pointer;color:#f8fafc;font-size:16px;">
+        <input type="checkbox" class="ym-adj-boat-chk" value="${b.name}" checked style="width:20px;height:20px;accent-color:#38bdf8;" />
+        <span style="flex:1;">${b.name}</span>
+        <span style="font-size:13px;color:#cbd5e1;">現在 ${curTotal}席（左${leftLen}・右${rightLen}）</span>
+      </label>
+    `;
+  }).join("");
+
+  overlay.innerHTML = `
+    <div style="width:100%;max-width:400px;background:#0f172a;border:1.5px solid #38bdf8;border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+      <div style="font-size:18px;font-weight:700;margin-bottom:6px;">席数の調整確認</div>
+      <div style="font-size:14.5px;color:#cbd5e1;line-height:1.5;margin-bottom:14px;">
+        ${reasonLabel}<br>
+        予約が <strong style="color:${isAdd ? '#7dd3fc' : '#fca5a5'};font-size:16px;">${isAdd ? `+${absDelta}名` : `-${absDelta}名`}</strong> 変わりました。対象の船を選んでください。
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+        ${boatChecksHtml}
+      </div>
+      <div style="font-size:12px;color:#94a3b8;line-height:1.4;margin-bottom:14px;">
+        ※1隻だけ選ぶとその船に増減、2隻以上選ぶと選んだ船で分散します（端数はできる限り31号船の左舷を少なくします）。
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" id="ymSeatAdjApplyBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:${isAdd ? '#0284c7' : '#dc2626'};color:#fff;font-size:16px;font-weight:700;cursor:pointer;">
+          ${actionLabel}（${isAdd ? `+${absDelta}` : `-${absDelta}`}席）
+        </button>
+        <button type="button" id="ymSeatAdjSkipBtn" style="width:100%;padding:11px;border-radius:10px;border:1px solid #64748b;background:#1e293b;color:#e2e8f0;font-size:15px;cursor:pointer;">
+          自動調整しない<span style="display:block;font-size:11.5px;color:#94a3b8;margin-top:2px;">手動で調整</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const closeDlg = () => overlay.remove();
+
+  document.getElementById("ymSeatAdjApplyBtn").onclick = () => {
+    const selectedNames = [...overlay.querySelectorAll(".ym-adj-boat-chk:checked")].map(el => el.value);
+    if (selectedNames.length === 0) {
+      toast("対象の船を1隻以上選んでください");
+      return;
     }
-  });
-  return changed.length > 0 ? `（席自動調整: ${changed.join("・")}）` : "";
+    const targetBoats = slot.boats.filter(b => selectedNames.includes(b.name));
+    const plan = typeof calcProportionalSeatDelta === "function"
+      ? calcProportionalSeatDelta(targetBoats, delta)
+      : {};
+    const changed = [];
+    targetBoats.forEach(b => {
+      const d = plan[b.name] || 0;
+      if (d !== 0 && typeof applySeatDeltaToBoat === "function") {
+        const applied = applySeatDeltaToBoat(b, d);
+        if (applied !== 0) changed.push(`${b.name}${applied > 0 ? `+${applied}` : applied}`);
+      }
+    });
+    closeDlg();
+    const msg = changed.length > 0 ? `（席調整: ${changed.join("・")}）` : "（確定席の都合で調整できませんでした）";
+    if (typeof onDone === "function") onDone(msg);
+  };
+
+  document.getElementById("ymSeatAdjSkipBtn").onclick = () => {
+    closeDlg();
+    if (typeof onDone === "function") onDone("");
+  };
 }
 
 function addGuest() {
@@ -1482,16 +1560,19 @@ function addGuest() {
   const targetSlot = state.fishData[fish];
   const nextRow = targetSlot.guests.length > 0 ? Math.max(...targetSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
   targetSlot.guests.push({ id: makeUniqueId("add"), name, nameUnknown: false, subText, count, note, cancelled: false, row: nextRow, col: 0 });
-  const adjMsg = autoAdjustSeatsByDelta(targetSlot, count);
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
   state.guestEditMode = false;
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("addModal");
-  if (!alertIfSlotSeatDeficit(targetSlot)) {
-    toast(`【${fish}】に ${name}様を追加しました${adjMsg}`);
-  }
+  openSeatAdjustConfirmDialog(targetSlot, count, `【${fish}】${name}様（${count}名）を追加`, (adjMsg) => {
+    save(); render();
+    if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+    if (!alertIfSlotSeatDeficit(targetSlot)) {
+      toast(`【${fish}】に ${name}様を追加しました${adjMsg}`);
+    }
+  });
 }
 
 function openEdit(id) {
@@ -1543,7 +1624,6 @@ function toggleCancelGuest() {
       let autoCleaned = [];
       let rebalRes = null;
       if (found.slot.step === "seats") {
-        autoAdjustSeatsByDelta(found.slot, -cancelCnt);
         autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
         rebalRes = computeMultiShopPlacementOnSlot(found.slot);
       }
@@ -1553,11 +1633,15 @@ function toggleCancelGuest() {
       closeModal("editModal");
 
       const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-      if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}`);
-      } else {
-        toast(`${displayName} 様に「×」をつけました${cleanedNote}`);
-      }
+      openSeatAdjustConfirmDialog(found.slot, -cancelCnt, `${displayName}様をキャンセル（×）`, (adjMsg) => {
+        save(); render();
+        if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+        if (rebalRes && rebalRes.placedCount > 0) {
+          toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}${adjMsg}`);
+        } else {
+          toast(`${displayName} 様に「×」をつけました${cleanedNote}${adjMsg}`);
+        }
+      });
     });
     return;
   } else {
@@ -1567,7 +1651,6 @@ function toggleCancelGuest() {
 
     let rebalRes = null;
     if (found.slot.step === "seats") {
-      autoAdjustSeatsByDelta(found.slot, restoreCnt);
       rebalRes = computeMultiShopPlacementOnSlot(found.slot);
     }
 
@@ -1576,15 +1659,19 @@ function toggleCancelGuest() {
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     closeModal("editModal");
 
-    if (!alertIfSlotSeatDeficit(found.slot)) {
-      if (rebalRes && !rebalRes.ok) {
-        toast(`${displayName} 様のキャンセルを解除しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
-      } else if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${displayName} 様のキャンセルを解除し、複数枠を自動再配置しました`);
-      } else {
-        toast(`${displayName} 様のキャンセルを解除しました`);
+    openSeatAdjustConfirmDialog(found.slot, restoreCnt, `${displayName}様のキャンセル解除`, (adjMsg) => {
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      if (!alertIfSlotSeatDeficit(found.slot)) {
+        if (rebalRes && !rebalRes.ok) {
+          toast(`${displayName} 様のキャンセルを解除しました（未配置：${rebalRes.unplacedSizes.join("・")}）${adjMsg}`, "alert");
+        } else if (rebalRes && rebalRes.placedCount > 0) {
+          toast(`${displayName} 様のキャンセルを解除し、複数枠を自動再配置しました${adjMsg}`);
+        } else {
+          toast(`${displayName} 様のキャンセルを解除しました${adjMsg}`);
+        }
       }
-    }
+    });
     return;
   }
 }
@@ -1617,18 +1704,15 @@ function saveEdit() {
   pushUndo(`${name}様の予約修正`);
   const targetId = String(id);
 
-  let editAdjMsg = "";
+  let editCountDiff = 0;
   if (found.fish === nextFish) {
     const prevCount = getGuestCountValue(found.guest) || 0;
-    const countDiff = !isGuestCancelled(found.guest) ? (count - prevCount) : 0;
+    editCountDiff = !isGuestCancelled(found.guest) ? (count - prevCount) : 0;
     found.guest.name = name;
     found.guest.nameUnknown = false;
     found.guest.subText = subText;
     found.guest.count = count;
     found.guest.note = note;
-    if (countDiff !== 0) {
-      editAdjMsg = autoAdjustSeatsByDelta(found.slot, countDiff);
-    }
 
     // すでに座席表に入っている席の位置は消さずに維持し、名前・人数・メモだけをそのまま更新する
     const orderedBoats = sortBoatsByStandardOrder(found.slot.boats || []);
@@ -1710,8 +1794,16 @@ function saveEdit() {
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
   const checkSlot = state.fishData[nextFish];
-  if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
-    toast(`変更を保存しました${editAdjMsg}`);
+  if (found.fish === nextFish && editCountDiff !== 0) {
+    openSeatAdjustConfirmDialog(checkSlot, editCountDiff, `${name}様の人数変更`, (adjMsg) => {
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      if (!alertIfSlotSeatDeficit(checkSlot)) {
+        toast(`変更を保存しました${adjMsg}`);
+      }
+    });
+  } else if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
+    toast("変更を保存しました");
   }
 }
 
