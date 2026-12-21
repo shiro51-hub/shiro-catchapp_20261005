@@ -89,13 +89,42 @@ function isLargeBoat(boatName) {
   return String(boatName || "").includes("31") || String(boatName || "").includes("32");
 }
 
+/**
+ * 1つの席データから「使用中の枠（通常予約・●SEAT・荷物・仮配置TMP）」かどうかを判定
+ */
+function isOccupiedSeatSlot(seat) {
+  return seat !== null && seat !== undefined;
+}
+
+/**
+ * 1隻分の左右の合計枠数（通常予約＋●SEAT＋荷物）と左右差を返す
+ */
+function getBoatSideCounts(boat) {
+  const leftSeats = Array.isArray(boat?.leftSeats) ? boat.leftSeats : [];
+  const rightSeats = Array.isArray(boat?.rightSeats) ? boat.rightSeats : [];
+  const leftUsed = leftSeats.filter(isOccupiedSeatSlot).length;
+  const rightUsed = rightSeats.filter(isOccupiedSeatSlot).length;
+  return {
+    leftUsed,
+    rightUsed,
+    totalUsed: leftUsed + rightUsed,
+    diff: Math.abs(leftUsed - rightUsed),
+    baseCap: getBoatBaseCap(boat?.name)
+  };
+}
+
+/**
+ * 左右差が1以内（偶数なら0、奇数なら1）に収まっているか判定
+ */
+function isBalancedDiff(leftCount, rightCount) {
+  return Math.abs(leftCount - rightCount) <= 1;
+}
 // 船ごとの通常定員（目安）に対する埋まり率（％）が均等になるよう増減配分を計算
 // ※通常定員を超過する追加時は、小さい船を増やさず大型船（31号船・32号船）へ優先割り振り
 function calcProportionalSeatDelta(boats, delta) {
   const plan = {};
   (boats || []).forEach(b => { plan[b.name] = 0; });
   if (!boats || !boats.length || delta === 0) return plan;
-
   const isAdd = delta > 0;
   const steps = Math.abs(delta);
 
@@ -3502,7 +3531,17 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           const exactFitGap = (beforeRun === 0 && afterRun === 0);
           const createsLonelySingle = (beforeRun === 1 ? 1 : 0) + (afterRun === 1 ? 1 : 0);
 
+         // この組を置いた後の左右合計枠数（通常予約＋●SEAT＋荷物）の差を計算
+          const sideCounts = getBoatSideCounts(b);
+          const nextLeft = sk === "leftSeats" ? sideCounts.leftUsed + sz : sideCounts.leftUsed;
+          const nextRight = sk === "rightSeats" ? sideCounts.rightUsed + sz : sideCounts.rightUsed;
+          const afterDiff = Math.abs(nextLeft - nextRight);
+
           let score = 0;
+          // 左右差が2以上になる配置は強いペナルティ（左右均等の船・舷を最優先）
+          if (afterDiff > 1) score += 40000 + (afterDiff - 1) * 10000;
+          // 既に少ない方の舷に入れるほど優先
+          if (afterDiff < sideCounts.diff) score -= 5000;
           if (!exactFitGap) score += 2500;
           score += createsLonelySingle * 1800;
           if (touchesOodomo) score += 80000;
@@ -3511,7 +3550,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           score += occRatio * 800;
           score += touchesMiyoshi ? 0 : (st * 15);
 
-          candidates.push({ bIdx, sk, st, sz, score });
+          candidates.push({ bIdx, sk, st, sz, score, afterDiff });
         }
       });
     });
@@ -3539,6 +3578,13 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
     const dfs = (idx) => {
       if (idx >= groupSizes.length) {
+        // 全船とも左右の合計枠数（通常予約＋●SEAT＋荷物）の差が1以内であることを確認
+        const allBalanced = workBoats.every(wb => {
+          const sc = getBoatSideCounts(wb);
+          return isBalancedDiff(sc.leftUsed, sc.rightUsed);
+        });
+        if (!allBalanced) return false;
+
         if (enforceSingleReserve && effectiveSingleReserve > 0) {
           if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
         }
