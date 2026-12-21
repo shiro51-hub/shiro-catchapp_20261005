@@ -1547,6 +1547,148 @@ let shopLongPressFired = false;
       #ymConfirmBackdrop.is-alert-only #ymConfirmCancelBtn {
         display: none !important;
       }
+      #ymAutoSeatBackdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.8);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 99998;
+      }
+      #ymAutoSeatBackdrop.open {
+        display: flex;
+      }
+      .ym-autoseat-box {
+        width: 100%;
+        max-width: 460px;
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #0c1e3e;
+        color: #ffffff;
+        border: 2px solid #38bdf8;
+        border-radius: 20px;
+        padding: 20px 18px 18px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.78);
+      }
+      .ym-autoseat-msg {
+        font-size: 20px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #ffffff;
+        white-space: pre-line;
+        margin-bottom: 6px;
+      }
+      .ym-autoseat-sub {
+        font-size: 14.5px;
+        font-weight: 400;
+        line-height: 1.45;
+        color: #93c5fd;
+        margin-bottom: 14px;
+      }
+      .ym-autoseat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .ym-autoseat-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 12px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.86);
+        border: 1.5px solid #475569;
+        cursor: pointer;
+      }
+      .ym-autoseat-row.is-checked {
+        border-color: #38bdf8;
+        background: rgba(23, 37, 84, 0.86);
+      }
+      .ym-autoseat-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .ym-autoseat-left input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        accent-color: #38bdf8;
+        flex-shrink: 0;
+        margin: 0;
+      }
+      .ym-autoseat-name {
+        font-size: 18px;
+        font-weight: 400;
+        color: #ffffff;
+        line-height: 1.25;
+      }
+      .ym-autoseat-cap {
+        font-size: 13.5px;
+        font-weight: 400;
+        color: #cbd5e1;
+        margin-top: 2px;
+      }
+      .ym-autoseat-plan {
+        font-size: 15px;
+        font-weight: 400;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.18);
+        border: 1px solid rgba(56, 189, 248, 0.6);
+        color: #e0f2fe;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .ym-autoseat-plan.is-zero {
+        background: rgba(71, 85, 105, 0.25);
+        border-color: #475569;
+        color: #94a3b8;
+      }
+      .ym-autoseat-plan.is-over {
+        background: rgba(239, 68, 68, 0.24);
+        border-color: #f87171;
+        color: #fecaca;
+      }
+      .ym-autoseat-warn {
+        font-size: 14.5px;
+        font-weight: 400;
+        color: #fecaca;
+        background: rgba(127, 29, 29, 0.42);
+        border: 1px solid #f87171;
+        border-radius: 10px;
+        padding: 9px 11px;
+        margin-bottom: 12px;
+        line-height: 1.45;
+      }
+      .ym-autoseat-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .ym-autoseat-btn {
+        width: 100%;
+        padding: 13px 14px;
+        font-size: 18px;
+        font-weight: 400;
+        border-radius: 999px;
+        cursor: pointer;
+        text-align: center;
+      }
+      .ym-autoseat-btn.primary {
+        background: #2563eb;
+        border: 1.5px solid #93c5fd;
+        color: #ffffff;
+      }
+      .ym-autoseat-btn.manual {
+        background: #172554;
+        border: 1.5px solid #64748b;
+        color: #e2e8f0;
+      }
 
       /* 残席・過不足メーター（常に現在の総座席数と予約人数の過不足を一目で確認） */
       .cap-status-meter {
@@ -3677,6 +3819,321 @@ function alertIfSlotSeatDeficit(slot) {
   return true;
 }
 
+const BOAT_STD_MAX_MAP = {
+  "31号船": 24,
+  "32号船": 24,
+  "27号船": 20,
+  "25号船": 18,
+  "智丸": 10
+};
+
+function getBoatStdMax(boatName) {
+  return BOAT_STD_MAX_MAP[boatName] || 20;
+}
+
+function isLargeBoatName(boatName) {
+  return boatName === "31号船" || boatName === "32号船";
+}
+
+function getBoatHardMax(boat) {
+  const lc = Number(boat.leftCap) || 0;
+  const rc = Number(boat.rightCap) || 0;
+  if ((lc === 0 && rc > 0) || (rc === 0 && lc > 0)) return 15;
+  return 30;
+}
+
+function getAutoAddBoatTieOrder(boatName) {
+  if (boatName === "32号船") return 0;
+  if (boatName === "31号船") return 1;
+  if (boatName === "27号船") return 2;
+  if (boatName === "25号船") return 3;
+  if (boatName === "智丸") return 4;
+  return 5;
+}
+
+function computeAutoSeatDistribution(slot, selectedIndices, shortSeats) {
+  const boats = (slot && slot.boats) || [];
+  const items = boats.map((b, idx) => {
+    const curCap = (b.leftSeats ? b.leftSeats.length : (Number(b.leftCap) || 0))
+      + (b.rightSeats ? b.rightSeats.length : (Number(b.rightCap) || 0));
+    return {
+      idx,
+      name: b.name,
+      selected: selectedIndices.has(idx),
+      baseCap: curCap,
+      curCap,
+      addCount: 0,
+      stdMax: getBoatStdMax(b.name),
+      hardMax: getBoatHardMax(b)
+    };
+  });
+
+  let remaining = Math.max(0, Number(shortSeats) || 0);
+
+  while (remaining > 0) {
+    const underStd = items.filter(it => it.selected && it.curCap < it.stdMax && it.curCap < it.hardMax);
+    if (underStd.length > 0) {
+      underStd.sort((a, b) => (a.curCap - b.curCap) || (getAutoAddBoatTieOrder(a.name) - getAutoAddBoatTieOrder(b.name)));
+      underStd[0].curCap += 1;
+      underStd[0].addCount += 1;
+      remaining -= 1;
+      continue;
+    }
+
+    const largeOver = items.filter(it => it.selected && isLargeBoatName(it.name) && it.curCap < it.hardMax);
+    if (largeOver.length > 0) {
+      largeOver.sort((a, b) => (a.curCap - b.curCap) || (getAutoAddBoatTieOrder(a.name) - getAutoAddBoatTieOrder(b.name)));
+      largeOver[0].curCap += 1;
+      largeOver[0].addCount += 1;
+      remaining -= 1;
+      continue;
+    }
+
+    const otherOver = items.filter(it => it.selected && it.curCap < it.hardMax);
+    if (otherOver.length > 0) {
+      otherOver.sort((a, b) => (getAutoAddBoatTieOrder(a.name) - getAutoAddBoatTieOrder(b.name)) || (a.curCap - b.curCap));
+      otherOver[0].curCap += 1;
+      otherOver[0].addCount += 1;
+      remaining -= 1;
+      continue;
+    }
+
+    break;
+  }
+
+  return { items, unallocated: remaining };
+}
+
+function isFixedSeatOccupant(c) {
+  if (!c) return false;
+  if (c.type === "ASSIGNED" || c.type === "BAG") return true;
+  if (isShopSeat(c) && (c.holderId || !c.autoPlaced)) return true;
+  return false;
+}
+
+function isSameSeatGroupPair(a, b) {
+  if (!a || !b) return false;
+  if (a.type === "ASSIGNED" && b.type === "ASSIGNED" && a.guestId && String(a.guestId) === String(b.guestId)) return true;
+  if (isShopSeat(a) && isShopSeat(b)) {
+    if (a.holderId && b.holderId && String(a.holderId) === String(b.holderId)) return true;
+    if (!a.holderId && !b.holderId && a.blockId && b.blockId && String(a.blockId) === String(b.blockId)) return true;
+  }
+  if (a.type === "BAG" && b.type === "BAG" && a.bagGroupId && b.bagGroupId && String(a.bagGroupId) === String(b.bagGroupId)) return true;
+  return false;
+}
+
+function findBestInsertIndexPreservingEnds(arr) {
+  const len = arr.length;
+  if (len === 0) return 0;
+
+  const miyoshiFixed = isFixedSeatOccupant(arr[0]);
+  const oodomoFixed = isFixedSeatOccupant(arr[len - 1]);
+  const mid = len / 2;
+
+  let bestPos = len;
+  let bestScore = Infinity;
+
+  for (let pos = 0; pos <= len; pos++) {
+    let score = 0;
+    if (pos === len && oodomoFixed) score += 100000;
+    if (pos === 0 && miyoshiFixed) score += 100000;
+    if (pos > 0 && pos < len && isSameSeatGroupPair(arr[pos - 1], arr[pos])) score += 10000;
+    if (pos === 0 || pos === len) score += 500;
+    const touchesEmpty = (pos > 0 && arr[pos - 1] === null) || (pos < len && arr[pos] === null);
+    if (!touchesEmpty) score += 50;
+    score += Math.abs(pos - mid);
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestPos = pos;
+    }
+  }
+  return bestPos;
+}
+
+function addOneSeatToBoatSmart(boat) {
+  const lc = boat.leftSeats.length;
+  const rc = boat.rightSeats.length;
+  let targetSk = null;
+
+  if (lc === 0 && rc > 0) {
+    if (rc < 15) targetSk = "rightSeats";
+  } else if (rc === 0 && lc > 0) {
+    if (lc < 15) targetSk = "leftSeats";
+  } else if (lc < 15 && rc < 15) {
+    if (lc < rc) {
+      targetSk = "leftSeats";
+    } else if (rc < lc) {
+      targetSk = "rightSeats";
+    } else {
+      targetSk = boat.name === "31号船" ? "rightSeats" : "leftSeats";
+    }
+  } else if (lc < 15) {
+    targetSk = "leftSeats";
+  } else if (rc < 15) {
+    targetSk = "rightSeats";
+  }
+
+  if (!targetSk) return false;
+  const insertIdx = findBestInsertIndexPreservingEnds(boat[targetSk]);
+  boat[targetSk].splice(insertIdx, 0, null);
+  boat.leftCap = boat.leftSeats.length;
+  boat.rightCap = boat.rightSeats.length;
+  return true;
+}
+
+function promptAutoAddSeatsIfDeficit(slot) {
+  const s = slot || getCur();
+  const res = checkSlotSeatDeficit(s);
+  if (!res.isShort) return false;
+
+  if (!s.boats || s.boats.length === 0) {
+    return alertIfSlotSeatDeficit(s);
+  }
+
+  let backdrop = document.getElementById("ymAutoSeatBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "ymAutoSeatBackdrop";
+    backdrop.innerHTML = `
+      <div class="ym-autoseat-box" role="dialog" aria-modal="true">
+        <div id="ymAutoSeatMsg" class="ym-autoseat-msg"></div>
+        <div class="ym-autoseat-sub">自動で席を増やす船を選んでください（チェックを外すと振り分け対象外になります）</div>
+        <div id="ymAutoSeatList" class="ym-autoseat-list"></div>
+        <div id="ymAutoSeatWarn" class="ym-autoseat-warn" style="display:none;"></div>
+        <div class="ym-autoseat-actions">
+          <button type="button" id="ymAutoSeatExecBtn" class="ym-autoseat-btn primary">選択した船に自動で席を追加する</button>
+          <button type="button" id="ymAutoSeatManualBtn" class="ym-autoseat-btn manual">手動で調整する</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+  }
+
+  const msgEl = document.getElementById("ymAutoSeatMsg");
+  const listEl = document.getElementById("ymAutoSeatList");
+  const warnEl = document.getElementById("ymAutoSeatWarn");
+  const execBtn = document.getElementById("ymAutoSeatExecBtn");
+  const manualBtn = document.getElementById("ymAutoSeatManualBtn");
+
+  const selectedIndices = new Set(s.boats.map((_, idx) => idx));
+  msgEl.textContent = `【${s.fish}】の座席数が ${res.shortSeats}席 足りません\n（設定 ${res.totalSeats}席 ／ 予約 ${res.totalGuests}名）`;
+
+  const renderPlanUi = () => {
+    const plan = computeAutoSeatDistribution(s, selectedIndices, res.shortSeats);
+    listEl.innerHTML = plan.items.map(it => {
+      const isOver = it.curCap > it.stdMax && it.addCount > 0;
+      let planText = "";
+      let planCls = "ym-autoseat-plan";
+      if (!it.selected) {
+        planText = "対象外";
+        planCls += " is-zero";
+      } else if (it.addCount === 0) {
+        planText = it.curCap >= it.stdMax ? "＋0席（上限）" : "＋0席";
+        planCls += " is-zero";
+      } else if (isOver) {
+        planText = `＋${it.addCount}席 → ${it.curCap}名（上限超）`;
+        planCls += " is-over";
+      } else {
+        planText = `＋${it.addCount}席 → 計${it.curCap}名`;
+      }
+      return `
+        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""}">
+          <span class="ym-autoseat-left">
+            <input type="checkbox" data-boat-idx="${it.idx}" ${it.selected ? "checked" : ""} />
+            <span>
+              <div class="ym-autoseat-name">${it.name}</div>
+              <div class="ym-autoseat-cap">現在 ${it.baseCap}席 ／ 基準上限 ${it.stdMax}名</div>
+            </span>
+          </span>
+          <span class="${planCls}">${planText}</span>
+        </label>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.onchange = () => {
+        const bIdx = Number(cb.dataset.boatIdx);
+        if (cb.checked) selectedIndices.add(bIdx);
+        else selectedIndices.delete(bIdx);
+        renderPlanUi();
+      };
+    });
+
+    if (selectedIndices.size === 0) {
+      warnEl.style.display = "block";
+      warnEl.textContent = "振り分ける船を1隻以上選択するか、「手動で調整する」を押してください。";
+      execBtn.disabled = true;
+    } else if (plan.unallocated > 0) {
+      warnEl.style.display = "block";
+      warnEl.textContent = `選択中の船の最大席数（片舷15席）を超えるため、あと ${plan.unallocated}席 追加できません。他の船を選ぶか「手動で調整する」から配船を見直してください。`;
+      execBtn.disabled = true;
+    } else {
+      warnEl.style.display = "none";
+      warnEl.textContent = "";
+      execBtn.disabled = false;
+    }
+  };
+
+  const closeDialog = () => {
+    backdrop.classList.remove("open");
+    execBtn.onclick = null;
+    manualBtn.onclick = null;
+  };
+
+  execBtn.onclick = () => {
+    const plan = computeAutoSeatDistribution(s, selectedIndices, res.shortSeats);
+    if (selectedIndices.size === 0 || plan.unallocated > 0) return;
+
+    const addedSummaries = [];
+    pushUndo(`${s.fish} 不足分 ${res.shortSeats}席を自動追加`);
+    plan.items.forEach(it => {
+      if (it.addCount <= 0) return;
+      const boat = s.boats[it.idx];
+      let added = 0;
+      for (let k = 0; k < it.addCount; k++) {
+        if (addOneSeatToBoatSmart(boat)) added += 1;
+      }
+      if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
+    });
+
+    const rebalRes = computeMultiShopPlacementOnSlot(s);
+    closeDialog();
+    save();
+    render();
+    const guestModal = document.getElementById("guestListModal");
+    if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+      renderGuestListModal();
+    }
+
+    const summaryStr = addedSummaries.join("・");
+    if (rebalRes && !rebalRes.ok) {
+      toast(`${summaryStr} を追加しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+    } else if (rebalRes && rebalRes.placedCount > 0) {
+      toast(`${summaryStr} を追加し、複数枠を自動再配置しました`);
+    } else {
+      toast(`${summaryStr} を追加しました`);
+    }
+  };
+
+  manualBtn.onclick = () => {
+    closeDialog();
+    if (state.activeFish !== s.fish && state.fishData[s.fish]) {
+      state.activeFish = s.fish;
+    }
+    s.view = s.boats.length === 1 ? s.boats[0].name : "overview";
+    if (typeof closeModal === "function") {
+      closeModal("guestListModal");
+    }
+    save();
+    render();
+    toast(`「${s.fish}」の座席表に戻りました。各船の詳細から「座席 ＋ / −」で調整してください`);
+  };
+
+  renderPlanUi();
+  backdrop.classList.add("open");
+  return true;
+}
 // 未到着の予約残り人数より「■ 荷物」が多くなった場合の記載漏れ注意チェック
 function checkBagExceedsUnarrivedGuests(slot) {
   const s = slot || getCur();

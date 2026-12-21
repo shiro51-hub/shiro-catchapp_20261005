@@ -1477,10 +1477,10 @@ function addGuest() {
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
  state.guestEditMode = false;
-      save(); render();
-      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-      closeModal("editModal");
-  if (!alertIfSlotSeatDeficit(targetSlot)) {
+  save(); render();
+  if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+  closeModal("addModal");
+  if (!promptAutoAddSeatsIfDeficit(targetSlot)) {
     toast(`【${fish}】に ${name}様を追加しました`);
   }
 }
@@ -1563,7 +1563,7 @@ function toggleCancelGuest() {
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     closeModal("editModal");
 
-    if (!alertIfSlotSeatDeficit(found.slot)) {
+    if (!promptAutoAddSeatsIfDeficit(found.slot)) {
       if (rebalRes && !rebalRes.ok) {
         toast(`${displayName} 様のキャンセルを解除しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
       } else if (rebalRes && rebalRes.placedCount > 0) {
@@ -1691,7 +1691,7 @@ function saveEdit() {
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
   const checkSlot = state.fishData[nextFish];
-  if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
+  if (!promptAutoAddSeatsIfDeficit(checkSlot) && found.fish === nextFish) {
     toast("変更を保存しました");
   }
 }
