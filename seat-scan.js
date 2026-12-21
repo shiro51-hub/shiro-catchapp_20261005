@@ -1470,7 +1470,9 @@ function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
     if (typeof cleanupExcessShopBlocksInSlot === "function") {
       autoCleaned = cleanupExcessShopBlocksInSlot(slot) || [];
     }
-    if (typeof computeMultiShopPlacementOnSlot === "function") {
+    if (typeof runAutoPlaceMultiShopBlocks === "function") {
+      runAutoPlaceMultiShopBlocks(true);
+    } else if (typeof computeMultiShopPlacementOnSlot === "function") {
       rebalRes = computeMultiShopPlacementOnSlot(slot);
     }
   } catch (err) {
@@ -1610,7 +1612,6 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
     targetBoats.forEach(b => {
       const d = plan[b.name] || 0;
       if (d > 0) {
-        if (d > 0) {
         const anchorSide = (seatArr) => {
           if (!Array.isArray(seatArr) || seatArr.length === 0) return "tail";
           const idStr = targetId != null ? String(targetId) : null;
@@ -1650,7 +1651,6 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
           b.leftCap = b.leftSeats.length;
         }
         changed.push(`${b.name}+${d}`);
-      }
       } else if (d < 0 && typeof applySeatDeltaToBoat === "function") {
         const applied = applySeatDeltaToBoat(b, d);
         if (applied !== 0) changed.push(`${b.name}${applied}`);
