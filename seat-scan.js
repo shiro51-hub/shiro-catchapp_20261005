@@ -1610,14 +1610,34 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!s
     targetBoats.forEach(b => {
       const d = plan[b.name] || 0;
       if (d > 0) {
-        b.rightSeats = Array.isArray(b.rightSeats) ? b.rightSeats : [];
+        const anchorSide = (seatArr) => {
+          if (!Array.isArray(seatArr) || seatArr.length === 0) return "tail";
+          let headHit = false;
+          let tailHit = false;
+          seatArr.forEach((c, i) => {
+            if (!c || c.type !== "ASSIGNED") return;
+            if (i === 0) headHit = true;
+            if (i === seatArr.length - 1) tailHit = true;
+          });
+          if (tailHit && !headHit) return "tail";
+          if (headHit && !tailHit) return "head";
+          return "tail";
+        };
+        const appendByAnchor = (seatArr, addCount) => {
+          const arr = Array.isArray(seatArr) ? seatArr : [];
+          const side = anchorSide(arr);
+          for (let i = 0; i < addCount; i++) {
+            if (side === "head") arr.unshift(null);
+            else arr.push(null);
+          }
+          return arr;
+        };
         const addRight = Math.ceil(d / 2);
         const addLeft = d - addRight;
-        for (let i = 0; i < addRight; i++) b.rightSeats.push(null);
+        b.rightSeats = appendByAnchor(b.rightSeats, addRight);
         b.rightCap = b.rightSeats.length;
         if (addLeft > 0) {
-          b.leftSeats = Array.isArray(b.leftSeats) ? b.leftSeats : [];
-          for (let i = 0; i < addLeft; i++) b.leftSeats.push(null);
+          b.leftSeats = appendByAnchor(b.leftSeats, addLeft);
           b.leftCap = b.leftSeats.length;
         }
         changed.push(`${b.name}+${d}`);
