@@ -1850,19 +1850,38 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
     };
   };
 
-  // 既存の確定席をすべて含む「長さ count の連続区間」を探索（艫＝末尾寄りを優先）
+  // 既存の確定席（targetId）が先頭寄りならミヨ基準、末尾寄りなら艫基準で連続区間を探索
+  const headHit = minIdx === 0;
+  const tailHit = maxIdx === seatsArr.length - 1;
+  const preferHead = (headHit && !tailHit) || (!headHit && !tailHit && ((minIdx + maxIdx) / 2) <= ((seatsArr.length - 1) / 2));
+
   const candidates = [];
-  for (let start = seatsArr.length - count; start >= 0; start--) {
-    const end = start + count - 1;
-    if (start > minIdx || end < maxIdx) continue;
-    let ok = true;
-    for (let i = start; i <= end; i++) {
-      if (!isAvailableForGuest(seatsArr[i])) {
-        ok = false;
-        break;
+  if (preferHead) {
+    for (let start = 0; start <= seatsArr.length - count; start++) {
+      const end = start + count - 1;
+      if (start > minIdx || end < maxIdx) continue;
+      let ok = true;
+      for (let i = start; i <= end; i++) {
+        if (!isAvailableForGuest(seatsArr[i])) {
+          ok = false;
+          break;
+        }
       }
+      if (ok) candidates.push({ start, end });
     }
-    if (ok) candidates.push({ start, end });
+  } else {
+    for (let start = seatsArr.length - count; start >= 0; start--) {
+      const end = start + count - 1;
+      if (start > minIdx || end < maxIdx) continue;
+      let ok = true;
+      for (let i = start; i <= end; i++) {
+        if (!isAvailableForGuest(seatsArr[i])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) candidates.push({ start, end });
+    }
   }
 
   if (candidates.length > 0) {
@@ -1874,8 +1893,47 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
     return Math.max(0, count - beforeCount);
   }
 
-  // 連続区間で取れない場合は、飛び石で勝手に伸ばさず既存席の維持にとどめる
-  return 0;
+  // 連続区間で取れない場合でも、不足人数分を近くの空き席（同舷→他舷・他船）に必ず埋める
+  let need = count - assignedLocs.length;
+  let added = 0;
+  const anchorIdx = preferHead ? minIdx : maxIdx;
+
+  // 1) まず同じ舷の空き席を基準位置から近い順に埋める
+  const sameSideFree = [];
+  for (let i = 0; i < seatsArr.length; i++) {
+    if (isAvailableForGuest(seatsArr[i]) && !(seatsArr[i] && seatsArr[i].type === "ASSIGNED" && String(seatsArr[i].guestId) === String(targetId))) {
+      sameSideFree.push(i);
+    }
+  }
+  sameSideFree.sort((a, b) => Math.abs(a - anchorIdx) - Math.abs(b - anchorIdx));
+  for (const idx of sameSideFree) {
+    if (need <= 0) break;
+    seatsArr[idx] = makeCell(baseLoc.cell);
+    need--;
+    added++;
+  }
+
+  // 2) それでも足りなければ、同じ船・他船の空き席に埋める
+  if (need > 0) {
+    for (const b of orderedBoats) {
+      for (const sk of ["leftSeats", "rightSeats"]) {
+        const arr = b[sk] || [];
+        if (arr === seatsArr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          if (need <= 0) break;
+          if (!arr[i] || arr[i].type === "EMPTY" || (isShopSeat(arr[i]) && !arr[i].holderId)) {
+            arr[i] = makeCell(baseLoc.cell);
+            need--;
+            added++;
+          }
+        }
+        if (need <= 0) break;
+      }
+      if (need <= 0) break;
+    }
+  }
+
+  return added;
 }
 
 function saveEdit() {
