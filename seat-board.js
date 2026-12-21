@@ -119,6 +119,37 @@ function getBoatSideCounts(boat) {
 function isBalancedDiff(leftCount, rightCount) {
   return Math.abs(leftCount - rightCount) <= 1;
 }
+
+/**
+ * 2隻（31号船・32号船）の合計人数（確定＋手動仮置き＋自動仮置き）を返す
+ */
+function getBoatTotalOccupied(boat) {
+  const l = Array.isArray(boat?.leftSeats) ? boat.leftSeats.filter(isOccupiedSeatSlot).length : 0;
+  const r = Array.isArray(boat?.rightSeats) ? boat.rightSeats.filter(isOccupiedSeatSlot).length : 0;
+  return l + r;
+}
+
+/**
+ * 31号船・32号船の2隻運航時に、追加人数 addCount を入れた後のバランス評価用スコアを返す
+ * 奇数端数は31号船を少なく（32号船を多く）する
+ */
+function calcTwoBoatBalancePenalty(boatsArr, targetBoatIdx, addCount) {
+  const idx31 = boatsArr.findIndex(b => String(b?.name || "").includes("31"));
+  const idx32 = boatsArr.findIndex(b => String(b?.name || "").includes("32"));
+  if (idx31 === -1 || idx32 === -1) return 0;
+  if (targetBoatIdx !== idx31 && targetBoatIdx !== idx32) return 0;
+
+  const tot31 = getBoatTotalOccupied(boatsArr[idx31]) + (targetBoatIdx === idx31 ? addCount : 0);
+  const tot32 = getBoatTotalOccupied(boatsArr[idx32]) + (targetBoatIdx === idx32 ? addCount : 0);
+  const diff = Math.abs(tot31 - tot32);
+
+  let penalty = diff * 25000;
+  // 奇数差（1人余り）のときは 31号船 <= 32号船 を優遇し、31号船が過多になる方向へペナルティ
+  if (diff === 1 && tot31 > tot32) {
+    penalty += 15000;
+  }
+  return penalty;
+}
 // 船ごとの通常定員（目安）に対する埋まり率（％）が均等になるよう増減配分を計算
 // ※通常定員を超過する追加時は、小さい船を増やさず大型船（31号船・32号船）へ優先割り振り
 function calcProportionalSeatDelta(boats, delta) {
@@ -3531,17 +3562,21 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           const exactFitGap = (beforeRun === 0 && afterRun === 0);
           const createsLonelySingle = (beforeRun === 1 ? 1 : 0) + (afterRun === 1 ? 1 : 0);
 
-         // この組を置いた後の左右合計枠数（通常予約＋●SEAT＋荷物）の差を計算
+         // 6連などの連続配置は左右差よりも同船・同舷の連続性＋2隻トータルバランスを優先
           const sideCounts = getBoatSideCounts(b);
           const nextLeft = sk === "leftSeats" ? sideCounts.leftUsed + sz : sideCounts.leftUsed;
           const nextRight = sk === "rightSeats" ? sideCounts.rightUsed + sz : sideCounts.rightUsed;
           const afterDiff = Math.abs(nextLeft - nextRight);
+          const nextSideLen = sk === "leftSeats" ? nextLeft : nextRight;
+          const isSideOverflow = nextSideLen > 8;
 
           let score = 0;
-          // 左右差が2以上になる配置は強いペナルティ（左右均等の船・舷を最優先）
-          if (afterDiff > 1) score += 40000 + (afterDiff - 1) * 10000;
-          // 既に少ない方の舷に入れるほど優先
-          if (afterDiff < sideCounts.diff) score -= 5000;
+          // 2隻トータルバランス（奇数端数は31号船を少なく）
+          score += calcTwoBoatBalancePenalty(boatsArr, bIdx, sz);
+          // 片舷超過（9〜10人等）は許容するが、基準内よりはわずかに後ろに回す
+          if (isSideOverflow) score += 3000 + (nextSideLen - 8) * 1200;
+          // 左右差は参考程度に抑え、6連を潰さない
+          if (afterDiff > 2) score += (afterDiff - 2) * 800;
           if (!exactFitGap) score += 2500;
           score += createsLonelySingle * 1800;
           if (touchesOodomo) score += 80000;
@@ -3550,7 +3585,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           score += occRatio * 800;
           score += touchesMiyoshi ? 0 : (st * 15);
 
-          candidates.push({ bIdx, sk, st, sz, score, afterDiff });
+          candidates.push({ bIdx, sk, st, sz, score, afterDiff, isSideOverflow, nextSideLen });
         }
       });
     });
@@ -5509,8 +5544,64 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       }
 
-      pushUndo(`${g.name}様の配置`);
-      applyGroupPlacementToSlot(curSlot);
+      const targetSideSeats = curSlot.boats[bIdx][sk] || [];
+      const currentSideUsed = targetSideSeats.filter(isOccupiedSeatSlot).length;
+      const projectedSideUsed = currentSideUsed + cnt;
+
+      const commitGroupPlacement = () => {
+        pushUndo(`${g.name}様の配置`);
+        clearMarksForGuestInSlot(curSlot, g.id);
+        applyGroupPlacementToSlot(curSlot);
+
+        const decreasedSummaries = [];
+        affectedBagGroups.forEach((oldSize, grpId) => {
+          if (oldSize > 1) {
+            const newSize = recalculateBagGroupCount(curSlot, grpId);
+            decreasedSummaries.push({ oldSize, newSize });
+          }
+        });
+
+        const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+        let rebalRes = null;
+        if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
+        selectGuestForSeatAssignment(null);
+        save();
+        render();
+        const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
+        const sameSurnameNote = sameSurnameHit
+          ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
+          : "";
+        const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+        if (rebalRes && !rebalRes.ok) {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
+        } else if (rebalRes && rebalRes.placedCount > 0) {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
+        } else if (decreasedSummaries.length > 0) {
+          const s = decreasedSummaries[0];
+          toast(s.newSize > 0
+            ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
+            : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
+        } else {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
+        }
+        decreasedSummaries.forEach(s => {
+          checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
+        });
+      };
+
+      // 2名以上のグループで同舷配置の結果、片舷が基準（8名）を超えて9名以上になる場合は確認ダイアログを表示（別船へは逃がさない）
+      if (cnt >= 2 && projectedSideUsed >= 9) {
+        showCustomConfirm(
+          `${boat.name} の${sideLabel}が ${projectedSideUsed}名枠 になりますが、${g.name}様(${cnt}名)を並べて配置しますか？\n※左右バランスより並びを優先し、残りは2隻の合計人数バランスで再配置します。`,
+          commitGroupPlacement
+        );
+        return;
+      }
+
+      commitGroupPlacement();
+    };
 
       const decreasedSummaries = [];
       affectedBagGroups.forEach((oldSize, grpId) => {
