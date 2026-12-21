@@ -2093,45 +2093,27 @@ function saveEdit() {
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
-  const checkSlot = state.fishData[nextFish];
+const checkSlot = state.fishData[nextFish];
   if (found.fish === nextFish && editCountDiff !== 0) {
-    openSeatAdjustConfirmDialog(checkSlot, editCountDiff, `${name}様の人数変更`, (adjMsg) => {
-      let beforeAssigned = 0;
-      let addedCount = 0;
-      let afterAssigned = 0;
-      const countGuestSeats = () => {
-        let c = 0;
-        (checkSlot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-          (b[sk] || []).forEach(cell => {
-            if (cell && cell.type === "ASSIGNED" && String(cell.guestId) === String(targetId)) c++;
-          });
-        }));
-        return c;
-      };
-
-      beforeAssigned = countGuestSeats();
-      if (editCountDiff > 0) {
-        clearAutoShopSeatsForExpansion(checkSlot);
-        addedCount = expandGuestAssignedContiguous(checkSlot, targetId, name, count, note);
-      }
-      afterAssigned = countGuestSeats();
-
-      const diagMsg = `【診断】${name}様 targetId=${targetId} / 目標=${count}名 / 拡張前=${beforeAssigned}席 / 追加戻り値=${addedCount}席 / 拡張後=${afterAssigned}席 / adj=${adjMsg || "なし"}`;
-      console.log(diagMsg);
-      alert(diagMsg);
-
-      save();
-      const isDeficit = alertIfSlotSeatDeficit(checkSlot);
-      runMultiShopRebalanceAndNotify(
-        checkSlot,
-        isDeficit ? `${name}様の変更を保存しました（要席数確認）。` : `${name}様の変更を保存しました。`,
-        adjMsg
-      );
-      render();
-      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-    }, targetId);
+    if (editCountDiff > 0) {
+      clearAutoShopSeatsForExpansion(checkSlot);
+      expandGuestAssignedContiguous(checkSlot, targetId, name, count, note);
+    }
+    save();
+    const isDeficit = alertIfSlotSeatDeficit(checkSlot);
+    runMultiShopRebalanceAndNotify(
+      checkSlot,
+      isDeficit ? `${name}様の変更を保存しました（要席数確認）。` : `${name}様の変更を保存しました。`,
+      ""
+    );
+    render();
+    if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
-    runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
+    runMultiShopRebalanceAndNotify(
+      checkSlot,
+      found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`,
+      ""
+    );
   }
 }
 function delGuest() {
