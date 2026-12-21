@@ -1849,6 +1849,56 @@ function saveEdit() {
     };
 
     const keptAssigned = trimSeatsKeepContiguousAndEnds(assignedLocs, count);
+
+    // 人数を増やした場合は、現在の並びの「胴の間（真ん中）側」の空席から自動で広げて並びを維持する
+    if (keptAssigned.length > 0 && keptAssigned.length < count) {
+      let need = count - keptAssigned.length;
+      const baseLoc = keptAssigned[0];
+      const seatsArr = baseLoc.seats;
+      const centerIdx = (seatsArr.length - 1) / 2;
+
+      // 同じ舷（seatsArr）にあるこのお客様の席番号をまとめる
+      const sameSideIndices = keptAssigned
+        .filter(loc => loc.seats === seatsArr)
+        .map(loc => loc.idx)
+        .sort((a, b) => a - b);
+
+      let headIdx = sameSideIndices[0];
+      let tailIdx = sameSideIndices[sameSideIndices.length - 1];
+
+      const makeAssignedCell = (templateCell) => ({
+        ...templateCell,
+        type: "ASSIGNED",
+        guestId: targetId,
+        name: /\(分\)$/.test(String(templateCell.name || "")) ? `${name}(分)` : name,
+        count,
+        note
+      });
+
+      while (need > 0) {
+        const canHead = headIdx - 1 >= 0 && seatsArr[headIdx - 1] === null;
+        const canTail = tailIdx + 1 < seatsArr.length && seatsArr[tailIdx + 1] === null;
+        if (!canHead && !canTail) break;
+
+        let pickIdx;
+        if (canHead && canTail) {
+          // 両隣とも空いている場合は、胴の間（真ん中）に近い側を優先
+          const headDist = Math.abs((headIdx - 1) - centerIdx);
+          const tailDist = Math.abs((tailIdx + 1) - centerIdx);
+          pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
+        } else {
+          pickIdx = canHead ? (headIdx - 1) : (tailIdx + 1);
+        }
+
+        const newCell = makeAssignedCell(baseLoc.cell);
+        seatsArr[pickIdx] = newCell;
+        keptAssigned.push({ seats: seatsArr, idx: pickIdx, cell: newCell });
+        if (pickIdx < headIdx) headIdx = pickIdx;
+        if (pickIdx > tailIdx) tailIdx = pickIdx;
+        need -= 1;
+      }
+    }
+
     keptAssigned.forEach(loc => {
       const hadSplitSuffix = /\(分\)$/.test(String(loc.cell.name || ""));
       loc.cell.name = hadSplitSuffix ? `${name}(分)` : name;
