@@ -1599,6 +1599,7 @@ function stepEdit(d) {
 }
 
 function saveEdit() {
+  function saveEdit(skipSideCapConfirm = false) {
   const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
   const name = normalizeParsedName(document.getElementById("editName").value.trim());
   const rawCnt = parseInt(document.getElementById("editCount").value, 10);
@@ -1621,6 +1622,45 @@ function saveEdit() {
   const hadAutoBefore = found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0;
   let reducedSlotToPrompt = null;
   let reducedCountToPrompt = 0;
+
+  // 座席確定済みのお客さんの人数を増やした際、その舷が片舷上限を超える場合は船長了解を確認
+  if (!skipSideCapConfirm && found.fish === nextFish && found.slot.step === "seats" && wasActive && count > oldCnt) {
+    const checkTargetId = String(id);
+    let hitBoat = null;
+    let hitSideKey = null;
+    for (const b of (found.slot.boats || [])) {
+      for (const sk of ["leftSeats", "rightSeats"]) {
+        if ((b[sk] || []).some(c => c && c.type === "ASSIGNED" && String(c.guestId) === checkTargetId)) {
+          hitBoat = b;
+          hitSideKey = sk;
+          break;
+        }
+      }
+      if (hitBoat) break;
+    }
+
+    if (hitBoat && hitSideKey) {
+      const cap = getBoatSideReserveCap(hitBoat.name);
+      const arr = hitBoat[hitSideKey] || [];
+      const otherFixedCount = arr.filter(c => c && isFixedSeatOccupant(c) && !(c.type === "ASSIGNED" && String(c.guestId) === checkTargetId)).length;
+      const expectedSideNeed = Math.max(arr.length, otherFixedCount + count);
+
+      if (expectedSideNeed > cap && !isBoatSideOverrideAllowed(found.slot, hitBoat.name, hitSideKey)) {
+        const sideLabel = hitSideKey === "leftSeats" ? "左舷" : "右舷";
+        showSeatNoticeDialog({
+          title: "片舷の予約上限を超えています",
+          message: `${hitBoat.name} ${sideLabel}の基準上限（${cap}名）を超えます（予定 ${expectedSideNeed}名）。\n船長了解のうえで設定しますか？`,
+          primaryLabel: "上限を超えて設定する（船長了解）",
+          secondaryLabel: "キャンセル",
+          onPrimary: () => {
+            setBoatSideOverrideAllowed(found.slot, hitBoat.name, hitSideKey, true);
+            saveEdit(true);
+          }
+        });
+        return;
+      }
+    }
+  }
 
   pushUndo(`${name}様の予約修正`);
   const targetId = String(id);

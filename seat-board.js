@@ -3833,6 +3833,104 @@ function getBoatStdMax(boatName) {
   return BOAT_STD_MAX_MAP[boatName] || 20;
 }
 
+const BOAT_SIDE_CAP_MAP = {
+  "31号船": 12,
+  "32号船": 12,
+  "27号船": 10,
+  "25号船": 9,
+  "智丸": 5
+};
+
+function getBoatSideReserveCap(boatName) {
+  return BOAT_SIDE_CAP_MAP[boatName] || 12;
+}
+
+function isBoatSideOverrideAllowed(slot, boatName, sideKey) {
+  if (!slot || !slot.sideOverrideMap || typeof slot.sideOverrideMap !== "object") return false;
+  const key = `${boatName || ""}::${sideKey || ""}`;
+  return Boolean(slot.sideOverrideMap[key]);
+}
+
+function setBoatSideOverrideAllowed(slot, boatName, sideKey, allowed) {
+  if (!slot) return;
+  if (!slot.sideOverrideMap || typeof slot.sideOverrideMap !== "object") {
+    slot.sideOverrideMap = {};
+  }
+  const key = `${boatName || ""}::${sideKey || ""}`;
+  if (allowed) slot.sideOverrideMap[key] = true;
+  else delete slot.sideOverrideMap[key];
+}
+
+function formatSideHeaderWithOverride(slot, boat, sideKey, baseText) {
+  if (!boat) return baseText;
+  const cap = getBoatSideReserveCap(boat.name);
+  const currentCount = (boat[sideKey] || []).length;
+  const isOver = currentCount > cap && isBoatSideOverrideAllowed(slot, boat.name, sideKey);
+  if (!isOver) return baseText;
+  return `${baseText} <span style="font-size:12.5px;color:#fef08a;background:rgba(127,29,29,0.55);border:1px solid #facc15;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle;">上限超過・船長了解</span>`;
+}
+
+function showSeatNoticeDialog(opts) {
+  const {
+    title = "確認",
+    message = "",
+    primaryLabel = "OK",
+    secondaryLabel = "",
+    onPrimary = null,
+    onSecondary = null
+  } = opts || {};
+
+  let backdrop = document.getElementById("ymSeatNoticeBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "ymSeatNoticeBackdrop";
+    backdrop.style.cssText = [
+      "position:fixed;inset:0;background:rgba(2,6,23,0.82);",
+      "display:flex;align-items:center;justify-content:center;padding:16px;z-index:99999;"
+    ].join("");
+    backdrop.innerHTML = `
+      <div class="ym-autoseat-box" role="dialog" aria-modal="true">
+        <div id="ymSeatNoticeTitle" class="ym-autoseat-msg"></div>
+        <div id="ymSeatNoticeBody" class="ym-autoseat-sub" style="white-space:pre-line;"></div>
+        <div class="ym-autoseat-actions">
+          <button type="button" id="ymSeatNoticePrimary" class="ym-autoseat-btn primary"></button>
+          <button type="button" id="ymSeatNoticeSecondary" class="ym-autoseat-btn manual"></button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+  }
+
+  const titleEl = document.getElementById("ymSeatNoticeTitle");
+  const bodyEl = document.getElementById("ymSeatNoticeBody");
+  const priBtn = document.getElementById("ymSeatNoticePrimary");
+  const secBtn = document.getElementById("ymSeatNoticeSecondary");
+
+  titleEl.textContent = title;
+  bodyEl.textContent = message;
+  priBtn.textContent = primaryLabel;
+
+  const closeDlg = () => {
+    backdrop.remove();
+  };
+
+  priBtn.onclick = () => {
+    closeDlg();
+    if (typeof onPrimary === "function") onPrimary();
+  };
+
+  if (secondaryLabel) {
+    secBtn.style.display = "";
+    secBtn.textContent = secondaryLabel;
+    secBtn.onclick = () => {
+      closeDlg();
+      if (typeof onSecondary === "function") onSecondary();
+    };
+  } else {
+    secBtn.style.display = "none";
+    secBtn.onclick = null;
+  }
+}
 function isLargeBoatName(boatName) {
   return boatName === "31号船" || boatName === "32号船";
 }
@@ -4087,35 +4185,78 @@ function promptAutoAddSeatsIfDeficit(slot) {
     const plan = computeAutoSeatDistribution(s, selectedIndices, res.shortSeats);
     if (selectedIndices.size === 0 || plan.unallocated > 0) return;
 
-    const addedSummaries = [];
-    pushUndo(`${s.fish} 不足分 ${res.shortSeats}席を自動追加`);
+    // 増席後に片舷の予約上限を超える舷がないか事前シミュレーション
+    const overSides = [];
     plan.items.forEach(it => {
       if (it.addCount <= 0) return;
       const boat = s.boats[it.idx];
-      let added = 0;
+      const simBoat = JSON.parse(JSON.stringify(boat));
       for (let k = 0; k < it.addCount; k++) {
-        if (addOneSeatToBoatSmart(boat)) added += 1;
+        addOneSeatToBoatSmart(simBoat);
       }
-      if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
+      const cap = getBoatSideReserveCap(boat.name);
+      ["leftSeats", "rightSeats"].forEach(sk => {
+        const afterLen = (simBoat[sk] || []).length;
+        if (afterLen > cap && !isBoatSideOverrideAllowed(s, boat.name, sk)) {
+          overSides.push({
+            boatName: boat.name,
+            sk,
+            sideLabel: sk === "leftSeats" ? "左舷" : "右舷",
+            afterLen,
+            cap
+          });
+        }
+      });
     });
 
-    const rebalRes = computeMultiShopPlacementOnSlot(s);
-    closeDialog();
-    save();
-    render();
-    const guestModal = document.getElementById("guestListModal");
-    if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
-      renderGuestListModal();
+    const executeAutoAdd = () => {
+      const addedSummaries = [];
+      pushUndo(`${s.fish} 不足分 ${res.shortSeats}席を自動追加`);
+      plan.items.forEach(it => {
+        if (it.addCount <= 0) return;
+        const boat = s.boats[it.idx];
+        let added = 0;
+        for (let k = 0; k < it.addCount; k++) {
+          if (addOneSeatToBoatSmart(boat)) added += 1;
+        }
+        if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
+      });
+
+      const rebalRes = computeMultiShopPlacementOnSlot(s);
+      closeDialog();
+      save();
+      render();
+      const guestModal = document.getElementById("guestListModal");
+      if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+        renderGuestListModal();
+      }
+
+      const summaryStr = addedSummaries.join("・");
+      if (rebalRes && !rebalRes.ok) {
+        toast(`${summaryStr} を追加しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+      } else if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${summaryStr} を追加し、複数枠を自動再配置しました`);
+      } else {
+        toast(`${summaryStr} を追加しました`);
+      }
+    };
+
+    if (overSides.length > 0) {
+      const overLines = overSides.map(o => `・${o.boatName} ${o.sideLabel}：${o.afterLen}席（基準上限 ${o.cap}名）`).join("\n");
+      showSeatNoticeDialog({
+        title: "片舷の予約上限を超えています",
+        message: `自動増席により、以下の舷が片舷の基準上限を超えます。\n${overLines}\n\n船長了解のうえで設定しますか？`,
+        primaryLabel: "上限を超えて設定する（船長了解）",
+        secondaryLabel: "戻って選び直す",
+        onPrimary: () => {
+          overSides.forEach(o => setBoatSideOverrideAllowed(s, o.boatName, o.sk, true));
+          executeAutoAdd();
+        }
+      });
+      return;
     }
 
-    const summaryStr = addedSummaries.join("・");
-    if (rebalRes && !rebalRes.ok) {
-      toast(`${summaryStr} を追加しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
-    } else if (rebalRes && rebalRes.placedCount > 0) {
-      toast(`${summaryStr} を追加し、複数枠を自動再配置しました`);
-    } else {
-      toast(`${summaryStr} を追加しました`);
-    }
+    executeAutoAdd();
   };
 
   manualBtn.onclick = () => {
@@ -6868,7 +7009,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const le = b.leftSeats.filter(x => !x).length, re = b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
       const privFitCls = getPrivacyFitClass(b);
       const normFitCls = getNormalFitClass(b);
-      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">左舷（空${le} / ${b.leftCap}席）</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">右舷（空${re} / ${b.rightCap}席）</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
+      const leftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", `左舷（空${le} / ${b.leftCap}席）`);
+      const rightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", `右舷（空${re} / ${b.rightCap}席）`);
+      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">${leftHeadHtml}</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">${rightHeadHtml}</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
@@ -6896,7 +7039,14 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const rightEmptyHtml = state.seatEditMode
       ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">右舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'rightSeats',0)">+ 1番に追加</button></div>`
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`;
-    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">左 舷</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">右 舷</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
+    const singleLeftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", "左 舷");
+    const singleRightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", "右 舷");
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
+```[cite: 2]
+
+---
+
+貼り付けてリロードした際、エラーが出ずこれまで通り座席表が表示されれば1番は完了です。問題なければ、次は2番（上限超過時の「船長了解」ダイアログ）の相談・確認に進みましょう。
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
