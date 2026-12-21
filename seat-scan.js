@@ -1627,7 +1627,7 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!s
           const arr = Array.isArray(seatArr) ? seatArr : [];
           const side = anchorSide(arr);
           for (let i = 0; i < addCount; i++) {
-            if (side === "head") arr.unshift(null);
+            if (side === "tail") arr.unshift(null);
             else arr.push(null);
           }
           return arr;
