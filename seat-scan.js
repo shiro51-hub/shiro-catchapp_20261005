@@ -1771,22 +1771,29 @@ function saveEdit() {
     found.guest.count = count;
     found.guest.note = note;
 
-    // すでに座席表に入っている席の位置は消さずに維持し、名前・人数・メモだけをそのまま更新する
+// すでに座席表に入っている席の位置は消さずに維持し、名前・人数・メモだけをそのまま更新する
     const orderedBoats = sortBoatsByStandardOrder(found.slot.boats || []);
     const assignedLocs = [];
     const shopLocs = [];
     orderedBoats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-      (b[sk] || []).forEach((c, idx) => {
+      const seatsArr = b[sk] || [];
+      const centerIdx = (seatsArr.length - 1) / 2;
+      seatsArr.forEach((c, idx) => {
         if (!c) return;
+        const distFromCenter = Math.abs(idx - centerIdx);
         if (c.type === "ASSIGNED" && String(c.guestId) === targetId) {
-          assignedLocs.push({ seats: b[sk], idx, cell: c });
+          assignedLocs.push({ seats: seatsArr, idx, distFromCenter, cell: c });
         } else if (isShopSeat(c) && String(c.holderId) === targetId) {
-          shopLocs.push({ seats: b[sk], idx, cell: c });
+          shopLocs.push({ seats: seatsArr, idx, distFromCenter, cell: c });
         }
       });
     }));
 
-    // 人数を減らした場合は後ろ側（オオドモ側）の余分な席だけを空席に戻し、残りの席は維持する
+    // 四隅（ミヨシ端・トモ端）を優先して残し、人数が減った場合は胴の間（真ん中）寄りから空席にする
+    const sortKeepEndsFirst = (a, b) => (b.distFromCenter - a.distFromCenter);
+    assignedLocs.sort(sortKeepEndsFirst);
+    shopLocs.sort(sortKeepEndsFirst);
+
     if (assignedLocs.length > count) {
       const toRemove = assignedLocs.slice(count);
       toRemove.forEach(loc => { loc.seats[loc.idx] = null; });
@@ -1799,7 +1806,7 @@ function saveEdit() {
       loc.cell.note = note;
     });
 
-    // 名前付き店取り枠が入っていた場合も同様に名前・人数を更新し、余分な後ろ側だけを解除する
+    // 名前付き店取り枠が入っていた場合も同様に四隅を残し、胴の間寄りから解除する
     if (shopLocs.length > count) {
       const toRemoveShop = shopLocs.slice(count);
       toRemoveShop.forEach(loc => { loc.seats[loc.idx] = null; });
@@ -1931,14 +1938,6 @@ async function onOcrFileSelected(inputEl) {
   if (!f) return;
   if (msg) msg.innerHTML = "";
 
-  const reader = new FileReader();
-  reader.onload = function (ev) {
-    if (ev && ev.target && ev.target.result) {
-      renderOcrDropZonePreview(ev.target.result);
-    }
-  };
-  reader.readAsDataURL(f);
-
   if (btn) {
     btn.disabled = false;
     btn.textContent = "この写真でAI解析を開始する";
@@ -1991,16 +1990,14 @@ async function runOcr() {
     }
 
     if (spinnerText) spinnerText.textContent = "画像を最適化しています...";
-    let b64, previewUrl;
-    try {
-      [b64, previewUrl] = await Promise.all([
-        new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); }),
-        createCompressedDataUrl(f)
-      ]);
-    } catch (imgErr) {
+    const previewUrl = await createCompressedDataUrl(f);
+    if (!previewUrl) {
       throw Object.assign(new Error("画像を読み込めませんでした。別の写真を選ぶか、撮影し直してください。"), { code: "IMAGE_ERROR" });
     }
-    if (previewUrl) renderOcrDropZonePreview(previewUrl);
+    const mimeMatch = previewUrl.match(/^data:([^;]+);base64,/);
+    const mimeType = mimeMatch ? mimeMatch[1] : (f.type || "image/jpeg");
+    const b64 = previewUrl.split(",")[1];
+    renderOcrDropZonePreview(previewUrl);
 
     if (spinnerText) spinnerText.textContent = `AIで予約表を読み取っています...（${model}）`;
 
@@ -2023,7 +2020,7 @@ async function runOcr() {
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: f.type || "image/jpeg", data: b64 } }] }],
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: b64 } }] }],
         generationConfig: {
           response_mime_type: "application/json",
           temperature: 0
@@ -2205,18 +2202,12 @@ function forceScrollAllToTop(extraEl) {
   ];
   targets.forEach(el => {
     if (!el) return;
-    try { el.scrollTop = 0; } catch (e) {}
-    if (typeof el.querySelectorAll === "function") {
-      el.querySelectorAll("*").forEach(child => {
-        if (child && child.scrollTop > 0) {
-          try { child.scrollTop = 0; } catch (e) {}
-        }
-      });
-    }
+    try {
+      if (el.scrollTop > 0) el.scrollTop = 0;
+    } catch (e) {}
   });
   try { window.scrollTo(0, 0); } catch (e) {}
 }
-
 function openModal(id) {
   if (id === "setupModal") {
     refreshActiveModelDisplay();
