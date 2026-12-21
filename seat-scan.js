@@ -1055,10 +1055,16 @@ function ensureGuestCardGradientStyles() {
       border: 1px solid rgba(56, 189, 248, 0.65) !important;
       white-space: nowrap !important;
     }
-    #guestListModalBody .placed-accordion-body {
+   #guestListModalBody .placed-accordion-body {
       padding: 10px 8px 10px !important;
       background: rgba(10, 22, 42, 0.78) !important;
       border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
+    }
+    #guestListModalBody .placed-accordion-edit-wrap {
+      margin-bottom: 8px !important;
+    }
+    #guestListModalBody.is-edit-mode .placed-accordion-body .g-card-2col {
+      border-color: rgba(250, 204, 21, 0.65) !important;
     }
 
     /* 解析した予約表アコーディオン（.parsed-sheet-accordion）の枠線調整＆太字解除 */
@@ -1309,8 +1315,12 @@ function renderGuestListModal() {
       const placedPeopleTotal = placedList.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
       const isPlacedOpen = Boolean(state.placedGuestsOpen);
       const placedArrow = isPlacedOpen ? "▲ 閉じる" : "▼ 表示";
+      const placedEditBtnHtml = `<div class="placed-accordion-edit-wrap"><button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button></div>`;
+      const placedEditGuideHtml = state.guestEditMode
+        ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
+        : "";
       const placedInnerHtml = isPlacedOpen
-        ? `<div class="placed-accordion-body"><div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
+        ? `<div class="placed-accordion-body">${placedEditBtnHtml}${placedEditGuideHtml}<div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
         : "";
       placedAccordionHtml = `<div class="placed-guests-accordion"><button type="button" class="placed-accordion-trigger" onclick="togglePlacedGuestsAccordion()"><span>座席確定済（${placedList.length}組・${placedPeopleTotal}名）</span><span class="placed-accordion-badge">${placedArrow}</span></button>${placedInnerHtml}</div>`;
     }
