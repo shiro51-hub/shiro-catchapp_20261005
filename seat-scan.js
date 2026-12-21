@@ -1643,10 +1643,23 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
           }
           return arr;
         };
-        const addRight = Math.ceil(d / 2);
-        const addLeft = d - addRight;
-        b.rightSeats = appendByAnchor(b.rightSeats, addRight);
-        b.rightCap = b.rightSeats.length;
+        let curLeft = Array.isArray(b.leftSeats) ? b.leftSeats.length : (Number(b.leftCap) || 0);
+        let curRight = Array.isArray(b.rightSeats) ? b.rightSeats.length : (Number(b.rightCap) || 0);
+        let addLeft = 0;
+        let addRight = 0;
+        for (let i = 0; i < d; i++) {
+          if (curLeft < curRight) {
+            addLeft += 1;
+            curLeft += 1;
+          } else {
+            addRight += 1;
+            curRight += 1;
+          }
+        }
+        if (addRight > 0) {
+          b.rightSeats = appendByAnchor(b.rightSeats, addRight);
+          b.rightCap = b.rightSeats.length;
+        }
         if (addLeft > 0) {
           b.leftSeats = appendByAnchor(b.leftSeats, addLeft);
           b.leftCap = b.leftSeats.length;
