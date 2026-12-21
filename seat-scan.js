@@ -1789,16 +1789,66 @@ function saveEdit() {
       });
     }));
 
-    // 四隅（ミヨシ端・トモ端）を優先して残し、人数が減った場合は胴の間（真ん中）寄りから空席にする
-    const sortKeepEndsFirst = (a, b) => (b.distFromCenter - a.distFromCenter);
-    assignedLocs.sort(sortKeepEndsFirst);
-    shopLocs.sort(sortKeepEndsFirst);
+    // 連続した並びを絶対に崩さず、各並びの両端のうち胴の間（真ん中）に近い側から1席ずつ削る
+    const trimSeatsKeepContiguousAndEnds = (locs, targetCount) => {
+      if (locs.length <= targetCount) return locs;
+      const byArr = new Map();
+      locs.forEach(loc => {
+        if (!byArr.has(loc.seats)) byArr.set(loc.seats, []);
+        byArr.get(loc.seats).push(loc);
+      });
+      const runs = [];
+      byArr.forEach(arrLocs => {
+        arrLocs.sort((a, b) => a.idx - b.idx);
+        let current = [];
+        arrLocs.forEach(loc => {
+          if (current.length === 0 || loc.idx === current[current.length - 1].idx + 1) {
+            current.push(loc);
+          } else {
+            runs.push(current);
+            current = [loc];
+          }
+        });
+        if (current.length > 0) runs.push(current);
+      });
 
-    if (assignedLocs.length > count) {
-      const toRemove = assignedLocs.slice(count);
-      toRemove.forEach(loc => { loc.seats[loc.idx] = null; });
-    }
-    const keptAssigned = assignedLocs.slice(0, count);
+      let remaining = locs.length;
+      while (remaining > targetCount) {
+        let bestRun = null;
+        let bestIsTail = true;
+        let bestDist = Infinity;
+        let bestIdx = -1;
+
+        runs.forEach(run => {
+          if (run.length === 0) return;
+          const head = run[0];
+          if (head.distFromCenter < bestDist || (head.distFromCenter === bestDist && head.idx > bestIdx)) {
+            bestRun = run;
+            bestIsTail = false;
+            bestDist = head.distFromCenter;
+            bestIdx = head.idx;
+          }
+          if (run.length > 1) {
+            const tail = run[run.length - 1];
+            if (tail.distFromCenter < bestDist || (tail.distFromCenter === bestDist && tail.idx > bestIdx)) {
+              bestRun = run;
+              bestIsTail = true;
+              bestDist = tail.distFromCenter;
+              bestIdx = tail.idx;
+            }
+          }
+        });
+
+        if (!bestRun) break;
+        const removed = bestIsTail ? bestRun.pop() : bestRun.shift();
+        removed.seats[removed.idx] = null;
+        remaining -= 1;
+      }
+
+      return runs.flat();
+    };
+
+    const keptAssigned = trimSeatsKeepContiguousAndEnds(assignedLocs, count);
     keptAssigned.forEach(loc => {
       const hadSplitSuffix = /\(分\)$/.test(String(loc.cell.name || ""));
       loc.cell.name = hadSplitSuffix ? `${name}(分)` : name;
@@ -1806,17 +1856,12 @@ function saveEdit() {
       loc.cell.note = note;
     });
 
-    // 名前付き店取り枠が入っていた場合も同様に四隅を残し、胴の間寄りから解除する
-    if (shopLocs.length > count) {
-      const toRemoveShop = shopLocs.slice(count);
-      toRemoveShop.forEach(loc => { loc.seats[loc.idx] = null; });
-    }
-    const keptShop = shopLocs.slice(0, count);
+    // 名前付き店取り枠が入っていた場合も同様に並びを維持し、胴の間寄りの端から解除する
+    const keptShop = trimSeatsKeepContiguousAndEnds(shopLocs, count);
     keptShop.forEach(loc => {
       loc.cell.holderName = name;
       loc.cell.holderCount = count;
     });
-
    } else {
     const srcFish = found.fish;
     const srcSlot = found.slot;
