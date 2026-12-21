@@ -2195,6 +2195,7 @@ function showCustomConfirm(message, onOk) {
   const cancelBtn = document.getElementById("ymConfirmCancelBtn");
   const okBtn = document.getElementById("ymConfirmOkBtn");
 
+  backdrop.classList.remove("is-alert-only");
   msgEl.textContent = String(message || "");
   backdrop.classList.add("open");
 
@@ -4032,9 +4033,8 @@ function showCustomAlert(message, onOk) {
     backdrop.onclick = null;
   };
 
-  cancelBtn.onclick = null;
-  backdrop.onclick = null;
-  okBtn.onclick = () => {
+if (cancelBtn) cancelBtn.onclick = null;
+  backdrop.onclick = null;  okBtn.onclick = () => {
     closeDialog();
     if (typeof onOk === "function") onOk();
   };
@@ -5729,7 +5729,8 @@ menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed 
 
     const isUnknownFish = cur.fish === "不明" || cur.fish === "乗合";
     const hasOrigImg = Boolean(lastOcrImageDataUrl || state.ocrImage);
-    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
+    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main">const safeCurFish = String(cur.fish).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+      <button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${safeCurFish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
       const isC = isGuestCancelled(g);
       const isUnknownName = !isC && isBoardGuestNameUnknown(g);
       const isUnknownCnt = !isC && isBoardGuestCountUnknown(g);
@@ -5802,9 +5803,10 @@ menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed 
   shopBtn.innerHTML = `<span style="color:#ffea00;">●</span> SEAT`;
 
 let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
-  cur.boats.forEach(b => {
+ cur.boats.forEach(b => {
     const emp = b.leftSeats.filter(x => !x).length + b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
-    tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${b.name}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空${emp}</span></button>`;
+    const safeName = String(b.name).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${safeName}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空${emp}</span></button>`;
   });
   const oldTopBoatTabs = document.getElementById("boatTabs");
   if (oldTopBoatTabs) oldTopBoatTabs.innerHTML = "";
@@ -6068,7 +6070,8 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const fishPillsHtml = state.fishList.length > 1
       ? state.fishList.map(f => {
           const isAct = f === state.activeFish;
-          return `<button type="button" class="mid-fish-pill ${isAct ? "active" : ""}" onclick="switchFish('${f}')">${f}</button>`;
+          const safeFish = String(f).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+          return `<button type="button" class="mid-fish-pill ${isAct ? "active" : ""}" onclick="switchFish('${safeFish}')">${f}</button>`;
         }).join("")
       : `<span style="font-size:18px;font-weight:400;color:#ffffff;">${cur.fish}</span>`;
 
