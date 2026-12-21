@@ -1787,7 +1787,15 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
   });
 
   const sideLocs = (bySeats.get(seatsArr) || []).sort((a, b) => a.idx - b.idx);
-  const isEmptyOrAutoShopCell = (c) => !c || c.type === "EMPTY" || (isShopSeat(c) && !c.holderId);
+  const existingIndices = sideLocs.map(l => l.idx);
+  const minIdx = existingIndices[0];
+  const maxIdx = existingIndices[existingIndices.length - 1];
+  const isAvailableForGuest = (c) =>
+    !c ||
+    c.type === "EMPTY" ||
+    (c.type === "ASSIGNED" && String(c.guestId) === String(targetId)) ||
+    (isShopSeat(c) && !c.holderId);
+
   const makeCell = (templateCell) => {
     const hadSplitSuffix = /\(分\)$/.test(String(templateCell.name || ""));
     return {
@@ -1800,70 +1808,32 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
     };
   };
 
-  // 途中に空席や自動枠が挟まっている場合は、まずその区間を連続ブロックに詰める
-  let minIdx = sideLocs[0].idx;
-  let maxIdx = sideLocs[sideLocs.length - 1].idx;
-  const currentSet = new Set(sideLocs.map(l => l.idx));
-  const spanLen = maxIdx - minIdx + 1;
-
-  if (spanLen <= count && spanLen > sideLocs.length) {
-    for (let i = minIdx; i <= maxIdx; i++) {
-      if (!currentSet.has(i) && isEmptyOrAutoShopCell(seatsArr[i])) {
-        seatsArr[i] = makeCell(baseLoc.cell);
-        currentSet.add(i);
+  // 既存の確定席をすべて含む「長さ count の連続区間」を探索（艫＝末尾寄りを優先）
+  const candidates = [];
+  for (let start = seatsArr.length - count; start >= 0; start--) {
+    const end = start + count - 1;
+    if (start > minIdx || end < maxIdx) continue;
+    let ok = true;
+    for (let i = start; i <= end; i++) {
+      if (!isAvailableForGuest(seatsArr[i])) {
+        ok = false;
+        break;
       }
     }
+    if (ok) candidates.push({ start, end });
   }
 
-  let currentCount = 0;
-  orderedBoats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    (b[sk] || []).forEach(c => {
-      if (c && c.type === "ASSIGNED" && String(c.guestId) === String(targetId)) currentCount += 1;
-    });
-  }));
-  let need = count - currentCount;
-  if (need <= 0) return 0;
-
-  let headIdx = Math.min(...currentSet);
-  let tailIdx = Math.max(...currentSet);
-  const lastIdx = seatsArr.length - 1;
-  const centerIdx = lastIdx / 2;
-
-  // 艫（末尾側）に接しているなら艫側優先、ミヨ（先頭側）に接しているならミヨ側優先
-  const touchesTail = tailIdx === lastIdx;
-  const touchesHead = headIdx === 0;
-
-  let added = 0;
-  while (need > 0) {
-    const canHead = headIdx - 1 >= 0 && isEmptyOrAutoShopCell(seatsArr[headIdx - 1]);
-    const canTail = tailIdx + 1 <= lastIdx && isEmptyOrAutoShopCell(seatsArr[tailIdx + 1]);
-    if (!canHead && !canTail) break;
-
-    let pickIdx;
-    if (canHead && canTail) {
-      if (touchesTail && !touchesHead) {
-        pickIdx = tailIdx + 1;
-      } else if (touchesHead && !touchesTail) {
-        pickIdx = headIdx - 1;
-      } else {
-        const headDist = Math.abs((headIdx - 1) - centerIdx);
-        const tailDist = Math.abs((tailIdx + 1) - centerIdx);
-        pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
-      }
-    } else if (touchesTail && canHead && !canTail) {
-      pickIdx = headIdx - 1;
-    } else {
-      pickIdx = canTail ? (tailIdx + 1) : (headIdx - 1);
+  if (candidates.length > 0) {
+    const chosen = candidates[0];
+    const beforeCount = existingIndices.length;
+    for (let i = chosen.start; i <= chosen.end; i++) {
+      seatsArr[i] = makeCell(baseLoc.cell);
     }
-
-    seatsArr[pickIdx] = makeCell(baseLoc.cell);
-    if (pickIdx < headIdx) headIdx = pickIdx;
-    if (pickIdx > tailIdx) tailIdx = pickIdx;
-    need -= 1;
-    added += 1;
+    return Math.max(0, count - beforeCount);
   }
 
-  return added;
+  // 連続区間で取れない場合は、飛び石で勝手に伸ばさず既存席の維持にとどめる
+  return 0;
 }
 
 function saveEdit() {
