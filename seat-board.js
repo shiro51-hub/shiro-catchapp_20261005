@@ -1547,7 +1547,8 @@ let shopLongPressFired = false;
       #ymConfirmBackdrop.is-alert-only #ymConfirmCancelBtn {
         display: none !important;
       }
-      #ymAutoSeatBackdrop {
+      #ymAutoSeatBackdrop,
+      #ymAutoReduceBackdrop {
         position: fixed;
         inset: 0;
         background: rgba(2, 6, 23, 0.8);
@@ -1557,7 +1558,8 @@ let shopLongPressFired = false;
         padding: 16px;
         z-index: 99998;
       }
-      #ymAutoSeatBackdrop.open {
+      #ymAutoSeatBackdrop.open,
+      #ymAutoReduceBackdrop.open {
         display: flex;
       }
       .ym-autoseat-box {
@@ -4114,6 +4116,293 @@ function promptAutoAddSeatsIfDeficit(slot) {
     } else {
       toast(`${summaryStr} を追加しました`);
     }
+  };
+
+  manualBtn.onclick = () => {
+    closeDialog();
+    if (state.activeFish !== s.fish && state.fishData[s.fish]) {
+      state.activeFish = s.fish;
+    }
+    s.view = s.boats.length === 1 ? s.boats[0].name : "overview";
+    if (typeof closeModal === "function") {
+      closeModal("guestListModal");
+    }
+    save();
+    render();
+    toast(`「${s.fish}」の座席表に戻りました。各船の詳細から「座席 ＋ / −」で調整してください`);
+  };
+
+  renderPlanUi();
+  backdrop.classList.add("open");
+  return true;
+}
+
+function getAutoReduceBoatTieOrder(boatName) {
+  if (boatName === "31号船") return 0;
+  if (boatName === "32号船") return 1;
+  if (boatName === "27号船") return 2;
+  if (boatName === "25号船") return 3;
+  if (boatName === "智丸") return 4;
+  return 5;
+}
+
+function computeAutoSeatReduction(slot, selectedIndices, targetReduce) {
+  const boats = (slot && slot.boats) || [];
+  const items = boats.map((b, idx) => {
+    const leftArr = b.leftSeats || [];
+    const rightArr = b.rightSeats || [];
+    const curCap = leftArr.length + rightArr.length;
+    const fixedCount = leftArr.filter(c => isFixedSeatOccupant(c)).length
+      + rightArr.filter(c => isFixedSeatOccupant(c)).length;
+    const minCap = Math.max(1, fixedCount);
+    return {
+      idx,
+      name: b.name,
+      selected: selectedIndices.has(idx),
+      baseCap: curCap,
+      curCap,
+      reduceCount: 0,
+      stdMax: getBoatStdMax(b.name),
+      minCap
+    };
+  });
+
+  let remaining = Math.max(0, Number(targetReduce) || 0);
+
+  while (remaining > 0) {
+    const overStd = items.filter(it => it.selected && it.curCap > it.stdMax && it.curCap > it.minCap);
+    if (overStd.length > 0) {
+      overStd.sort((a, b) =>
+        ((b.curCap - b.stdMax) - (a.curCap - a.stdMax))
+        || (b.curCap - a.curCap)
+        || (getAutoReduceBoatTieOrder(a.name) - getAutoReduceBoatTieOrder(b.name))
+      );
+      overStd[0].curCap -= 1;
+      overStd[0].reduceCount += 1;
+      remaining -= 1;
+      continue;
+    }
+
+    const normal = items.filter(it => it.selected && it.curCap > it.minCap);
+    if (normal.length > 0) {
+      normal.sort((a, b) =>
+        (b.curCap - a.curCap)
+        || (getAutoReduceBoatTieOrder(a.name) - getAutoReduceBoatTieOrder(b.name))
+      );
+      normal[0].curCap -= 1;
+      normal[0].reduceCount += 1;
+      remaining -= 1;
+      continue;
+    }
+
+    break;
+  }
+
+  return { items, unallocated: remaining };
+}
+
+function findBestRemoveIndexPreservingEnds(arr) {
+  const len = arr.length;
+  const mid = (len - 1) / 2;
+  let bestPos = -1;
+  let bestScore = Infinity;
+
+  for (let pos = 0; pos < len; pos++) {
+    if (arr[pos] !== null) continue;
+    let score = 0;
+    if (pos === 0 || pos === len - 1) score += 500;
+    score += Math.abs(pos - mid);
+    if (score < bestScore) {
+      bestScore = score;
+      bestPos = pos;
+    }
+  }
+  return bestPos;
+}
+
+function removeOneSeatFromBoatSmart(boat) {
+  const lc = boat.leftSeats.length;
+  const rc = boat.rightSeats.length;
+  const canLeft = lc > 0 && !(lc === 1 && rc === 0) && boat.leftSeats.some(c => c === null);
+  const canRight = rc > 0 && !(rc === 1 && lc === 0) && boat.rightSeats.some(c => c === null);
+
+  let targetSk = null;
+  if (canLeft && canRight) {
+    if (lc > rc) {
+      targetSk = "leftSeats";
+    } else if (rc > lc) {
+      targetSk = "rightSeats";
+    } else {
+      targetSk = boat.name === "31号船" ? "leftSeats" : "rightSeats";
+    }
+  } else if (canLeft) {
+    targetSk = "leftSeats";
+  } else if (canRight) {
+    targetSk = "rightSeats";
+  }
+
+  if (!targetSk) return false;
+  const removeIdx = findBestRemoveIndexPreservingEnds(boat[targetSk]);
+  if (removeIdx < 0) return false;
+
+  boat[targetSk].splice(removeIdx, 1);
+  boat.leftCap = boat.leftSeats.length;
+  boat.rightCap = boat.rightSeats.length;
+  return true;
+}
+
+function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
+  const s = slot || getCur();
+  if (!s || s.step !== "seats" || !s.boats || s.boats.length === 0) return false;
+
+  const reqReduce = Math.max(0, Number(reducedCount) || 0);
+  if (reqReduce <= 0) return false;
+
+  const deficit = checkSlotSeatDeficit(s);
+  if (deficit.isShort || deficit.adjSeats <= 0) return false;
+
+  const targetReduce = Math.min(reqReduce, deficit.adjSeats);
+  if (targetReduce <= 0) return false;
+
+  const keepAdjCount = deficit.adjSeats - targetReduce;
+
+  let backdrop = document.getElementById("ymAutoReduceBackdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "ymAutoReduceBackdrop";
+    backdrop.innerHTML = `
+      <div class="ym-autoseat-box" role="dialog" aria-modal="true">
+        <div id="ymAutoReduceMsg" class="ym-autoseat-msg"></div>
+        <div class="ym-autoseat-sub">自動で席を減らす船を選んでください（元の調整用はそのまま残ります）</div>
+        <div id="ymAutoReduceList" class="ym-autoseat-list"></div>
+        <div id="ymAutoReduceWarn" class="ym-autoseat-warn" style="display:none;"></div>
+        <div class="ym-autoseat-actions">
+          <button type="button" id="ymAutoReduceExecBtn" class="ym-autoseat-btn primary">選択した船の席を自動で減らす</button>
+          <button type="button" id="ymAutoReduceKeepBtn" class="ym-autoseat-btn manual">減らさず調整用として残す</button>
+          <button type="button" id="ymAutoReduceManualBtn" class="ym-autoseat-btn manual">手動で調整する</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+  }
+
+  const msgEl = document.getElementById("ymAutoReduceMsg");
+  const listEl = document.getElementById("ymAutoReduceList");
+  const warnEl = document.getElementById("ymAutoReduceWarn");
+  const execBtn = document.getElementById("ymAutoReduceExecBtn");
+  const keepBtn = document.getElementById("ymAutoReduceKeepBtn");
+  const manualBtn = document.getElementById("ymAutoReduceManualBtn");
+
+  const selectedIndices = new Set(s.boats.map((_, idx) => idx));
+  msgEl.textContent = `【${s.fish}】の予約が ${targetReduce}名 減りました\n（設定 ${deficit.totalSeats}席 ／ 予約 ${deficit.totalGuests}名${keepAdjCount > 0 ? ` ／ 元の調整用 ${keepAdjCount}席` : ""}）`;
+
+  const renderPlanUi = () => {
+    const plan = computeAutoSeatReduction(s, selectedIndices, targetReduce);
+    listEl.innerHTML = plan.items.map(it => {
+      let planText = "";
+      let planCls = "ym-autoseat-plan";
+      if (!it.selected) {
+        planText = "対象外";
+        planCls += " is-zero";
+      } else if (it.reduceCount === 0) {
+        planText = it.curCap <= it.minCap ? "−0席（空席なし）" : "−0席";
+        planCls += " is-zero";
+      } else {
+        planText = `−${it.reduceCount}席 → 計${it.curCap}名`;
+      }
+      return `
+        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""}">
+          <span class="ym-autoseat-left">
+            <input type="checkbox" data-boat-idx="${it.idx}" ${it.selected ? "checked" : ""} />
+            <span>
+              <div class="ym-autoseat-name">${it.name}</div>
+              <div class="ym-autoseat-cap">現在 ${it.baseCap}席 ／ 基準上限 ${it.stdMax}名</div>
+            </span>
+          </span>
+          <span class="${planCls}">${planText}</span>
+        </label>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.onchange = () => {
+        const bIdx = Number(cb.dataset.boatIdx);
+        if (cb.checked) selectedIndices.add(bIdx);
+        else selectedIndices.delete(bIdx);
+        renderPlanUi();
+      };
+    });
+
+    if (selectedIndices.size === 0) {
+      warnEl.style.display = "block";
+      warnEl.textContent = "席を減らす船を1隻以上選択するか、下のボタンから選んでください。";
+      execBtn.disabled = true;
+    } else if (plan.unallocated > 0) {
+      warnEl.style.display = "block";
+      warnEl.textContent = `選択中の船に減らせる空席が足りないため、あと ${plan.unallocated}席 減らせません。他の船も選ぶか「手動で調整する」から調整してください。`;
+      execBtn.disabled = true;
+    } else {
+      warnEl.style.display = "none";
+      warnEl.textContent = "";
+      execBtn.disabled = false;
+    }
+  };
+
+  const closeDialog = () => {
+    backdrop.classList.remove("open");
+    execBtn.onclick = null;
+    keepBtn.onclick = null;
+    manualBtn.onclick = null;
+  };
+
+  execBtn.onclick = () => {
+    const plan = computeAutoSeatReduction(s, selectedIndices, targetReduce);
+    if (selectedIndices.size === 0 || plan.unallocated > 0) return;
+
+    const shouldRebalance = Boolean(hadAutoBefore) || countAutoPlacedShopBlocks(s) > 0;
+    const reducedSummaries = [];
+
+    pushUndo(`${s.fish} 減少分 ${targetReduce}席を自動減席`);
+    if (shouldRebalance) {
+      clearAutoPlacedShopBlocksInSlot(s);
+    }
+
+    plan.items.forEach(it => {
+      if (it.reduceCount <= 0) return;
+      const boat = s.boats[it.idx];
+      let removed = 0;
+      for (let k = 0; k < it.reduceCount; k++) {
+        if (removeOneSeatFromBoatSmart(boat)) removed += 1;
+      }
+      if (removed > 0) reducedSummaries.push(`${boat.name} -${removed}席`);
+    });
+
+    let rebalRes = null;
+    if (shouldRebalance) {
+      rebalRes = computeMultiShopPlacementOnSlot(s);
+    }
+
+    closeDialog();
+    save();
+    render();
+    const guestModal = document.getElementById("guestListModal");
+    if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+      renderGuestListModal();
+    }
+
+    const summaryStr = reducedSummaries.join("・");
+    if (rebalRes && !rebalRes.ok) {
+      toast(`${summaryStr} を減らしました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+    } else if (rebalRes && rebalRes.placedCount > 0) {
+      toast(`${summaryStr} を減らし、複数枠を自動再配置しました`);
+    } else {
+      toast(`${summaryStr} を減らしました`);
+    }
+  };
+
+  keepBtn.onclick = () => {
+    closeDialog();
+    toast("席数はそのまま調整用として残しました");
   };
 
   manualBtn.onclick = () => {
