@@ -1875,9 +1875,11 @@ function saveEdit() {
         note
       });
 
+      const isEmptySeatCell = (c) => !c || c.type === "EMPTY";
+
       while (need > 0) {
-        const canHead = headIdx - 1 >= 0 && seatsArr[headIdx - 1] === null;
-        const canTail = tailIdx + 1 < seatsArr.length && seatsArr[tailIdx + 1] === null;
+        const canHead = headIdx - 1 >= 0 && isEmptySeatCell(seatsArr[headIdx - 1]);
+        const canTail = tailIdx + 1 < seatsArr.length && isEmptySeatCell(seatsArr[tailIdx + 1]);
         if (!canHead && !canTail) break;
 
         let pickIdx;
