@@ -1747,7 +1747,6 @@ function clearAutoShopSeatsForExpansion(slot) {
     for (let i = 0; i < seatsArr.length; i++) {
       const c = seatsArr[i];
       if (!c) continue;
-      // 自動配置された仮置き枠（● SEAT かつ 名前なし）だけを一旦外す
       if (isShopSeat(c) && !c.holderId) {
         seatsArr[i] = null;
       }
@@ -1770,45 +1769,94 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
 
   if (assignedLocs.length === 0 || assignedLocs.length >= count) return 0;
 
-  let need = count - assignedLocs.length;
-  const baseLoc = assignedLocs[0];
-  const seatsArr = baseLoc.seats;
-  const centerIdx = (seatsArr.length - 1) / 2;
-
-  const sameSideIndices = assignedLocs
-    .filter(loc => loc.seats === seatsArr)
-    .map(loc => loc.idx)
-    .sort((a, b) => a - b);
-
-  let headIdx = sameSideIndices[0];
-  let tailIdx = sameSideIndices[sameSideIndices.length - 1];
-
-  const isEmptyOrAutoShopCell = (c) => !c || c.type === "EMPTY" || (isShopSeat(c) && !c.holderId);
-  let added = 0;
-
-  while (need > 0) {
-    const canHead = headIdx - 1 >= 0 && isEmptyOrAutoShopCell(seatsArr[headIdx - 1]);
-    const canTail = tailIdx + 1 < seatsArr.length && isEmptyOrAutoShopCell(seatsArr[tailIdx + 1]);
-    if (!canHead && !canTail) break;
-
-    let pickIdx;
-    if (canHead && canTail) {
-      const headDist = Math.abs((headIdx - 1) - centerIdx);
-      const tailDist = Math.abs((tailIdx + 1) - centerIdx);
-      pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
-    } else {
-      pickIdx = canHead ? (headIdx - 1) : (tailIdx + 1);
+  // 最も席数が多い舷を基準にする
+  const bySeats = new Map();
+  assignedLocs.forEach(loc => {
+    if (!bySeats.has(loc.seats)) bySeats.set(loc.seats, []);
+    bySeats.get(loc.seats).push(loc);
+  });
+  let seatsArr = assignedLocs[0].seats;
+  let baseLoc = assignedLocs[0];
+  let maxLen = 0;
+  bySeats.forEach((arr, sArr) => {
+    if (arr.length > maxLen) {
+      maxLen = arr.length;
+      seatsArr = sArr;
+      baseLoc = arr[0];
     }
+  });
 
-    const hadSplitSuffix = /\(分\)$/.test(String(baseLoc.cell.name || ""));
-    seatsArr[pickIdx] = {
-      ...baseLoc.cell,
+  const sideLocs = (bySeats.get(seatsArr) || []).sort((a, b) => a.idx - b.idx);
+  const isEmptyOrAutoShopCell = (c) => !c || c.type === "EMPTY" || (isShopSeat(c) && !c.holderId);
+  const makeCell = (templateCell) => {
+    const hadSplitSuffix = /\(分\)$/.test(String(templateCell.name || ""));
+    return {
+      ...templateCell,
       type: "ASSIGNED",
       guestId: String(targetId),
       name: hadSplitSuffix ? `${name}(分)` : name,
       count,
       note
     };
+  };
+
+  // 途中に空席や自動枠が挟まっている場合は、まずその区間を連続ブロックに詰める
+  let minIdx = sideLocs[0].idx;
+  let maxIdx = sideLocs[sideLocs.length - 1].idx;
+  const currentSet = new Set(sideLocs.map(l => l.idx));
+  const spanLen = maxIdx - minIdx + 1;
+
+  if (spanLen <= count && spanLen > sideLocs.length) {
+    for (let i = minIdx; i <= maxIdx; i++) {
+      if (!currentSet.has(i) && isEmptyOrAutoShopCell(seatsArr[i])) {
+        seatsArr[i] = makeCell(baseLoc.cell);
+        currentSet.add(i);
+      }
+    }
+  }
+
+  let currentCount = 0;
+  orderedBoats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    (b[sk] || []).forEach(c => {
+      if (c && c.type === "ASSIGNED" && String(c.guestId) === String(targetId)) currentCount += 1;
+    });
+  }));
+  let need = count - currentCount;
+  if (need <= 0) return 0;
+
+  let headIdx = Math.min(...currentSet);
+  let tailIdx = Math.max(...currentSet);
+  const lastIdx = seatsArr.length - 1;
+  const centerIdx = lastIdx / 2;
+
+  // 艫（末尾側）に接しているなら艫側優先、ミヨ（先頭側）に接しているならミヨ側優先
+  const touchesTail = tailIdx === lastIdx;
+  const touchesHead = headIdx === 0;
+
+  let added = 0;
+  while (need > 0) {
+    const canHead = headIdx - 1 >= 0 && isEmptyOrAutoShopCell(seatsArr[headIdx - 1]);
+    const canTail = tailIdx + 1 <= lastIdx && isEmptyOrAutoShopCell(seatsArr[tailIdx + 1]);
+    if (!canHead && !canTail) break;
+
+    let pickIdx;
+    if (canHead && canTail) {
+      if (touchesTail && !touchesHead) {
+        pickIdx = tailIdx + 1;
+      } else if (touchesHead && !touchesTail) {
+        pickIdx = headIdx - 1;
+      } else {
+        const headDist = Math.abs((headIdx - 1) - centerIdx);
+        const tailDist = Math.abs((tailIdx + 1) - centerIdx);
+        pickIdx = headDist <= tailDist ? (headIdx - 1) : (tailIdx + 1);
+      }
+    } else if (touchesTail && canHead && !canTail) {
+      pickIdx = headIdx - 1;
+    } else {
+      pickIdx = canTail ? (tailIdx + 1) : (headIdx - 1);
+    }
+
+    seatsArr[pickIdx] = makeCell(baseLoc.cell);
     if (pickIdx < headIdx) headIdx = pickIdx;
     if (pickIdx > tailIdx) tailIdx = pickIdx;
     need -= 1;
@@ -1996,7 +2044,8 @@ function saveEdit() {
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
     runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
   }
-}function delGuest() {
+}
+function delGuest() {
   const id = document.getElementById("editId").value;
   showCustomConfirm("この予約をリストから完全に削除しますか？", () => {
     state.guestEditMode = false;
