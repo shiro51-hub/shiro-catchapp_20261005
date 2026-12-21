@@ -4732,6 +4732,9 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
       const applyCustomPrivacySeat = (slotObj) => {
+        if (alreadyCnt === 0) {
+          clearMarksForGuestInSlot(slotObj, g.id);
+        }
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -5258,6 +5261,9 @@ function handleSeatClick(bIdx, sk, idx) {
       const applyCustomSingleSeat = (slotObj) => {
         hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
         hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
+        if (alreadyCnt === 0) {
+          clearMarksForGuestInSlot(slotObj, g.id);
+        }
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -5470,6 +5476,7 @@ function handleSeatClick(bIdx, sk, idx) {
       hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       removeGuestFromSlot(slotObj, g.id);
+      clearMarksForGuestInSlot(slotObj, g.id);
       const targetArr = slotObj.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
         targetArr[i] = {
