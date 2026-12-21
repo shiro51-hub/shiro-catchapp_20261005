@@ -7042,7 +7042,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const singleLeftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", "左 舷");
     const singleRightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", "右 舷");
     seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
-```[cite: 2]
+  }
 
 ---
 

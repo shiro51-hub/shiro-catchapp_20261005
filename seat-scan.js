@@ -1598,9 +1598,7 @@ function stepEdit(d) {
   inp.value = Math.min(15, Math.max(1, base + d));
 }
 
-function saveEdit() {
-  function saveEdit(skipSideCapConfirm = false) {
-  const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
+function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
   const name = normalizeParsedName(document.getElementById("editName").value.trim());
   const rawCnt = parseInt(document.getElementById("editCount").value, 10);
   if (!name || isNameUnknownValue(name, false)) {
