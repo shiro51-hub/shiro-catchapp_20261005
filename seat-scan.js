@@ -2000,7 +2000,6 @@ function saveEdit() {
   const checkSlot = state.fishData[nextFish];
   if (found.fish === nextFish && editCountDiff !== 0) {
     openSeatAdjustConfirmDialog(checkSlot, editCountDiff, `${name}様の人数変更`, (adjMsg) => {
-      // 増席ダイアログ完了後に空席ができた場合も、もう一度 ①自動枠を外す → ②確定客を広げる → ③複数枠を再配置する
       if (editCountDiff > 0) {
         clearAutoShopSeatsForExpansion(checkSlot);
         expandGuestAssignedContiguous(checkSlot, targetId, name, count, note);
@@ -2008,7 +2007,7 @@ function saveEdit() {
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       if (!alertIfSlotSeatDeficit(checkSlot)) {
-        runMultiShopRebalanceAndNotify(checkSlot, `${name}様の変更を保存しました。`, adjMsg);
+        toast(`${name}様の変更を保存しました。${adjMsg || ""}`);
       }
     });
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
