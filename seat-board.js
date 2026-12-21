@@ -1,8 +1,9 @@
 // ===== 【座席ボード・データ管理・32号船自動連携】seat-board.js =====
-const BOAT_LIST = globalThis.BOAT_LIST ?? (globalThis.BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"]);
-const PRESET_FISH = globalThis.PRESET_FISH ?? (globalThis.PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"]);
-const STORE_KEY = globalThis.STORE_KEY ?? (globalThis.STORE_KEY = "yamashitamaru_seat_flow_v18");
-const SHARED_32 = globalThis.SHARED_32 ?? (globalThis.SHARED_32 = "yamashitamaru_seat_32_export");
+const BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"];
+const PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"];
+const STORE_KEY = "yamashitamaru_seat_flow_v18";
+const SHARED_32 = "yamashitamaru_seat_32_export";
+
 let draftBoats = [];
 let uidCounter = 1;
 let lastOcrImageDataUrl = null;
