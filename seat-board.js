@@ -5592,7 +5592,7 @@ function handleSeatClick(bIdx, sk, idx) {
       };
 
       // 2名以上のグループで同舷配置の結果、片舷が基準（8名）を超えて9名以上になる場合は確認ダイアログを表示（別船へは逃がさない）
-      if (cnt >= 2 && projectedSideUsed >= 9) {
+      if (cnt >= 2 && projectedSideUsed >= 9 && typeof showCustomConfirm === "function") {
         showCustomConfirm(
           `${boat.name} の${sideLabel}が ${projectedSideUsed}名枠 になりますが、${g.name}様(${cnt}名)を並べて配置しますか？\n※左右バランスより並びを優先し、残りは2隻の合計人数バランスで再配置します。`,
           commitGroupPlacement
