@@ -4261,10 +4261,10 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
   const deficit = checkSlotSeatDeficit(s);
   if (deficit.isShort || deficit.adjSeats <= 0) return false;
 
-  const targetReduce = Math.min(reqReduce, deficit.adjSeats);
+  const targetReduce = deficit.adjSeats;
   if (targetReduce <= 0) return false;
 
-  const keepAdjCount = deficit.adjSeats - targetReduce;
+  const extraAdjCount = Math.max(0, targetReduce - reqReduce);
 
   let backdrop = document.getElementById("ymAutoReduceBackdrop");
   if (!backdrop) {
@@ -4273,7 +4273,7 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
     backdrop.innerHTML = `
       <div class="ym-autoseat-box" role="dialog" aria-modal="true">
         <div id="ymAutoReduceMsg" class="ym-autoseat-msg"></div>
-        <div class="ym-autoseat-sub">自動で席を減らす船を選んでください（元の調整用はそのまま残ります）</div>
+        <div class="ym-autoseat-sub">自動で席を減らす船を選んでください（調整用を含めた余剰分をまとめて減らします）</div>
         <div id="ymAutoReduceList" class="ym-autoseat-list"></div>
         <div id="ymAutoReduceWarn" class="ym-autoseat-warn" style="display:none;"></div>
         <div class="ym-autoseat-actions">
@@ -4294,7 +4294,7 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
   const manualBtn = document.getElementById("ymAutoReduceManualBtn");
 
   const selectedIndices = new Set(s.boats.map((_, idx) => idx));
-  msgEl.textContent = `【${s.fish}】の予約が ${targetReduce}名 減りました\n（設定 ${deficit.totalSeats}席 ／ 予約 ${deficit.totalGuests}名${keepAdjCount > 0 ? ` ／ 元の調整用 ${keepAdjCount}席` : ""}）`;
+  msgEl.textContent = `【${s.fish}】の予約が ${reqReduce}名 減りました${extraAdjCount > 0 ? `（調整用含め計 ${targetReduce}席 余剰）` : ""}\n（設定 ${deficit.totalSeats}席 ／ 予約 ${deficit.totalGuests}名）`;
 
   const renderPlanUi = () => {
     const plan = computeAutoSeatReduction(s, selectedIndices, targetReduce);
