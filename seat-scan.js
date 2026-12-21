@@ -1609,19 +1609,26 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!s
     const changed = [];
     targetBoats.forEach(b => {
       const d = plan[b.name] || 0;
-      if (d !== 0 && typeof applySeatDeltaToBoat === "function") {
+      if (d > 0) {
+        b.rightSeats = Array.isArray(b.rightSeats) ? b.rightSeats : [];
+        const addRight = Math.ceil(d / 2);
+        const addLeft = d - addRight;
+        for (let i = 0; i < addRight; i++) b.rightSeats.push(null);
+        b.rightCap = b.rightSeats.length;
+        if (addLeft > 0) {
+          b.leftSeats = Array.isArray(b.leftSeats) ? b.leftSeats : [];
+          for (let i = 0; i < addLeft; i++) b.leftSeats.push(null);
+          b.leftCap = b.leftSeats.length;
+        }
+        changed.push(`${b.name}+${d}`);
+      } else if (d < 0 && typeof applySeatDeltaToBoat === "function") {
         const applied = applySeatDeltaToBoat(b, d);
-        if (applied !== 0) changed.push(`${b.name}${applied > 0 ? `+${applied}` : applied}`);
+        if (applied !== 0) changed.push(`${b.name}${applied}`);
       }
     });
     closeDlg();
     const msg = changed.length > 0 ? `（席調整: ${changed.join("・")}）` : "（確定席の都合で調整できませんでした）";
     if (typeof onDone === "function") onDone(msg);
-  };
-
-  document.getElementById("ymSeatAdjSkipBtn").onclick = () => {
-    closeDlg();
-    if (typeof onDone === "function") onDone("");
   };
 }
 
