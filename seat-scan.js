@@ -2034,7 +2034,7 @@ function saveEdit() {
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       if (!alertIfSlotSeatDeficit(checkSlot)) {
-        toast(`${name}様の変更を保存しました。${adjMsg || ""}`);
+        runMultiShopRebalanceAndNotify(checkSlot, `${name}様の変更を保存しました。`, adjMsg);
       }
     });
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
