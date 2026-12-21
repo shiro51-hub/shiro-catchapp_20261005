@@ -1539,7 +1539,7 @@ function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
 }
 
 // 船選択＋「選んだ船に増やす／から減らす」「自動調整しない」の確認ダイアログを表示
-function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
+function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId = null) {  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
     if (typeof onDone === "function") onDone("");
     return;
   }
@@ -1610,18 +1610,27 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!s
     targetBoats.forEach(b => {
       const d = plan[b.name] || 0;
       if (d > 0) {
+        if (d > 0) {
         const anchorSide = (seatArr) => {
           if (!Array.isArray(seatArr) || seatArr.length === 0) return "tail";
-          let headHit = false;
-          let tailHit = false;
+          const idStr = targetId != null ? String(targetId) : null;
+          const indices = [];
           seatArr.forEach((c, i) => {
             if (!c || c.type !== "ASSIGNED") return;
-            if (i === 0) headHit = true;
-            if (i === seatArr.length - 1) tailHit = true;
+            if (idStr === null || String(c.guestId) === idStr) {
+              indices.push(i);
+            }
           });
-          if (tailHit && !headHit) return "tail";
+          if (indices.length === 0) return "tail";
+          const minIdx = indices[0];
+          const maxIdx = indices[indices.length - 1];
+          const headHit = minIdx === 0;
+          const tailHit = maxIdx === seatArr.length - 1;
           if (headHit && !tailHit) return "head";
-          return "tail";
+          if (tailHit && !headHit) return "tail";
+          const center = (minIdx + maxIdx) / 2;
+          const mid = (seatArr.length - 1) / 2;
+          return center <= mid ? "head" : "tail";
         };
         const appendByAnchor = (seatArr, addCount) => {
           const arr = Array.isArray(seatArr) ? seatArr : [];
@@ -1641,6 +1650,7 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!s
           b.leftCap = b.leftSeats.length;
         }
         changed.push(`${b.name}+${d}`);
+      }
       } else if (d < 0 && typeof applySeatDeltaToBoat === "function") {
         const applied = applySeatDeltaToBoat(b, d);
         if (applied !== 0) changed.push(`${b.name}${applied}`);
