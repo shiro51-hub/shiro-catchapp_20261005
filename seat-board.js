@@ -1,279 +1,9 @@
 // ===== 【座席ボード・データ管理・32号船自動連携】seat-board.js =====
 const BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"];
-const BOAT_BASE_CAPACITY = {
-  "31号船": 24,
-  "32号船": 24,
-  "27号船": 20,
-  "25号船": 18,
-  "智丸": 10
-};
 const PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"];
 const STORE_KEY = "yamashitamaru_seat_flow_v18";
 const SHARED_32 = "yamashitamaru_seat_32_export";
 
-function getBoatBaseCap(boatName) {
-  return BOAT_BASE_CAPACITY[boatName] || 20;
-}
-
-// 2つの席が「同じ確定グループ」または「同じ仮席取り枠」か判定
-function isSameOccupiedGroup(a, b) {
-  if (!a || !b) return false;
-  if (a.type === "ASSIGNED" && b.type === "ASSIGNED" && a.guestId && b.guestId) {
-    return String(a.guestId) === String(b.guestId);
-  }
-  if (isShopSeat(a) && isShopSeat(b)) {
-    if (a.holderId && b.holderId) return String(a.holderId) === String(b.holderId);
-    if (a.blockId && b.blockId) return String(a.blockId) === String(b.blockId);
-  }
-  return false;
-}
-
-// 末尾（トモ）が埋まっている場合、そのグループの先頭インデックスを返す（1番ミヨシは含めない）
-function findTrailingOccupiedGroupStart(seatsArr) {
-  const lastIdx = seatsArr.length - 1;
-  if (lastIdx <= 0) return -1;
-  const lastSeat = seatsArr[lastIdx];
-  if (lastSeat === null || lastSeat === undefined) return -1;
-
-  let startIdx = lastIdx;
-  while (startIdx > 1) {
-    const prev = seatsArr[startIdx - 1];
-    if (prev !== null && prev !== undefined && isSameOccupiedGroup(prev, lastSeat)) {
-      startIdx--;
-    } else {
-      break;
-    }
-  }
-  return startIdx;
-}
-
-// ミヨシ（1番）とトモ（最後尾）を絶対キープしたまま、1席「胴の間」に増やす
-function insertSeatKeepEnds(seatsArr) {
-  // 最後尾が空席（null）なら、そのまま末尾に足してもトモ確定客は動かない
-  if (seatsArr.length === 0 || seatsArr[seatsArr.length - 1] === null || seatsArr[seatsArr.length - 1] === undefined) {
-    seatsArr.push(null);
-    return seatsArr;
-  }
-  // 最後尾が埋まっている場合：そのグループの直前（胴の間）に空席を差し込み、トモを新しい最後尾へスライド
-  const groupStart = findTrailingOccupiedGroupStart(seatsArr);
-  const insertAt = groupStart > 0 ? groupStart : Math.max(1, seatsArr.length - 1);
-  seatsArr.splice(insertAt, 0, null);
-  return seatsArr;
-}
-
-// ミヨシ（1番）とトモ（最後尾）を絶対キープしたまま、胴の間の空席（null）を1席減らす
-function removeSeatKeepEnds(seatsArr) {
-  if (seatsArr.length <= 1) return false;
-  const lastIdx = seatsArr.length - 1;
-
-  // 最後尾が空席なら、そのまま末尾を1つ削る
-  if (seatsArr[lastIdx] === null || seatsArr[lastIdx] === undefined) {
-    seatsArr.pop();
-    return true;
-  }
-  // 最後尾が埋まっている場合：その手前（胴の間）の空席を探して削り、トモを1つ前へ詰める
-  const groupStart = findTrailingOccupiedGroupStart(seatsArr);
-  const searchEnd = groupStart > 0 ? groupStart - 1 : lastIdx - 1;
-  for (let i = searchEnd; i >= 1; i--) {
-    if (seatsArr[i] === null || seatsArr[i] === undefined) {
-      seatsArr.splice(i, 1);
-      return true;
-    }
-  }
-  // 胴の間に空席がない場合は安全のため削除しない
-  return false;
-}
-
-// 大型船（31号船・32号船）かどうかの判定
-function isLargeBoat(boatName) {
-  return String(boatName || "").includes("31") || String(boatName || "").includes("32");
-}
-
-/**
- * 1つの席データから「使用中の枠（通常予約・●SEAT・荷物・仮配置TMP）」かどうかを判定
- */
-function isOccupiedSeatSlot(seat) {
-  return seat !== null && seat !== undefined;
-}
-
-/**
- * 1隻分の左右の合計枠数（通常予約＋●SEAT＋荷物）と左右差を返す
- */
-function getBoatSideCounts(boat) {
-  const leftSeats = Array.isArray(boat?.leftSeats) ? boat.leftSeats : [];
-  const rightSeats = Array.isArray(boat?.rightSeats) ? boat.rightSeats : [];
-  const leftUsed = leftSeats.filter(isOccupiedSeatSlot).length;
-  const rightUsed = rightSeats.filter(isOccupiedSeatSlot).length;
-  return {
-    leftUsed,
-    rightUsed,
-    totalUsed: leftUsed + rightUsed,
-    diff: Math.abs(leftUsed - rightUsed),
-    baseCap: getBoatBaseCap(boat?.name)
-  };
-}
-
-/**
- * 左右差が1以内（偶数なら0、奇数なら1）に収まっているか判定
- */
-function isBalancedDiff(leftCount, rightCount) {
-  return Math.abs(leftCount - rightCount) <= 1;
-}
-
-/**
- * 2隻（31号船・32号船）の合計人数（確定＋手動仮置き＋自動仮置き）を返す
- */
-function getBoatTotalOccupied(boat) {
-  const l = Array.isArray(boat?.leftSeats) ? boat.leftSeats.filter(isOccupiedSeatSlot).length : 0;
-  const r = Array.isArray(boat?.rightSeats) ? boat.rightSeats.filter(isOccupiedSeatSlot).length : 0;
-  return l + r;
-}
-
-/**
- * 31号船・32号船の2隻運航時に、追加人数 addCount を入れた後のバランス評価用スコアを返す
- * 奇数端数は31号船を少なく（32号船を多く）する
- */
-function calcTwoBoatBalancePenalty(boatsArr, targetBoatIdx, addCount) {
-  const idx31 = boatsArr.findIndex(b => String(b?.name || "").includes("31"));
-  const idx32 = boatsArr.findIndex(b => String(b?.name || "").includes("32"));
-  if (idx31 === -1 || idx32 === -1) return 0;
-  if (targetBoatIdx !== idx31 && targetBoatIdx !== idx32) return 0;
-
-  const tot31 = getBoatTotalOccupied(boatsArr[idx31]) + (targetBoatIdx === idx31 ? addCount : 0);
-  const tot32 = getBoatTotalOccupied(boatsArr[idx32]) + (targetBoatIdx === idx32 ? addCount : 0);
-  const diff = Math.abs(tot31 - tot32);
-
-  let penalty = diff * 25000;
-  // 奇数差（1人余り）のときは 31号船 <= 32号船 を優遇し、31号船が過多になる方向へペナルティ
-  if (diff === 1 && tot31 > tot32) {
-    penalty += 15000;
-  }
-  return penalty;
-}
-// 船ごとの通常定員（目安）に対する埋まり率（％）が均等になるよう増減配分を計算
-// ※通常定員を超過する追加時は、小さい船を増やさず大型船（31号船・32号船）へ優先割り振り
-function calcProportionalSeatDelta(boats, delta) {
-  const plan = {};
-  (boats || []).forEach(b => { plan[b.name] = 0; });
-  if (!boats || !boats.length || delta === 0) return plan;
-  const isAdd = delta > 0;
-  const steps = Math.abs(delta);
-
-  for (let i = 0; i < steps; i++) {
-    let candidates = boats.filter(b => {
-      const currentTotal = (b.leftSeats ? b.leftSeats.length : (b.leftCap || 0))
-        + (b.rightSeats ? b.rightSeats.length : (b.rightCap || 0))
-        + plan[b.name];
-      if (isAdd && currentTotal >= 30) return false; // 物理的上限（片舷15席＝30名）のみガード
-      if (!isAdd && currentTotal <= 0) return false;
-      return true;
-    });
-
-    if (!candidates.length) break;
-
-    if (isAdd) {
-      // ① まず「通常定員（目安）未満」で余裕がある船があるか確認
-      const underBase = candidates.filter(b => {
-        const currentTotal = (b.leftSeats ? b.leftSeats.length : (b.leftCap || 0))
-          + (b.rightSeats ? b.rightSeats.length : (b.rightCap || 0))
-          + plan[b.name];
-        return currentTotal < getBoatBaseCap(b.name);
-      });
-
-      if (underBase.length > 0) {
-        candidates = underBase;
-      } else {
-        // ② 全船が通常定員に達している（超過）場合：
-        //    小さい船（27/25/智丸）は増やさず、大型船（31号船・32号船）だけを候補にする
-        const largeBoats = candidates.filter(b => isLargeBoat(b.name));
-        if (largeBoats.length > 0) {
-          candidates = largeBoats;
-        }
-      }
-    }
-
-    let target = null;
-    let bestScore = isAdd ? Infinity : -Infinity;
-
-    for (const b of candidates) {
-      const base = getBoatBaseCap(b.name);
-      const currentTotal = (b.leftSeats ? b.leftSeats.length : (b.leftCap || 0))
-        + (b.rightSeats ? b.rightSeats.length : (b.rightCap || 0))
-        + plan[b.name];
-      const ratio = currentTotal / base;
-
-      const is31 = String(b.name || "").includes("31");
-      if (isAdd) {
-        const tieBreakBetter =
-          !target ||
-          ratio < bestScore ||
-          (ratio === bestScore && !is31 && String(target.name || "").includes("31")) ||
-          (ratio === bestScore && is31 === String(target.name || "").includes("31") && base > getBoatBaseCap(target.name));
-        if (tieBreakBetter) {
-          bestScore = ratio;
-          target = b;
-        }
-      } else {
-        const tieBreakBetter =
-          !target ||
-          ratio > bestScore ||
-          (ratio === bestScore && is31 && !String(target.name || "").includes("31")) ||
-          (ratio === bestScore && is31 === String(target.name || "").includes("31") && base < getBoatBaseCap(target.name));
-        if (tieBreakBetter) {
-          bestScore = ratio;
-          target = b;
-        }
-      }
-    }
-
-    if (!target) break;
-    plan[target.name] += isAdd ? 1 : -1;
-  }
-  return plan;
-}
-
-// 1隻に対して増減数 delta を適用（ミヨシ・トモ絶対キープ／端数はできる限り左舷を少なくする）
-function applySeatDeltaToBoat(boat, delta) {
-  if (!boat || !delta) return 0;
-  const isAdd = delta > 0;
-  const steps = Math.abs(delta);
-  let applied = 0;
-
-  for (let i = 0; i < steps; i++) {
-    const leftLen = boat.leftSeats.length;
-    const rightLen = boat.rightSeats.length;
-
-    if (isAdd) {
-      // 左右同じ時は「右舷」を優先して増やす（結果として奇数時は左舷が1席少なくなる）
-      const preferRight = rightLen <= leftLen;
-      if (preferRight && rightLen < 15) {
-        insertSeatKeepEnds(boat.rightSeats);
-        applied++;
-      } else if (leftLen < 15) {
-        insertSeatKeepEnds(boat.leftSeats);
-        applied++;
-      } else if (rightLen < 15) {
-        insertSeatKeepEnds(boat.rightSeats);
-        applied++;
-      }
-    } else {
-      // 左右同じ時は「左舷」を優先して減らす（無理な場合は右舷へ）
-      const preferLeft = leftLen >= rightLen;
-      let removed = false;
-      if (preferLeft) {
-        removed = removeSeatKeepEnds(boat.leftSeats);
-        if (!removed) removed = removeSeatKeepEnds(boat.rightSeats);
-      } else {
-        removed = removeSeatKeepEnds(boat.rightSeats);
-        if (!removed) removed = removeSeatKeepEnds(boat.leftSeats);
-      }
-      if (removed) applied--;
-    }
-    boat.leftCap = boat.leftSeats.length;
-    boat.rightCap = boat.rightSeats.length;
-  }
-  return applied;
-}
 let draftBoats = [];
 let uidCounter = 1;
 let lastOcrImageDataUrl = null;
@@ -378,30 +108,6 @@ let shopLongPressFired = false;
         background: rgba(15, 23, 42, 0.85) !important;
         color: #e2e8f0 !important;
         border: 1px solid rgba(148, 163, 184, 0.75) !important;
-        transition: box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease !important;
-      }
-      @keyframes ymUndoPulse {
-        0%   { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.85); border-color: #7dd3fc; background: #1e3a8a; }
-        50%  { box-shadow: 0 0 14px 3px rgba(56, 189, 248, 0.7); border-color: #bae6fd; background: #1d4ed8; }
-        100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
-      }
-      #undoBtn.is-just-pushed {
-        animation: ymUndoPulse 1.1s ease-out !important;
-      }
-      #toast .toast-undo-btn {
-        display: inline-flex;
-        align-items: center;
-        margin-left: 10px;
-        padding: 4px 12px;
-        font-size: 16px;
-        font-weight: 400;
-        color: #ffffff;
-        background: #1d4ed8;
-        border: 1.5px solid #93c5fd;
-        border-radius: 999px;
-        cursor: pointer;
-        vertical-align: middle;
-        white-space: nowrap;
       }
       /* 「メニュー ▲/▼」ボタン：開閉どちらの配置でも横幅を統一（104px固定） */
       #menuToggleBtn,
@@ -1521,23 +1227,20 @@ let shopLongPressFired = false;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
       }
-      /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める（文字サイズは維持） */
+      /* 枠からはみ出る1マスのみ自動適用：ステップ① 席番号のすぐ右隣まで一番左に詰める */
       .seat.is-overflow-left {
-        gap: 0px !important;
-        padding-left: 2px !important;
-        padding-right: 2px !important;
+        gap: 1px !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
       }
       .seat.is-overflow-left .s-pos {
-        width: 14px !important;
-        min-width: 14px !important;
-        flex: 0 0 14px !important;
-        font-size: 15px !important;
+        width: 19px !important;
+        min-width: 19px !important;
+        flex: 0 0 19px !important;
       }
       .seat.is-overflow-left .s-main-col {
         align-items: flex-start !important;
         text-align: left !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
       }
       .seat.is-overflow-left .s-name,
       .seat.is-overflow-left .s-shop-line {
@@ -1545,13 +1248,6 @@ let shopLongPressFired = false;
         text-align: left !important;
         padding: 0 !important;
         text-overflow: clip !important;
-      }
-      /* ステップ② 文字の大きさ・高さは維持し、文字間隔だけをわずかに詰める */
-      .seat.is-overflow-tight .s-name,
-      .seat.is-overflow-tight .s-shop-line,
-      .mini-seat.is-overflow-tight > span:last-child,
-      .mini-seat.is-overflow-tight .m-shop-line {
-        letter-spacing: -0.05em !important;
       }
       .seat.is-overflow-left .shop-dot-mark,
       .seat.is-overflow-left .bag-dot-mark {
@@ -2446,11 +2142,9 @@ function checkAndPromptReassignAfterBagDecrease(slot, oldSize, newSize) {
     return cnt === oldSize && countAssignedSeatsForGuestInSlot(slot, g.id) < cnt;
   });
   if (hasUnplacedMatchingParty) return;
-  const detail = newSize > 1
+  const detail = newSize > 0
     ? `${oldSize}人分の荷物が残り ${newSize}人分 になりました。`
-    : (newSize === 1
-        ? `${oldSize}人分の荷物が残り 1人分（通常荷物）に変わりました。`
-        : `${oldSize}人分の荷物が解除されました。`);
+    : `${oldSize}人分の荷物が解除されました。`;
   showCustomConfirm(
     `${detail}\nこれまでの自動配置と合わなくなる可能性があります。再度、自動配置を行いますか？`,
     () => { runAutoPlaceMultiShopBlocks(true); }
@@ -2776,21 +2470,10 @@ function captureSnapshot(label) {
   };
 }
 
-let _lastUndoPushTime = 0;
-
 function pushUndo(actionLabel) {
   undoStack.push(captureSnapshot(actionLabel));
   if (undoStack.length > 25) undoStack.shift();
   redoStack = [];
-  _lastUndoPushTime = Date.now();
-  const undoBtn = typeof document !== "undefined" ? document.getElementById("undoBtn") : null;
-  if (undoBtn) {
-    undoBtn.classList.remove("is-just-pushed");
-    void undoBtn.offsetWidth;
-    undoBtn.classList.add("is-just-pushed");
-    clearTimeout(undoBtn._pulseTm);
-    undoBtn._pulseTm = setTimeout(() => undoBtn.classList.remove("is-just-pushed"), 1150);
-  }
 }
 
 function undoLastAction() {
@@ -3562,21 +3245,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           const exactFitGap = (beforeRun === 0 && afterRun === 0);
           const createsLonelySingle = (beforeRun === 1 ? 1 : 0) + (afterRun === 1 ? 1 : 0);
 
-         // 6連などの連続配置は左右差よりも同船・同舷の連続性＋2隻トータルバランスを優先
-          const sideCounts = getBoatSideCounts(b);
-          const nextLeft = sk === "leftSeats" ? sideCounts.leftUsed + sz : sideCounts.leftUsed;
-          const nextRight = sk === "rightSeats" ? sideCounts.rightUsed + sz : sideCounts.rightUsed;
-          const afterDiff = Math.abs(nextLeft - nextRight);
-          const nextSideLen = sk === "leftSeats" ? nextLeft : nextRight;
-          const isSideOverflow = nextSideLen > 8;
-
           let score = 0;
-          // 2隻トータルバランス（奇数端数は31号船を少なく）
-          score += calcTwoBoatBalancePenalty(boatsArr, bIdx, sz);
-          // 片舷超過（9〜10人等）は許容するが、基準内よりはわずかに後ろに回す
-          if (isSideOverflow) score += 3000 + (nextSideLen - 8) * 1200;
-          // 左右差は参考程度に抑え、6連を潰さない
-          if (afterDiff > 2) score += (afterDiff - 2) * 800;
           if (!exactFitGap) score += 2500;
           score += createsLonelySingle * 1800;
           if (touchesOodomo) score += 80000;
@@ -3585,7 +3254,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           score += occRatio * 800;
           score += touchesMiyoshi ? 0 : (st * 15);
 
-          candidates.push({ bIdx, sk, st, sz, score, afterDiff, isSideOverflow, nextSideLen });
+          candidates.push({ bIdx, sk, st, sz, score });
         }
       });
     });
@@ -3613,13 +3282,6 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
     const dfs = (idx) => {
       if (idx >= groupSizes.length) {
-        // 全船とも左右の合計枠数（通常予約＋●SEAT＋荷物）の差が1以内であることを確認
-        const allBalanced = workBoats.every(wb => {
-          const sc = getBoatSideCounts(wb);
-          return isBalancedDiff(sc.leftUsed, sc.rightUsed);
-        });
-        if (!allBalanced) return false;
-
         if (enforceSingleReserve && effectiveSingleReserve > 0) {
           if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
         }
@@ -3635,9 +3297,8 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
 
       for (const c of cands) {
         if (prev) {
-          const skOrder = (key) => (key === "leftSeats" ? 0 : 1);
           if (c.bIdx < prev.bIdx) continue;
-          if (c.bIdx === prev.bIdx && skOrder(c.sk) < skOrder(prev.sk)) continue;
+          if (c.bIdx === prev.bIdx && c.sk < prev.sk) continue;
           if (c.bIdx === prev.bIdx && c.sk === prev.sk && c.st <= prev.st) continue;
         }
         if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
@@ -4432,23 +4093,6 @@ function toast(msg, opt) {
   const t = document.getElementById("toast");
   if (!t) return;
   t.textContent = cleanedMsg;
-
-  const isJustPushed = (Date.now() - _lastUndoPushTime) < 1500;
-  const isUndoableMsg = /(?:解除|削除|自動配置|再配置|再度割り振り|移動しました|確定しました|配置しました)/.test(cleanedMsg);
-  if (isJustPushed && isUndoableMsg && undoStack.length > 0) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "toast-undo-btn";
-    btn.textContent = "↩ 戻す";
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      t.style.display = "none";
-      clearTimeout(t._tm);
-      undoLastAction();
-    };
-    t.appendChild(btn);
-  }
-
   t.style.display = "block";
   clearTimeout(t._tm);
   t._tm = setTimeout(() => { t.style.display = "none"; }, level.duration);
@@ -4767,9 +4411,6 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
       const applyCustomPrivacySeat = (slotObj) => {
-        if (alreadyCnt === 0) {
-          clearMarksForGuestInSlot(slotObj, g.id);
-        }
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -4848,15 +4489,10 @@ function handleSeatClick(bIdx, sk, idx) {
               };
             });
           });
-          const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-          if (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0) {
-            computeMultiShopPlacementOnSlot(curSlot);
-          }
           selectGuestForSeatAssignment(null);
           save();
           render();
-          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました${cleanedNote}`);
+          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
           return;
         }
       }
@@ -5296,9 +4932,6 @@ function handleSeatClick(bIdx, sk, idx) {
       const applyCustomSingleSeat = (slotObj) => {
         hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
         hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
-        if (alreadyCnt === 0) {
-          clearMarksForGuestInSlot(slotObj, g.id);
-        }
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -5420,15 +5053,10 @@ function handleSeatClick(bIdx, sk, idx) {
                 };
               });
             });
-            const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-            if (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0) {
-              computeMultiShopPlacementOnSlot(curSlot);
-            }
             selectGuestForSeatAssignment(null);
             save();
             render();
-            const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました${cleanedNote}`);
+            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました`);
             return;
           }
         }
@@ -5511,7 +5139,6 @@ function handleSeatClick(bIdx, sk, idx) {
       hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       removeGuestFromSlot(slotObj, g.id);
-      clearMarksForGuestInSlot(slotObj, g.id);
       const targetArr = slotObj.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
         targetArr[i] = {
@@ -5544,63 +5171,45 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       }
 
-      const targetSideSeats = curSlot.boats[bIdx][sk] || [];
-      const currentSideUsed = targetSideSeats.filter(isOccupiedSeatSlot).length;
-      const projectedSideUsed = currentSideUsed + cnt;
+      pushUndo(`${g.name}様の配置`);
+      applyGroupPlacementToSlot(curSlot);
 
-      const commitGroupPlacement = () => {
-        pushUndo(`${g.name}様の配置`);
-        clearMarksForGuestInSlot(curSlot, g.id);
-        applyGroupPlacementToSlot(curSlot);
-
-        const decreasedSummaries = [];
-        affectedBagGroups.forEach((oldSize, grpId) => {
-          if (oldSize > 1) {
-            const newSize = recalculateBagGroupCount(curSlot, grpId);
-            decreasedSummaries.push({ oldSize, newSize });
-          }
-        });
-
-        const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-        let rebalRes = null;
-        if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
-          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      const decreasedSummaries = [];
+      affectedBagGroups.forEach((oldSize, grpId) => {
+        if (oldSize > 1) {
+          const newSize = recalculateBagGroupCount(curSlot, grpId);
+          decreasedSummaries.push({ oldSize, newSize });
         }
-        selectGuestForSeatAssignment(null);
-        save();
-        render();
-        const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
-        const sameSurnameNote = sameSurnameHit
-          ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
-          : "";
-        const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-        if (rebalRes && !rebalRes.ok) {
-          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
-        } else if (rebalRes && rebalRes.placedCount > 0) {
-          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
-        } else if (decreasedSummaries.length > 0) {
-          const s = decreasedSummaries[0];
-          toast(s.newSize > 0
-            ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
-            : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
-        } else {
-          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
-        }
-        decreasedSummaries.forEach(s => {
-          checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
-        });
-      };
+      });
 
-      // 2名以上のグループで同舷配置の結果、片舷が基準（8名）を超えて9名以上になる場合は確認ダイアログを表示（別船へは逃がさない）
-      if (cnt >= 2 && projectedSideUsed >= 9 && typeof showCustomConfirm === "function") {
-        showCustomConfirm(
-          `${boat.name} の${sideLabel}が ${projectedSideUsed}名枠 になりますが、${g.name}様(${cnt}名)を並べて配置しますか？\n※左右バランスより並びを優先し、残りは2隻の合計人数バランスで再配置します。`,
-          commitGroupPlacement
-        );
-        return;
+      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+      let rebalRes = null;
+      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
-
-      commitGroupPlacement();
+      selectGuestForSeatAssignment(null);
+      save();
+      render();
+      const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
+      const sameSurnameNote = sameSurnameHit
+        ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
+        : "";
+      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+      if (rebalRes && !rebalRes.ok) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
+      } else if (rebalRes && rebalRes.placedCount > 0) {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
+      } else if (decreasedSummaries.length > 0) {
+        const s = decreasedSummaries[0];
+        toast(s.newSize > 0
+          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
+          : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
+      } else {
+        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
+      }
+      decreasedSummaries.forEach(s => {
+        checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
+      });
     };
 
   if (hitManualBlocks.length > 0) {
@@ -5777,28 +5386,23 @@ function changeCap(bIdx, side, d) {
     if (otherCap <= 0) { toast("左右の両方を0にはできません"); return; }
   }
   if (d < 0) {
-    const steps = Math.abs(d);
-    const workSeats = [...(b[sk] || [])];
-    for (let i = 0; i < steps; i++) {
-      if (!removeSeatKeepEnds(workSeats)) {
-        const occupiedCount = workSeats.filter(c => c !== null).length;
-        toast(`${b.name} ${sideLabel}には確定済み・● SEAT・荷物が${occupiedCount}席入っているため減らせません`);
-        return;
-      }
+    const shrinkRes = shrinkSeatsPreservingOccupied(b[sk], nxt);
+    if (!shrinkRes.ok) {
+      toast(`${b.name} ${sideLabel}には確定済み・● SEAT・荷物が${shrinkRes.occupiedCount}席入っているため減らせません`);
+      return;
     }
     pushUndo(`${b.name}の人数変更`);
-    b[sk] = workSeats;
-    b[k] = b[sk].length;
+    b[k] = nxt;
+    b[sk] = shrinkRes.seats;
     save(); render();
     return;
   }
   pushUndo(`${b.name}の人数変更`);
-  for (let i = 0; i < d; i++) {
-    insertSeatKeepEnds(b[sk]);
-  }
-  b[k] = b[sk].length;
+  b[k] = nxt;
+  while (b[sk].length < nxt) b[sk].push(null);
   save(); render();
 }
+
 function swapCaps(bIdx) {
   const cur = getCur(), b = cur.boats[bIdx];
   const nextLeftCap = Number(b.rightCap);
@@ -5985,16 +5589,9 @@ function fitOverflowingSeatCells(container) {
     const textContent = (target.textContent || "").trim();
     if (!textContent || textContent === "空" || textContent === "空席") return;
 
-    // 前回の縮小・詰めスタイルがあれば一旦リセットして素の状態で判定する
-    const hadOverflowStyle = cell.classList.contains("is-overflow-left") || cell.classList.contains("is-overflow-tight") || Boolean(target.style.fontSize);
-    if (hadOverflowStyle) {
-      cell.classList.remove("is-overflow-left");
-      cell.classList.remove("is-overflow-tight");
-      target.style.removeProperty("font-size");
-    }
-
-    // 4文字未満の短い表記（例：2名、荷物、佐藤 など）は枠からはみ出ないため重い実測をスキップ
-    if (textContent.length < 4) return;
+    // 前回の縮小スタイルがあれば一旦リセットして素の状態で判定する
+    cell.classList.remove("is-overflow-left");
+    target.style.removeProperty("font-size");
 
     // 箱(span/div)全体の幅ではなく、実際の文字(テキストノード)だけの実測幅と右端を測る
     const getActualTextRight = () => {
@@ -6018,30 +5615,22 @@ function fitOverflowingSeatCells(container) {
     const isOverflowing = () => {
       const cellRect = cell.getBoundingClientRect();
       if (!cellRect.width) return false;
-      if (target.scrollWidth > Math.floor(target.clientWidth) + 1) {
-        return true;
-      }
-      const rightMargin = isMini ? 4 : 3;
+      const rightMargin = isMini ? 5 : 4;
       const rightLimit = cellRect.right - rightMargin;
       const actualTextRight = getActualTextRight();
       if (actualTextRight > 0) {
         return actualTextRight > rightLimit;
       }
-      return false;
+      return target.scrollWidth > Math.ceil(target.clientWidth) + 1;
     };
 
     // はみ出ていない通常のマスは一切変更しない
     if (!isOverflowing()) return;
 
-    // ステップ①：まずその1マスだけ文字サイズは変えず、席番号のすぐ右隣まで一番左に詰める
+    // ステップ①：まずその1マスだけ席番号のすぐ右隣まで一番左に詰める
     cell.classList.add("is-overflow-left");
 
-    // ステップ②：まだはみ出る場合、文字の大きさは維持して文字間隔だけをわずかに詰める
-    if (isOverflowing()) {
-      cell.classList.add("is-overflow-tight");
-    }
-
-    // ステップ③：左詰め＋文字間隔詰めでも物理的に入りきらない場合のみ、最小限（0.5pxずつ）縮小する
+// ステップ②：一番左に詰めてもまだ枠からはみ出る場合のみ、その1マスだけフォントサイズを0.5pxずつ縮小する
     if (isOverflowing()) {
       const isExpandedMini = isMini && Boolean(cell.closest(".normal-fit-8"));
       let currentSize = parseFloat(window.getComputedStyle(target).fontSize) || ((isMini && !isExpandedMini) ? 17.5 : 21);
@@ -6057,7 +5646,6 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
   window._seatFitHooksInstalled = true;
   let lastViewportWidth = window.innerWidth;
   window.addEventListener("load", () => fitOverflowingSeatCells());
-  let resizeTimer = null;
   window.addEventListener("resize", () => {
     const activeEl = document.activeElement;
     const isInputFocused = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable);
@@ -6066,10 +5654,7 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
       return;
     }
     lastViewportWidth = currentWidth;
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (typeof render === "function") render();
-    }, 150);
+    if (typeof render === "function") render();
   });
   if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => fitOverflowingSeatCells()).catch(() => {});
