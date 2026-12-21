@@ -2041,12 +2041,16 @@ function saveEdit() {
         clearAutoShopSeatsForExpansion(checkSlot);
         expandGuestAssignedContiguous(checkSlot, targetId, name, count, note);
       }
-      save(); render();
+      save();
+      const isDeficit = alertIfSlotSeatDeficit(checkSlot);
+      runMultiShopRebalanceAndNotify(
+        checkSlot,
+        isDeficit ? `${name}様の変更を保存しました（要席数確認）。` : `${name}様の変更を保存しました。`,
+        adjMsg
+      );
+      render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-      if (!alertIfSlotSeatDeficit(checkSlot)) {
-        runMultiShopRebalanceAndNotify(checkSlot, `${name}様の変更を保存しました。`, adjMsg);
-      }
-    });
+    }, targetId);
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
     runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
   }
