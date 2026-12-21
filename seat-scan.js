@@ -1,15 +1,3 @@
-// ===== 【座席ボード・データ管理・32号船自動連携】seat-board.js =====
-const BOAT_LIST = globalThis.BOAT_LIST ?? (globalThis.BOAT_LIST = ["31号船", "32号船", "27号船", "25号船", "智丸"]);
-const PRESET_FISH = globalThis.PRESET_FISH ?? (globalThis.PRESET_FISH = ["カワハギ", "アジ", "アマダイ", "スミイカ", "カサゴ", "マゴチ", "乗合", "不明"]);
-const STORE_KEY = globalThis.STORE_KEY ?? (globalThis.STORE_KEY = "yamashitamaru_seat_flow_v18");
-const SHARED_32 = globalThis.SHARED_32 ?? (globalThis.SHARED_32 = "yamashitamaru_seat_32_export");
-let draftBoats = [];
-let uidCounter = 1;
-let lastOcrImageDataUrl = null;
-let undoStack = [];
-let redoStack = [];
-let shopLongPressTimer = null;
-let shopLongPressFired = false;
 
 // 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
