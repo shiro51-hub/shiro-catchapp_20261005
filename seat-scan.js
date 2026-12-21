@@ -1542,7 +1542,8 @@ function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
 }
 
 // 船選択＋「選んだ船に増やす／から減らす」「自動調整しない」の確認ダイアログを表示
-function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId = null) {  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
+function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId = null) {
+  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
     if (typeof onDone === "function") onDone("");
     return;
   }
@@ -1556,8 +1557,7 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
 
   const overlay = document.createElement("div");
   overlay.id = "ymSeatAdjustModal";
-  overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:16px;";
-
+  overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:16px;";
   const boatChecksHtml = slot.boats.map((b, i) => {
     const curTotal = (b.leftSeats ? b.leftSeats.length : (b.leftCap || 0)) + (b.rightSeats ? b.rightSeats.length : (b.rightCap || 0));
     const leftLen = b.leftSeats ? b.leftSeats.length : (b.leftCap || 0);
@@ -1687,16 +1687,22 @@ function addGuest() {
   state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
   state.guestEditMode = false;
-  save(); render();
+ save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
- closeModal("addModal");
-  openSeatAdjustConfirmDialog(targetSlot, count, `【${fish}】${name}様（${count}名）を追加`, (adjMsg) => {
-    save(); render();
-    if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-    if (!alertIfSlotSeatDeficit(targetSlot)) {
-      runMultiShopRebalanceAndNotify(targetSlot, `【${fish}】に ${name}様（${count}名）を追加しました。`, adjMsg);
-    }
-  });
+  closeModal("addModal");
+
+  setTimeout(() => {
+    openSeatAdjustConfirmDialog(targetSlot, count, `【${fish}】${name}様（${count}名）を追加`, (adjMsg) => {
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      const isDeficit = alertIfSlotSeatDeficit(targetSlot);
+      if (isDeficit) {
+        toast(`【${fish}】に ${name}様（${count}名）を追加しました（要席数確認）${adjMsg || ""}`);
+      } else {
+        runMultiShopRebalanceAndNotify(targetSlot, `【${fish}】に ${name}様（${count}名）を追加しました。`, adjMsg);
+      }
+    });
+  }, 50);
 }
 
 function openEdit(id) {
