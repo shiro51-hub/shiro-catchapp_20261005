@@ -1740,6 +1740,21 @@ function stepEdit(d) {
   inp.value = Math.min(15, Math.max(1, base + d));
 }
 
+function clearAutoShopSeatsForExpansion(slot) {
+  if (!slot || !Array.isArray(slot.boats)) return;
+  slot.boats.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    const seatsArr = b[sk] || [];
+    for (let i = 0; i < seatsArr.length; i++) {
+      const c = seatsArr[i];
+      if (!c) continue;
+      // 自動配置された仮置き枠（● SEAT かつ 名前なし）だけを一旦外す
+      if (isShopSeat(c) && !c.holderId) {
+        seatsArr[i] = null;
+      }
+    }
+  }));
+}
+
 function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
   if (!slot || !Array.isArray(slot.boats) || slot.boats.length === 0) return 0;
   const orderedBoats = sortBoatsByStandardOrder(slot.boats);
@@ -1768,12 +1783,12 @@ function expandGuestAssignedContiguous(slot, targetId, name, count, note) {
   let headIdx = sameSideIndices[0];
   let tailIdx = sameSideIndices[sameSideIndices.length - 1];
 
-  const isEmptySeatCell = (c) => !c || c.type === "EMPTY";
+  const isEmptyOrAutoShopCell = (c) => !c || c.type === "EMPTY" || (isShopSeat(c) && !c.holderId);
   let added = 0;
 
   while (need > 0) {
-    const canHead = headIdx - 1 >= 0 && isEmptySeatCell(seatsArr[headIdx - 1]);
-    const canTail = tailIdx + 1 < seatsArr.length && isEmptySeatCell(seatsArr[tailIdx + 1]);
+    const canHead = headIdx - 1 >= 0 && isEmptyOrAutoShopCell(seatsArr[headIdx - 1]);
+    const canTail = tailIdx + 1 < seatsArr.length && isEmptyOrAutoShopCell(seatsArr[tailIdx + 1]);
     if (!canHead && !canTail) break;
 
     let pickIdx;
@@ -1919,8 +1934,11 @@ function saveEdit() {
       loc.cell.note = note;
     });
 
-    // 保存時点で隣に空席があれば即座に胴の間側へ広げる
-    expandGuestAssignedContiguous(found.slot, targetId, name, count, note);
+    // 人数を増やすときは、①自動仮置き枠を一旦外して → ②確定客を並びで広げて確定させる
+    if (editCountDiff > 0) {
+      clearAutoShopSeatsForExpansion(found.slot);
+      expandGuestAssignedContiguous(found.slot, targetId, name, count, note);
+    }
 
     // 名前付き店取り枠が入っていた場合も同様に並びを維持し、胴の間寄りの端から解除する
     const keptShop = trimSeatsKeepContiguousAndEnds(shopLocs, count);
@@ -1964,8 +1982,9 @@ function saveEdit() {
   const checkSlot = state.fishData[nextFish];
   if (found.fish === nextFish && editCountDiff !== 0) {
     openSeatAdjustConfirmDialog(checkSlot, editCountDiff, `${name}様の人数変更`, (adjMsg) => {
-      // 増席ダイアログ完了後に空席ができた場合も、もう一度胴の間側へ広げる
+      // 増席ダイアログ完了後に空席ができた場合も、もう一度 ①自動枠を外す → ②確定客を広げる → ③複数枠を再配置する
       if (editCountDiff > 0) {
+        clearAutoShopSeatsForExpansion(checkSlot);
         expandGuestAssignedContiguous(checkSlot, targetId, name, count, note);
       }
       save(); render();
@@ -1977,8 +1996,7 @@ function saveEdit() {
   } else if (!alertIfSlotSeatDeficit(checkSlot)) {
     runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
   }
-}
-function delGuest() {
+}function delGuest() {
   const id = document.getElementById("editId").value;
   showCustomConfirm("この予約をリストから完全に削除しますか？", () => {
     state.guestEditMode = false;
