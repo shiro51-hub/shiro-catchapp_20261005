@@ -1466,14 +1466,14 @@ function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
   let rebalRes = null;
   let rebalError = null;
 
-  try {
+ try {
     if (typeof cleanupExcessShopBlocksInSlot === "function") {
       autoCleaned = cleanupExcessShopBlocksInSlot(slot) || [];
     }
-    if (typeof runAutoPlaceMultiShopBlocks === "function") {
-      runAutoPlaceMultiShopBlocks(true);
-    } else if (typeof computeMultiShopPlacementOnSlot === "function") {
+    if (typeof computeMultiShopPlacementOnSlot === "function") {
       rebalRes = computeMultiShopPlacementOnSlot(slot);
+    } else if (typeof runAutoPlaceMultiShopBlocks === "function") {
+      runAutoPlaceMultiShopBlocks(true);
     }
   } catch (err) {
     rebalError = err;
