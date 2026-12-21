@@ -1530,13 +1530,14 @@ function toggleCancelGuest() {
       clearMarksForGuestInSlot(found.slot, id);
       if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
 
-      let autoCleaned = [];
+     let autoCleaned = [];
       let rebalRes = null;
       if (found.slot.step === "seats") {
         autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
         rebalRes = computeMultiShopPlacementOnSlot(found.slot);
       }
 
+      state.guestEditMode = false;
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       closeModal("editModal");
