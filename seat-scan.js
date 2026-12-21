@@ -1660,6 +1660,11 @@ function openSeatAdjustConfirmDialog(slot, delta, reasonText, onDone, targetId =
     const msg = changed.length > 0 ? `（席調整: ${changed.join("・")}）` : "（確定席の都合で調整できませんでした）";
     if (typeof onDone === "function") onDone(msg);
   };
+
+  document.getElementById("ymSeatAdjSkipBtn").onclick = () => {
+    closeDlg();
+    if (typeof onDone === "function") onDone("（席数は手動調整）");
+  };
 }
 
 function addGuest() {
@@ -1989,11 +1994,7 @@ function saveEdit() {
       loc.cell.note = note;
     });
 
-    // 人数を増やすときは、①自動仮置き枠を一旦外して → ②確定客を並びで広げて確定させる
-    if (editCountDiff > 0) {
-      clearAutoShopSeatsForExpansion(found.slot);
-      expandGuestAssignedContiguous(found.slot, targetId, name, count, note);
-    }
+    // 増席時の自動枠クリアと並び拡張は、席数調整ダイアログ完了後（onDone）にまとめて実行する
 
     // 名前付き店取り枠が入っていた場合も同様に並びを維持し、胴の間寄りの端から解除する
     const keptShop = trimSeatsKeepContiguousAndEnds(shopLocs, count);
