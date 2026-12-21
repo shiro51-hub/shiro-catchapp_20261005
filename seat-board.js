@@ -7041,12 +7041,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`;
     const singleLeftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", "左 舷");
     const singleRightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", "右 舷");
-    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
-  }
-
----
-
-貼り付けてリロードした際、エラーが出ずこれまで通り座席表が表示されれば1番は完了です。問題なければ、次は2番（上限超過時の「船長了解」ダイアログ）の相談・確認に進みましょう。
+   seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
