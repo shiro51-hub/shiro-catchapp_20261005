@@ -506,28 +506,27 @@ function adjustVerifyCount(id, delta) {
 function removeVerifyGuest(id) {
   const found = findGuestAcrossAllFish(id);
   if (!found) return;
+  const delName = formatGuestNameLabel(found.guest);
   const delCnt = !isGuestCancelled(found.guest) ? (getGuestCountValue(found.guest) || 0) : 0;
-  pushUndo(`${formatGuestNameLabel(found.guest)}様を削除`);
+  pushUndo(`${delName}様を削除`);
   removeGuestFromSlot(found.slot, id);
   clearMarksForGuestInSlot(found.slot, id);
   found.slot.guests = found.slot.guests.filter(g => String(g.id) !== String(id));
- if (found.slot.step === "seats") {
-    cleanupExcessShopBlocksInSlot(found.slot);
-    computeMultiShopPlacementOnSlot(found.slot);
-  }
-  if (delCnt > 0 && found.slot.step === "seats") {
-    openSeatAdjustConfirmDialog(found.slot, -delCnt, `${formatGuestNameLabel(found.guest)}様を削除`, (adjMsg) => {
-      save(); render();
-      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-      if (adjMsg) toast(`席数を更新しました${adjMsg}`);
-    });
-  }
+  const targetSlot = found.slot;
+  const wasSeats = targetSlot.step === "seats";
   const tabClosed = cleanupEmptyFishSlot(found.fish, null);
   if (String(state.selId) === String(id)) state.selId = null;
   const anyGuests = state.fishList.some(f => state.fishData[f] && state.fishData[f].guests.length > 0);
   if (!anyGuests) state.ocrLoaded = false;
   save(); render();
-  toast(tabClosed ? `リストから削除し、空になった「${found.fish}」のタブと配船を閉じました` : "リストから削除しました");
+
+  if (delCnt > 0 && wasSeats && !tabClosed) {
+    openSeatAdjustConfirmDialog(targetSlot, -delCnt, `${delName}様を削除`, (adjMsg) => {
+      runMultiShopRebalanceAndNotify(targetSlot, `${delName}様をリストから削除しました。`, adjMsg);
+    });
+  } else {
+    toast(tabClosed ? `リストから削除し、空になった「${found.fish}」のタブと配船を閉じました` : "リストから削除しました");
+  }
 }
 
 function confirmVerifiedGuests() {
@@ -1456,9 +1455,90 @@ function openAddModalForFish(fishName) {
   openModal("addModal");
 }
 
+// 複数枠（●SEAT）の自動再配置を実行し、結果（成功・未配置・失敗）をダイアログで通知する
+function runMultiShopRebalanceAndNotify(slot, actionMessage, adjMsg) {
+  if (!slot || slot.step !== "seats") {
+    if (actionMessage) toast(`${actionMessage}${adjMsg || ""}`);
+    return;
+  }
+
+  let autoCleaned = [];
+  let rebalRes = null;
+  let rebalError = null;
+
+  try {
+    if (typeof cleanupExcessShopBlocksInSlot === "function") {
+      autoCleaned = cleanupExcessShopBlocksInSlot(slot) || [];
+    }
+    if (typeof computeMultiShopPlacementOnSlot === "function") {
+      rebalRes = computeMultiShopPlacementOnSlot(slot);
+    }
+  } catch (err) {
+    rebalError = err;
+  }
+
+  save();
+  render();
+  if (document.getElementById("guestListModal").classList.contains("open")) {
+    renderGuestListModal();
+  }
+
+  const lines = [];
+  if (actionMessage) lines.push(actionMessage);
+  if (adjMsg) lines.push(adjMsg.replace(/^（|）$/g, ""));
+  if (autoCleaned.length > 0) {
+    lines.push(`不要になった ${autoCleaned.join("・")} を自動解除しました。`);
+  }
+
+  if (rebalError) {
+    lines.push(`複数枠の自動再配置に失敗しました：${rebalError.message || rebalError}`);
+    if (typeof showCustomAlert === "function") {
+      showCustomAlert(lines.join("\n"));
+    } else {
+      alert(lines.join("\n"));
+    }
+    return;
+  }
+
+  if (rebalRes && !rebalRes.ok) {
+    const unplacedTxt = Array.isArray(rebalRes.unplacedSizes) && rebalRes.unplacedSizes.length > 0
+      ? rebalRes.unplacedSizes.join("・")
+      : "一部";
+    lines.push(`複数枠を自動再配置できませんでした（未配置：${unplacedTxt}）。空き席を確認してください。`);
+    if (typeof showCustomAlert === "function") {
+      showCustomAlert(lines.join("\n"));
+    } else {
+      alert(lines.join("\n"));
+    }
+    return;
+  }
+
+  if (rebalRes && rebalRes.placedCount > 0) {
+    lines.push(`複数枠（${rebalRes.placedCount}枠）の自動再配置に成功しました。`);
+    if (typeof showCustomAlert === "function") {
+      showCustomAlert(lines.join("\n"));
+    } else {
+      toast(lines.join(" / "));
+    }
+    return;
+  }
+
+  if (autoCleaned.length > 0) {
+    if (typeof showCustomAlert === "function") {
+      showCustomAlert(lines.join("\n"));
+    } else {
+      toast(lines.join(" / "));
+    }
+    return;
+  }
+
+  if (actionMessage) {
+    toast(`${actionMessage}${adjMsg || ""}`);
+  }
+}
+
 // 船選択＋「選んだ船に増やす／から減らす」「自動調整しない」の確認ダイアログを表示
-function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {
-  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
+function openSeatAdjustConfirmDialog(slot, delta, reasonLabel, onDone) {  if (!slot || slot.step !== "seats" || !slot.boats || slot.boats.length === 0 || !delta) {
     if (typeof onDone === "function") onDone("");
     return;
   }
@@ -1565,12 +1645,12 @@ function addGuest() {
   state.guestEditMode = false;
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-  closeModal("addModal");
+ closeModal("addModal");
   openSeatAdjustConfirmDialog(targetSlot, count, `【${fish}】${name}様（${count}名）を追加`, (adjMsg) => {
     save(); render();
     if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
     if (!alertIfSlotSeatDeficit(targetSlot)) {
-      toast(`【${fish}】に ${name}様を追加しました${adjMsg}`);
+      runMultiShopRebalanceAndNotify(targetSlot, `【${fish}】に ${name}様（${count}名）を追加しました。`, adjMsg);
     }
   });
 }
@@ -1621,26 +1701,12 @@ function toggleCancelGuest() {
       clearMarksForGuestInSlot(found.slot, id);
       if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
 
-      let autoCleaned = [];
-      let rebalRes = null;
-      if (found.slot.step === "seats") {
-        autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
-        rebalRes = computeMultiShopPlacementOnSlot(found.slot);
-      }
-
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       closeModal("editModal");
 
-      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
       openSeatAdjustConfirmDialog(found.slot, -cancelCnt, `${displayName}様をキャンセル（×）`, (adjMsg) => {
-        save(); render();
-        if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
-        if (rebalRes && rebalRes.placedCount > 0) {
-          toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}${adjMsg}`);
-        } else {
-          toast(`${displayName} 様に「×」をつけました${cleanedNote}${adjMsg}`);
-        }
+        runMultiShopRebalanceAndNotify(found.slot, `${displayName}様に「×」をつけました。`, adjMsg);
       });
     });
     return;
@@ -1648,11 +1714,6 @@ function toggleCancelGuest() {
     pushUndo(`${displayName}様のキャンセル解除`);
     const restoreCnt = getGuestCountValue(found.guest) || 0;
     found.guest.cancelled = false;
-
-    let rebalRes = null;
-    if (found.slot.step === "seats") {
-      rebalRes = computeMultiShopPlacementOnSlot(found.slot);
-    }
 
     state.guestEditMode = false;
     save(); render();
@@ -1663,13 +1724,7 @@ function toggleCancelGuest() {
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       if (!alertIfSlotSeatDeficit(found.slot)) {
-        if (rebalRes && !rebalRes.ok) {
-          toast(`${displayName} 様のキャンセルを解除しました（未配置：${rebalRes.unplacedSizes.join("・")}）${adjMsg}`, "alert");
-        } else if (rebalRes && rebalRes.placedCount > 0) {
-          toast(`${displayName} 様のキャンセルを解除し、複数枠を自動再配置しました${adjMsg}`);
-        } else {
-          toast(`${displayName} 様のキャンセルを解除しました${adjMsg}`);
-        }
+        runMultiShopRebalanceAndNotify(found.slot, `${displayName}様のキャンセルを解除しました。`, adjMsg);
       }
     });
     return;
@@ -1753,11 +1808,7 @@ function saveEdit() {
       loc.cell.holderCount = count;
     });
 
-    if (found.slot.step === "seats") {
-      cleanupExcessShopBlocksInSlot(found.slot);
-      computeMultiShopPlacementOnSlot(found.slot);
-    }
-  } else {
+   } else {
     const srcFish = found.fish;
     const srcSlot = found.slot;
     removeGuestFromSlot(srcSlot, id);
@@ -1772,11 +1823,6 @@ function saveEdit() {
     const nextRow = dstSlot.guests.length > 0 ? Math.max(...dstSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
     dstSlot.guests.push({ ...found.guest, name, nameUnknown: false, subText, count, note, row: nextRow, col: 0 });
 
-    if (srcSlot.step === "seats") {
-      cleanupExcessShopBlocksInSlot(srcSlot);
-      computeMultiShopPlacementOnSlot(srcSlot);
-    }
-
     const remainingActiveInSrc = getActiveGuests(srcSlot);
     let srcCleanupNote = "";
     if (remainingActiveInSrc.length === 0) {
@@ -1784,12 +1830,14 @@ function saveEdit() {
       srcCleanupNote = closedSrcTab
         ? `（${srcFish}は0名になったため配船とタブを自動解除しました）`
         : `（${srcFish}は0名になったため配船を自動解除しました）`;
+    } else if (srcSlot.step === "seats") {
+      runMultiShopRebalanceAndNotify(srcSlot, `「${srcFish}」から${name}様を移動しました。`, "");
     }
 
     toast(`${name} 様を「${nextFish}」へ移動しました${srcCleanupNote}`);
   }
 
- state.guestEditMode = false;
+  state.guestEditMode = false;
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
@@ -1799,11 +1847,11 @@ function saveEdit() {
       save(); render();
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       if (!alertIfSlotSeatDeficit(checkSlot)) {
-        toast(`変更を保存しました${adjMsg}`);
+        runMultiShopRebalanceAndNotify(checkSlot, `${name}様の変更を保存しました。`, adjMsg);
       }
     });
-  } else if (!alertIfSlotSeatDeficit(checkSlot) && found.fish === nextFish) {
-    toast("変更を保存しました");
+  } else if (!alertIfSlotSeatDeficit(checkSlot)) {
+    runMultiShopRebalanceAndNotify(checkSlot, found.fish === nextFish ? `${name}様の変更を保存しました。` : `${name}様を「${nextFish}」へ移動しました。`, "");
   }
 }
 
