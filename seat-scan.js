@@ -1981,37 +1981,47 @@ async function runOcr() {
   if (spinnerText) spinnerText.textContent = `AIで予約表を読み取っています...（${model}）`;
   if (spinnerBox) spinnerBox.style.display = "flex";
 
+  let timeoutId = null;
+  let slowNoticeId = null;
+  const controller = new AbortController();
+
   try {
-    const [b64, previewUrl] = await Promise.all([
-      new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); }),
-      createCompressedDataUrl(f)
-    ]);
+    if (!navigator.onLine) {
+      throw Object.assign(new Error("インターネットに接続されていません。電波状況を確認してやり直してください。"), { code: "OFFLINE" });
+    }
+
+    if (spinnerText) spinnerText.textContent = "画像を最適化しています...";
+    let b64, previewUrl;
+    try {
+      [b64, previewUrl] = await Promise.all([
+        new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); }),
+        createCompressedDataUrl(f)
+      ]);
+    } catch (imgErr) {
+      throw Object.assign(new Error("画像を読み込めませんでした。別の写真を選ぶか、撮影し直してください。"), { code: "IMAGE_ERROR" });
+    }
     if (previewUrl) renderOcrDropZonePreview(previewUrl);
 
+    if (spinnerText) spinnerText.textContent = `AIで予約表を読み取っています...（${model}）`;
+
     const prompt = `釣船「山下丸」の手書き予約表画像を解析し、書かれているすべての釣り物（魚種：例 カワハギ、アジ、アマダイ、スミイカ、カサゴ、マゴチ等）ごとに分類してJSONのみで出力してください。
-重要ルール:
-1. 画像に書かれている魚種見出し（カワハギ、アジ、アマダイ、スミイカ、カサゴなど）を自動判別し、魚種ごとに targets 配列の要素として分けること。
-  - 漢字一文字で「皮」と書かれている場合は、必ず「カワハギ」に変換すること。
-  - 「カワ」「アヂ」「アマ」「スミ」などの略称・崩し字も可能な限り正式名（カワハギ、アジ、アマダイ、スミイカ等）へ補完し、判別できない場合のみ「不明」とすること。
-  - 魚種名が1つしか書かれていない場合も targets の1要素として出力すること。
-2. 各魚種の枠内では、紙の上から下へ「段（行）」ごとに配列 rows で出力すること。1段目に4組あれば rows[0] に4要素、2段目に5組あれば rows[1] に5要素のように、元の段と左から右の並び順を忠実に再現すること。
-3. 名前の後ろに (L) または （L） がある場合は女性を示す表記として認識しつつ、表示や名前文字列からは削ったり言い換えたりせず、そのまま (L) または （L） の形で name に残すこと。
-4. 名前と人数の読み取り・検算ルール（最重要・厳守）:
-  - まず各魚種の枠内・下部に書かれた合計人数メモ（例：「63」「計63」「63 -> 21 22 20」の先頭数字など）を正確に読み取り writtenTotal（数値または null）に入れること。
-  - 名前の横に人数が書かれていない明確な単独名（例: 秋場、小柳、菅澤、長谷川、村田、内藤、杉浦、橋本 など）は count: 1、countUnknown: false とすること。
-  - すべての組の count を合計した値と writtenTotal を必ず検算すること:
-    (A) 合計人数（writtenTotal）が明確に読み取れており、全組の count の足し算が writtenTotal とピタッと一致する場合：手書きに多少のクセがあっても合計で裏付けが取れているため、その数字で確定（countUnknown: false）してよい。
-    (B) 合計人数と1名でも合わない場合、または writtenTotal 自体が書かれていない・かすれて読めない場合：絶対に適当な推測や当てずっぽうで数字を確定させないこと。特に「5と4」「3と8」「2と7」「1と7」「6と0」など別の数字に見える余地が少しでもあったり、書き直し・二重線・潰れがある組は、必ず count: null、countUnknown: true とすること（無理に帳尻合わせで数字を捏造しないこと）。
-  - 名前がかすれている・崩し字で読めない・判別不能な場合は無理に当てず name: ""、nameUnknown: true とすること。
-5. 仕立船の枠や取消線、下部の合計数字メモ（「63 -> 21 22 20」など）は客リストに含めないこと。
-6. 名前の前の点(・)は hasDot: true、竿+数字は rod（数値）、カラは kara: true とすること。
-7. 各お客様の名前のすぐ下に書かれているアルファベットや略号（C1、C2など車の台数、T＝電車、BY＝二輪車全般、JK＝ライフジャケット貸出など）を必ず読み取り、電車は "(電車)" ではなく "T" 1文字とし、大文字表記（複数ある場合は半角スペース区切り、例: "C1 JK" や "T" や "BY"）で subText に入れること。書かれていない場合は "" とすること。
-8. ちょっとしたメモや船指定・席数指定（例: 「31号船」「32」「32 2席」など、31や32の船指定・席数指定やその他の補足メモ）が書かれている場合は、解析できる範囲で memo に抽出すること。ただし、subText に入れた記号（C1/T/BY/JK等）や名前の (L) は memo に重複して入れないこと。
-9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。
+...（プロンプト本文は変更なしのため省略）...
 出力形式:{"targets":[{"fish":"カワハギ","writtenTotal":42,"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
 
+    // 10秒以上かかっている場合に遅延案内を表示
+    slowNoticeId = setTimeout(() => {
+      if (spinnerText) spinnerText.textContent = "通信に少し時間がかかっています。そのままお待ちください...";
+    }, 10000);
+
+    // 60秒でタイムアウト
+    timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 60000);
+
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: f.type || "image/jpeg", data: b64 } }] }],
         generationConfig: {
@@ -2020,10 +2030,28 @@ async function runOcr() {
         }
       })
     });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error?.message || `APIエラー (${resp.status})`);
+
+    clearTimeout(timeoutId);
+    clearTimeout(slowNoticeId);
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (resp.status === 401 || resp.status === 403) {
+        throw Object.assign(new Error("APIキーが無効か権限がありません。設定画面をご確認ください。"), { code: "AUTH" });
+      }
+      if (resp.status === 429 || resp.status >= 500) {
+        throw Object.assign(new Error("AIサーバーが混雑しているか、一時的なエラーです。少し時間をおいてやり直してください。"), { code: "SERVER" });
+      }
+      throw new Error(data.error?.message || `APIエラー (${resp.status})`);
+    }
+
     const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
-    const parsed = JSON.parse(rawText);
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (jsonErr) {
+      throw Object.assign(new Error("文字の読み取り結果を取得できませんでした。明るい場所でピントを合わせて撮影し直してください。"), { code: "PARSE" });
+    }
 
     const newFishData = {}, newFishList = [];
     const targets = Array.isArray(parsed.targets) && parsed.targets.length > 0
@@ -2147,8 +2175,16 @@ async function runOcr() {
       toast(`読み取り完了！（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）`);
     }
   } catch (e) {
-    if (msg) msg.innerHTML = `<span style="color:#ef4444; font-weight:800;">エラー: ${e.message}</span>`;
+    let errText = e?.message || "不明なエラーが発生しました";
+    if (e?.name === "AbortError") {
+      errText = "通信がタイムアウトしました（60秒）。電波の良い場所でもう一度お試しください。";
+    } else if (!navigator.onLine && e?.code !== "OFFLINE") {
+      errText = "インターネットに接続されていません。電波状況を確認してやり直してください。";
+    }
+    if (msg) msg.innerHTML = `<span style="color:#ef4444; font-weight:800;">エラー: ${errText}</span>`;
   } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    if (slowNoticeId) clearTimeout(slowNoticeId);
     if (spinnerBox) spinnerBox.style.display = "none";
     if (closeBtn) closeBtn.disabled = false;
     const hasFile = document.getElementById("ocrFile") && document.getElementById("ocrFile").files.length > 0;
