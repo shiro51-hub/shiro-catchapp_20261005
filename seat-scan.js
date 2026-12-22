@@ -1620,6 +1620,7 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
   const hadAutoBefore = found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0;
   let reducedSlotToPrompt = null;
   let reducedCountToPrompt = 0;
+  let expandGuestInfo = null;
 
   // 座席確定済みのお客さんの人数を増やした際、その舷が片舷上限を超える場合は船長了解を確認
   if (!skipSideCapConfirm && found.fish === nextFish && found.slot.step === "seats" && wasActive && count > oldCnt) {
@@ -1711,7 +1712,9 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
 
     if (found.slot.step === "seats") {
       cleanupExcessShopBlocksInSlot(found.slot);
-      if (hadAutoBefore) {
+      if (wasActive && oldCnt > 0 && count > oldCnt) {
+        expandGuestInfo = { slot: found.slot, guestId: targetId, oldCount: oldCnt, newCount: count };
+      } else if (hadAutoBefore) {
         computeMultiShopPlacementOnSlot(found.slot);
       }
       if (wasActive && oldCnt > count) {
@@ -1761,13 +1764,36 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("editModal");
   const checkSlot = state.fishData[nextFish];
-  const deficitOpened = promptAutoAddSeatsIfDeficit(checkSlot);
+  const onAfterAutoAdd = expandGuestInfo
+    ? (sAfter) => expandAssignedGuestInSlot(sAfter, expandGuestInfo.guestId, expandGuestInfo.oldCount, expandGuestInfo.newCount, { runRebalance: false })
+    : null;
+  const deficitOpened = promptAutoAddSeatsIfDeficit(checkSlot, onAfterAutoAdd);
   if (!deficitOpened) {
-    const reduceOpened = (reducedSlotToPrompt && reducedCountToPrompt > 0)
-      ? promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore)
-      : false;
-    if (!reduceOpened && found.fish === nextFish) {
-      toast("変更を保存しました");
+    if (expandGuestInfo) {
+      const expandRes = expandAssignedGuestInSlot(expandGuestInfo.slot, expandGuestInfo.guestId, expandGuestInfo.oldCount, expandGuestInfo.newCount, { runRebalance: true });
+      if (!expandRes.expanded && hadAutoBefore) {
+        computeMultiShopPlacementOnSlot(expandGuestInfo.slot);
+      }
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      if (expandRes.expanded) {
+        if (expandRes.rebalRes && !expandRes.rebalRes.ok) {
+          toast(`${name}様（${count}名）を ${expandRes.boatName} ${expandRes.sideLabel}${expandRes.startSeat}番〜${expandRes.endSeat}番 に伸ばしました（未配置：${expandRes.rebalRes.unplacedSizes.join("・")}）`, "alert");
+        } else if (expandRes.shiftedAutoCount > 0) {
+          toast(`${name}様（${count}名）を ${expandRes.boatName} ${expandRes.sideLabel}${expandRes.startSeat}番〜${expandRes.endSeat}番 に伸ばし、○枠を再配置しました`);
+        } else {
+          toast(`${name}様（${count}名）を ${expandRes.boatName} ${expandRes.sideLabel}${expandRes.startSeat}番〜${expandRes.endSeat}番 に伸ばしました`);
+        }
+      } else {
+        toast("変更を保存しました");
+      }
+    } else {
+      const reduceOpened = (reducedSlotToPrompt && reducedCountToPrompt > 0)
+        ? promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore)
+        : false;
+      if (!reduceOpened && found.fish === nextFish) {
+        toast("変更を保存しました");
+      }
     }
   }
 }

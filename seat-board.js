@@ -3931,6 +3931,170 @@ function showSeatNoticeDialog(opts) {
     secBtn.onclick = null;
   }
 }
+
+function isMovableAutoSeatCell(c) {
+  return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced && !c.restoredBag);
+}
+
+function detectGuestAnchorDirection(seatsArr, origStart, origEnd) {
+  const len = (seatsArr || []).length;
+  const distToMiyoshi = origStart;
+  const distToTomo = (len - 1) - origEnd;
+  return distToTomo < distToMiyoshi ? "tomo" : "miyoshi";
+}
+
+function findContiguousExpandSpan(slot, boat, sideKey, guestId, targetCount, origStart, origEnd) {
+  const arr = boat[sideKey] || [];
+  const len = arr.length;
+  if (targetCount <= 0 || targetCount > len) return null;
+  const targetId = String(guestId);
+  const direction = detectGuestAnchorDirection(arr, origStart, origEnd);
+
+  const minStart = Math.max(0, origEnd - targetCount + 1);
+  const maxStart = Math.min(origStart, len - targetCount);
+  if (minStart > maxStart) return null;
+
+  const candidates = [];
+  for (let start = minStart; start <= maxStart; start++) {
+    let blocked = false;
+    let shiftedAutoCount = 0;
+    for (let i = start; i < start + targetCount; i++) {
+      const c = arr[i];
+      if (!c) continue;
+      if (c.type === "ASSIGNED" && String(c.guestId) === targetId) continue;
+      if (isMovableAutoSeatCell(c)) {
+        shiftedAutoCount += 1;
+      } else {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+
+    const end = start + targetCount - 1;
+    const primaryDiff = direction === "tomo"
+      ? Math.abs(end - origEnd)
+      : Math.abs(start - origStart);
+    candidates.push({ start, shiftedAutoCount, primaryDiff, rebalancePenalty: 0 });
+  }
+
+  if (candidates.length === 0) return null;
+
+  if (candidates.length > 1 && countAutoPlacedShopBlocks(slot) > 0) {
+    const bIdx = (slot.boats || []).indexOf(boat);
+    const guest = (slot.guests || []).find(g => String(g.id) === targetId);
+    candidates.forEach(cand => {
+      const simSlot = JSON.parse(JSON.stringify(slot));
+      const simArr = simSlot.boats[bIdx][sideKey];
+      clearAutoPlacedShopBlocksInSlot(simSlot);
+      for (let i = 0; i < simArr.length; i++) {
+        if (simArr[i] && simArr[i].type === "ASSIGNED" && String(simArr[i].guestId) === targetId) {
+          simArr[i] = null;
+        }
+      }
+      for (let k = 0; k < targetCount; k++) {
+        simArr[cand.start + k] = {
+          type: "ASSIGNED",
+          guestId: targetId,
+          name: guest ? guest.name : "",
+          count: targetCount,
+          note: guest ? guest.note : "",
+          autoAssigned: false
+        };
+      }
+      const simRes = computeMultiShopPlacementOnSlot(simSlot);
+      cand.rebalancePenalty = simRes.ok ? 0 : 1;
+    });
+  }
+
+  candidates.sort((a, b) =>
+    (a.rebalancePenalty - b.rebalancePenalty)
+    || (a.primaryDiff - b.primaryDiff)
+    || (a.shiftedAutoCount - b.shiftedAutoCount)
+    || (direction === "tomo" ? (b.start - a.start) : (a.start - b.start))
+  );
+  return candidates[0];
+}
+
+function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = {}) {
+  const { runRebalance = true } = options;
+  if (!slot || !Array.isArray(slot.boats)) return { expanded: false, reason: "no_slot" };
+  const targetId = String(guestId);
+  const guest = (slot.guests || []).find(g => String(g.id) === targetId);
+  if (!guest) return { expanded: false, reason: "no_guest" };
+
+  const seatHits = [];
+  slot.boats.forEach((b, bIdx) => {
+    ["leftSeats", "rightSeats"].forEach(sk => {
+      (b[sk] || []).forEach((c, idx) => {
+        if (c && c.type === "ASSIGNED" && String(c.guestId) === targetId) {
+          seatHits.push({ bIdx, boat: b, sk, idx });
+        }
+      });
+    });
+  });
+
+  if (seatHits.length === 0) return { expanded: false, reason: "not_assigned" };
+  if (oldCount > 0 && seatHits.length < oldCount) return { expanded: false, reason: "partial" };
+
+  const first = seatHits[0];
+  const sameBoatAndSide = seatHits.every(h => h.bIdx === first.bIdx && h.sk === first.sk);
+  if (!sameBoatAndSide) return { expanded: false, reason: "split" };
+
+  const indices = seatHits.map(h => h.idx).sort((a, b) => a - b);
+  const origStart = indices[0];
+  const origEnd = indices[indices.length - 1];
+  const isContiguous = (origEnd - origStart + 1) === indices.length;
+  if (!isContiguous) return { expanded: false, reason: "non_contiguous" };
+
+  const span = findContiguousExpandSpan(slot, first.boat, first.sk, targetId, newCount, origStart, origEnd);
+  if (!span) {
+    return {
+      expanded: false,
+      reason: "blocked",
+      boatName: first.boat.name,
+      sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷"
+    };
+  }
+
+  const hadAutoBlocks = countAutoPlacedShopBlocks(slot) > 0;
+  if (hadAutoBlocks) {
+    clearAutoPlacedShopBlocksInSlot(slot);
+  }
+
+  const arr = first.boat[first.sk];
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] && arr[i].type === "ASSIGNED" && String(arr[i].guestId) === targetId) {
+      arr[i] = null;
+    }
+  }
+  for (let k = 0; k < newCount; k++) {
+    arr[span.start + k] = {
+      type: "ASSIGNED",
+      guestId: targetId,
+      name: guest.name,
+      count: newCount,
+      note: guest.note,
+      autoAssigned: false
+    };
+  }
+
+  let rebalRes = null;
+  if (runRebalance && hadAutoBlocks) {
+    rebalRes = computeMultiShopPlacementOnSlot(slot);
+  }
+
+  return {
+    expanded: true,
+    boatName: first.boat.name,
+    sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
+    startSeat: span.start + 1,
+    endSeat: span.start + newCount,
+    shiftedAutoCount: span.shiftedAutoCount,
+    rebalRes
+  };
+}
+
 function isLargeBoatName(boatName) {
   return boatName === "31号船" || boatName === "32号船";
 }
@@ -4082,7 +4246,7 @@ function addOneSeatToBoatSmart(boat) {
   return true;
 }
 
-function promptAutoAddSeatsIfDeficit(slot) {
+function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
   const s = slot || getCur();
   const res = checkSlotSeatDeficit(s);
   if (!res.isShort) return false;
@@ -4222,6 +4386,7 @@ function promptAutoAddSeatsIfDeficit(slot) {
         if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
       });
 
+      const afterAddRes = typeof onAfterAdd === "function" ? onAfterAdd(s) : null;
       const rebalRes = computeMultiShopPlacementOnSlot(s);
       closeDialog();
       save();
@@ -4232,12 +4397,15 @@ function promptAutoAddSeatsIfDeficit(slot) {
       }
 
       const summaryStr = addedSummaries.join("・");
+      const expandNote = (afterAddRes && afterAddRes.expanded)
+        ? `（${afterAddRes.boatName} ${afterAddRes.sideLabel}${afterAddRes.startSeat}番〜${afterAddRes.endSeat}番へ延伸）`
+        : "";
       if (rebalRes && !rebalRes.ok) {
-        toast(`${summaryStr} を追加しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+        toast(`${summaryStr} を追加しました${expandNote}（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
       } else if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${summaryStr} を追加し、複数枠を自動再配置しました`);
+        toast(`${summaryStr} を追加し、複数枠を自動再配置しました${expandNote}`);
       } else {
-        toast(`${summaryStr} を追加しました`);
+        toast(`${summaryStr} を追加しました${expandNote}`);
       }
     };
 
