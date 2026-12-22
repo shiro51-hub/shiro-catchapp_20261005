@@ -1784,6 +1784,8 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
         } else {
           toast(`${name}様（${count}名）を ${expandRes.boatName} ${expandRes.sideLabel}${expandRes.startSeat}番〜${expandRes.endSeat}番 に伸ばしました`);
         }
+      } else if (expandRes.reason === "blocked") {
+        showExpandBlockedNoticeDialog(expandGuestInfo.slot, expandRes);
       } else {
         toast("変更を保存しました");
       }

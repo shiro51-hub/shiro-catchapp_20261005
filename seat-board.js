@@ -4053,7 +4053,10 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
       expanded: false,
       reason: "blocked",
       boatName: first.boat.name,
-      sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷"
+      sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
+      guestName: guest.name,
+      assignedCount: indices.length,
+      newCount
     };
   }
 
@@ -4084,7 +4087,7 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
     rebalRes = computeMultiShopPlacementOnSlot(slot);
   }
 
-  return {
+ return {
     expanded: true,
     boatName: first.boat.name,
     sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
@@ -4093,6 +4096,37 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
     shiftedAutoCount: span.shiftedAutoCount,
     rebalRes
   };
+}
+
+function showExpandBlockedNoticeDialog(slot, expandRes) {
+  if (!slot || !expandRes || expandRes.reason !== "blocked") return;
+  const guestName = expandRes.guestName || "お客様";
+  const newCount = Number(expandRes.newCount) || 0;
+  const assignedCount = Number(expandRes.assignedCount) || 0;
+  const remainCount = Math.max(0, newCount - assignedCount);
+  const boatName = expandRes.boatName || "";
+  const sideLabel = expandRes.sideLabel || "";
+
+  showSeatNoticeDialog({
+    title: "この場所には並べられません",
+    message: `${guestName}様（${newCount}名）は、${boatName} ${sideLabel}に他の確定客・手動SEAT・荷物があるため、自動で並べて伸ばせませんでした。\n（現在 ${assignedCount}/${newCount}席 確定 ／ 残り ${remainCount}名分が未配置）\n\n座席表へ戻って手動で調整してください。`,
+    primaryLabel: "座席表へ戻って調整する",
+    secondaryLabel: "あとで調整する（閉じる）",
+    onPrimary: () => {
+      if (slot.fish && state.activeFish !== slot.fish && state.fishData[slot.fish]) {
+        state.activeFish = slot.fish;
+      }
+      if (boatName) {
+        slot.view = boatName;
+      }
+      selectGuestForSeatAssignment(null);
+      if (typeof closeModal === "function") {
+        closeModal("guestListModal");
+      }
+      save();
+      render();
+    }
+  });
 }
 
 function isLargeBoatName(boatName) {
@@ -4400,7 +4434,10 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
       const expandNote = (afterAddRes && afterAddRes.expanded)
         ? `（${afterAddRes.boatName} ${afterAddRes.sideLabel}${afterAddRes.startSeat}番〜${afterAddRes.endSeat}番へ延伸）`
         : "";
-      if (rebalRes && !rebalRes.ok) {
+      if (afterAddRes && !afterAddRes.expanded && afterAddRes.reason === "blocked") {
+        toast(`${summaryStr} を追加しました`);
+        showExpandBlockedNoticeDialog(s, afterAddRes);
+      } else if (rebalRes && !rebalRes.ok) {
         toast(`${summaryStr} を追加しました${expandNote}（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
       } else if (rebalRes && rebalRes.placedCount > 0) {
         toast(`${summaryStr} を追加し、複数枠を自動再配置しました${expandNote}`);
