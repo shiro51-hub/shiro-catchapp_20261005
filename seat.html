@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" translate="no">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />  <meta name="theme-color" content="#0b1120" />
   <title>山下丸 座席管理</title>
   <script>
     (function () {
@@ -101,21 +101,26 @@
 
      <style>
         #settingsTabsBar {
-          display: flex !important;
+          display: grid !important;
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
           gap: 6px !important;
           border-bottom: 2px solid #38bdf8 !important;
           padding: 0 12px !important;
           margin: 0 -12px 16px -12px !important;
         }
         #settingsTabsBar .set-tab {
-          flex: 1 !important;
+          min-width: 0 !important;
           border-radius: 10px 10px 0 0 !important;
           border: 1.5px solid #334155 !important;
           border-bottom: none !important;
           background: rgba(15, 23, 42, 0.6) !important;
           color: #94a3b8 !important;
           margin-bottom: 0 !important;
-          padding: 10px 12px !important;
+          padding: 10px 6px !important;
+          font-size: 16.5px !important;
+          white-space: nowrap !important;
+          text-align: center !important;
+          overflow: visible !important;
           transition: background 0.15s ease, color 0.15s ease !important;
         }
         #settingsTabsBar .set-tab.active {
@@ -128,8 +133,9 @@
         }
       </style>
       <div class="set-tabs" id="settingsTabsBar">
-        <button type="button" class="set-tab active" data-pane="paneSeatReset" onclick="switchSettingsTab('paneSeatReset')">船席・リセット</button>
-        <button type="button" class="set-tab" data-pane="paneAiLink" onclick="switchSettingsTab('paneAiLink')">AI・連携</button>
+        <button type="button" class="set-tab active" data-pane="paneSeatReset" onclick="switchSettingsTab('paneSeatReset')">リセット</button>
+        <button type="button" class="set-tab" data-pane="paneAiLink" onclick="switchSettingsTab('paneAiLink'); syncGasUrlUi();">AI</button>
+        <button type="button" class="set-tab" data-pane="paneHistory" onclick="switchSettingsTab('paneHistory'); onOpenHistoryTab();">履歴</button>
       </div>
 
       <div class="set-pane active" id="paneSeatReset">
@@ -190,14 +196,14 @@
             <span class="set-menu-arrow">›</span>
           </button>
 
-          <button type="button" class="set-menu-card danger-card" onclick="resetAllNewDay()">
+          <button type="button" class="set-menu-card danger-card" onclick="backupBeforeResetAllNewDay()">
             <div class="set-menu-left">
               <div class="set-menu-icon">
                 <svg class="ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
               </div>
               <div>
                 <div class="set-menu-title">全データ消去（翌日の準備）</div>
-                <div class="set-menu-sub">予約一覧と座席をすべて消去して最初に戻す</div>
+                <div class="set-menu-sub">控えを自動保存してから予約一覧と座席を消去</div>
               </div>
             </div>
             <span class="set-menu-arrow">›</span>
@@ -217,6 +223,17 @@
             <label>Gemini APIキー（釣果記録アプリと共有）</label>
             <input type="password" id="apiKeyInput" name="gemini_shared_api_key" autocomplete="new-password" placeholder="AIzaSy..." onchange="saveKey()" />
           </div>
+
+          <div class="ym-gas-box">
+            <div class="ym-gas-title">座席履歴 クラウド保存（GAS URL）</div>
+            <div class="ym-gas-sub">過去1年分の乗船履歴をスプレッドシートへ保存・検索します（URLはこの端末にのみ保存）</div>
+            <input type="url" id="gasHistoryUrlInput" name="ym_seat_gas_url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" />
+            <div class="ym-gas-btn-row">
+              <button type="button" class="primary" onclick="saveGasHistoryUrl()">URLを保存</button>
+              <button type="button" onclick="testGasHistoryConnection()">接続テスト</button>
+            </div>
+            <div id="gasUrlStatusText" class="ym-gas-status"></div>
+          </div>
         </form>
 
         <div style="background:var(--inp); border:1px solid #3b82f6; border-radius:9px; padding:11px; margin-top:13px;">
@@ -226,6 +243,29 @@
             <button type="button" class="primary" style="flex:1; padding:9px;" onclick="copyExp()">コピー</button>
             <button type="button" class="success" style="flex:1; padding:9px;" onclick="saveExp()">共有領域に保存</button>
           </div>
+        </div>
+      </div>
+
+      <div class="set-pane" id="paneHistory">
+        <div class="ym-hist-save-card">
+          <div class="ym-hist-save-info">
+            <div class="ym-hist-save-title">過去1年の座席履歴（クラウド）</div>
+            <div id="histLastSavedText" class="ym-hist-save-sub">最終保存：未保存</div>
+          </div>
+          <button type="button" id="histSaveNowBtn" class="ym-hist-save-btn" onclick="saveSeatHistoryNow()">今すぐ保存</button>
+        </div>
+
+        <form class="ym-hist-search-bar" autocomplete="off" onsubmit="event.preventDefault(); searchSeatHistoryByName();">
+          <input type="search" id="histSearchInput" placeholder="お名前で検索（例：吉田）" />
+          <button type="submit" class="primary">検索</button>
+        </form>
+
+        <div class="ym-hist-sub-actions">
+          <button type="button" onclick="loadSeatHistoryDateList()">日付一覧を表示（更新）</button>
+        </div>
+
+        <div id="histResultArea" class="ym-hist-results">
+          <div class="ym-hist-empty">名前を入力して検索するか、「日付一覧を表示」を押してください</div>
         </div>
       </div>
     </div>

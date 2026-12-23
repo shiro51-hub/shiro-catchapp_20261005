@@ -2540,6 +2540,264 @@ let shopLongPressFired = false;
         border: 1.5px solid #64748b !important;
         color: #f8fafc !important;
       }
+
+      /* GAS URL設定＆履歴タブ・プレビューモーダル */
+      .ym-gas-box {
+        background: var(--inp, #0b1324) !important;
+        border: 1.5px solid #38bdf8 !important;
+        border-radius: 10px !important;
+        padding: 11px !important;
+        margin-top: 12px !important;
+      }
+      .ym-gas-title {
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        color: #7dd3fc !important;
+        margin-bottom: 4px !important;
+      }
+      .ym-gas-sub {
+        font-size: 13px !important;
+        color: #94a3b8 !important;
+        line-height: 1.45 !important;
+        margin-bottom: 8px !important;
+      }
+      .ym-gas-box input[type="url"] {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        margin-bottom: 8px !important;
+        font-size: 14px !important;
+      }
+      .ym-gas-btn-row {
+        display: grid !important;
+        grid-template-columns: 1.2fr 1fr !important;
+        gap: 8px !important;
+      }
+      .ym-gas-btn-row button {
+        padding: 9px 8px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+      }
+      .ym-gas-status {
+        margin-top: 6px !important;
+        font-size: 13.5px !important;
+        color: #cbd5e1 !important;
+        min-height: 18px !important;
+      }
+      .ym-hist-save-card {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        padding: 10px 12px !important;
+        border-radius: 11px !important;
+        background: rgba(15, 23, 42, 0.9) !important;
+        border: 1.5px solid #38bdf8 !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-hist-save-title {
+        font-size: 15.5px !important;
+        color: #ffffff !important;
+      }
+      .ym-hist-save-sub {
+        font-size: 13px !important;
+        color: #93c5fd !important;
+        margin-top: 2px !important;
+      }
+      .ym-hist-save-btn {
+        flex-shrink: 0 !important;
+        padding: 9px 13px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(180deg, #059669 0%, #047857 100%) !important;
+        border: 1.5px solid #34d399 !important;
+        color: #ffffff !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+      }
+      .ym-hist-search-bar {
+        display: flex !important;
+        gap: 6px !important;
+        margin-bottom: 8px !important;
+      }
+      .ym-hist-search-bar input {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        font-size: 16px !important;
+      }
+      .ym-hist-search-bar button {
+        flex: 0 0 auto !important;
+        padding: 9px 16px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+      }
+      .ym-hist-sub-actions {
+        margin-bottom: 10px !important;
+      }
+      .ym-hist-sub-actions button {
+        width: 100% !important;
+        padding: 9px 12px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        background: #1e293b !important;
+        border: 1px solid #475569 !important;
+        color: #e2e8f0 !important;
+      }
+      .ym-hist-results {
+        max-height: 44vh !important;
+        overflow-y: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 7px !important;
+      }
+      .ym-hist-empty {
+        text-align: center !important;
+        padding: 18px 10px !important;
+        font-size: 14.5px !important;
+        color: #94a3b8 !important;
+        background: rgba(15, 23, 42, 0.55) !important;
+        border: 1px dashed #475569 !important;
+        border-radius: 10px !important;
+        line-height: 1.55 !important;
+      }
+      .ym-hist-item {
+        width: 100% !important;
+        text-align: left !important;
+        padding: 10px 12px !important;
+        border-radius: 10px !important;
+        background: #132038 !important;
+        border: 1.5px solid #334155 !important;
+        color: #f8fafc !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 3px !important;
+      }
+      .ym-hist-item-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        font-size: 15.5px !important;
+        color: #ffffff !important;
+      }
+      .ym-hist-item-sub {
+        font-size: 13.5px !important;
+        color: #93c5fd !important;
+      }
+      .ym-hist-item-memo {
+        font-size: 12.5px !important;
+        color: #cbd5e1 !important;
+      }
+
+      /* 過去履歴 座席表プレビューモーダル */
+      #ymHistPreviewBackdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(2, 6, 23, 0.86) !important;
+        display: none !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 12px !important;
+        z-index: 99999 !important;
+      }
+      #ymHistPreviewBackdrop.open {
+        display: flex !important;
+      }
+      .ym-hp-box {
+        width: 100% !important;
+        max-width: 500px !important;
+        max-height: 92vh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        background: #0c1e3e !important;
+        color: #f8fafc !important;
+        border: 2px solid #38bdf8 !important;
+        border-radius: 16px !important;
+        padding: 12px !important;
+        box-sizing: border-box !important;
+      }
+      .ym-hp-head {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-hp-title {
+        font-size: 17.5px !important;
+        color: #ffffff !important;
+      }
+      .ym-hp-body {
+        flex: 1 1 auto !important;
+        overflow-y: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+        padding-right: 2px !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-hp-boat {
+        background: #0f172a !important;
+        border: 1.5px solid #475569 !important;
+        border-radius: 12px !important;
+        padding: 10px !important;
+      }
+      .ym-hp-boat-name {
+        text-align: center !important;
+        font-size: 17px !important;
+        color: #7dd3fc !important;
+        padding-bottom: 6px !important;
+        margin-bottom: 8px !important;
+        border-bottom: 1px solid #334155 !important;
+      }
+      .ym-hp-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+      }
+      .ym-hp-side-head {
+        text-align: center !important;
+        font-size: 14px !important;
+        color: #cbd5e1 !important;
+        margin-bottom: 5px !important;
+      }
+      .ym-hp-seat {
+        display: flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        padding: 5px 6px !important;
+        margin-bottom: 4px !important;
+        border-radius: 7px !important;
+        background: #172554 !important;
+        border: 1px solid #334155 !important;
+        font-size: 14px !important;
+        color: #f8fafc !important;
+      }
+      .ym-hp-seat.is-empty {
+        background: rgba(15, 23, 42, 0.6) !important;
+        color: #64748b !important;
+      }
+      .ym-hp-seat.is-hit {
+        background: #1e3a8a !important;
+        border: 2px solid #fde047 !important;
+        color: #fef08a !important;
+      }
+      .ym-hp-seat-num {
+        width: 20px !important;
+        flex: 0 0 20px !important;
+        color: #94a3b8 !important;
+        font-size: 13px !important;
+      }
+      .ym-hp-foot {
+        display: flex !important;
+        gap: 8px !important;
+      }
+      .ym-hp-foot button {
+        flex: 1 !important;
+        padding: 11px 10px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        border-radius: 999px !important;
+      }
     `;    (document.head || document.documentElement).appendChild(style);
   };
   if (document.readyState === "loading") {
@@ -8400,12 +8658,466 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
   }
 
-    const nextSeatsAnchor = document.getElementById("seatsArea");
+   const nextSeatsAnchor = document.getElementById("seatsArea");
   if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
     const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
     const deltaY = nextSeatsTop - prevSeatsTop;
     if (Math.abs(deltaY) >= 1) {
       window.scrollBy(0, deltaY);
     }
+  }
+
+  if (isAllConfirmedReady) {
+    triggerAutoCloudBackupOnReady();
+  }
+}
+
+// ==========================================
+// 過去1年 座席履歴（GAS＋Googleスプレッドシート連携）
+// ==========================================
+const GAS_HISTORY_URL_KEY = "yamashitamaru_seat_gas_url_v1";
+const GAS_HISTORY_LAST_SAVED_KEY = "yamashitamaru_seat_gas_last_saved_v1";
+let _lastAutoBackedUpSig = "";
+let _isCloudBackupRunning = false;
+let _histPreviewPayload = null;
+
+function _escHistHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getGasHistoryUrl() {
+  return (localStorage.getItem(GAS_HISTORY_URL_KEY) || "").trim();
+}
+
+function syncGasUrlUi() {
+  const inp = document.getElementById("gasHistoryUrlInput");
+  const st = document.getElementById("gasUrlStatusText");
+  const url = getGasHistoryUrl();
+  if (inp) inp.value = url;
+  if (st) {
+    st.textContent = url ? "✓ URL登録済み（この端末に保存されています）" : "未設定：デプロイしたGASの /exec URLを貼り付けてください";
+    st.style.color = url ? "#6ee7b7" : "#94a3b8";
+  }
+}
+
+function saveGasHistoryUrl() {
+  const inp = document.getElementById("gasHistoryUrlInput");
+  if (!inp) return;
+  const val = String(inp.value || "").trim();
+  if (val && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(val)) {
+    toast("GASのウェブアプリURL（https://script.google.com/macros/s/.../exec）を入力してください", "alert");
+    return;
+  }
+  if (val) {
+    localStorage.setItem(GAS_HISTORY_URL_KEY, val);
+    toast("GASのURLを保存しました");
+  } else {
+    localStorage.removeItem(GAS_HISTORY_URL_KEY);
+    toast("GASのURLをクリアしました");
+  }
+  syncGasUrlUi();
+}
+
+async function testGasHistoryConnection() {
+  const inp = document.getElementById("gasHistoryUrlInput");
+  const url = String((inp && inp.value) || getGasHistoryUrl() || "").trim();
+  const st = document.getElementById("gasUrlStatusText");
+  if (!url) {
+    toast("先にGASのURLを入力してください", "alert");
+    return;
+  }
+  if (st) {
+    st.textContent = "接続テスト中...";
+    st.style.color = "#93c5fd";
+  }
+  try {
+    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=ping`, { method: "GET" });
+    const json = await res.json();
+    if (json && json.ok) {
+      localStorage.setItem(GAS_HISTORY_URL_KEY, url);
+      if (st) {
+        st.textContent = `✓ 接続OK（直近${json.retentionDays || 365}日分を保持）`;
+        st.style.color = "#6ee7b7";
+      }
+      toast("GASへの接続を確認しました");
+    } else {
+      throw new Error((json && json.error) || "応答が不正です");
+    }
+  } catch (err) {
+    if (st) {
+      st.textContent = `⚠ 接続失敗：${err.message || err}`;
+      st.style.color = "#fca5a5";
+    }
+    toast("GASに接続できませんでした。URLとデプロイ権限（全員）を確認してください", "alert");
+  }
+}
+
+function buildSeatHistoryCloudPayload() {
+  const dateStr = state.savedDate || getTodayStr();
+  const fishNames = [];
+  const boatSet = new Set();
+  const rows = [];
+  let totalGuests = 0;
+
+  (state.fishList || []).forEach(f => {
+    const slot = state.fishData && state.fishData[f];
+    if (!slot) return;
+    const activeGuests = getActiveGuests(slot);
+    const activeGuestCnt = activeGuests.reduce((acc, g) => acc + (getBoardGuestCount(g) || 0), 0);
+    if (activeGuestCnt > 0 || (slot.boats && slot.boats.length > 0)) {
+      fishNames.push(f);
+    }
+    totalGuests += activeGuestCnt;
+
+    (slot.boats || []).forEach(b => {
+      boatSet.add(b.name);
+      [["leftSeats", "左舷"], ["rightSeats", "右舷"]].forEach(([sk, sideLabel]) => {
+        (b[sk] || []).forEach((c, idx) => {
+          if (!c) return;
+          if (c.type === "ASSIGNED") {
+            rows.push({
+              fish: f,
+              boatName: b.name,
+              side: sideLabel,
+              seatNo: String(idx + 1),
+              guestName: String(c.name || "").replace(/\(分\)$/, "").trim(),
+              count: Number(c.count || 1),
+              memo: String(c.note || "")
+            });
+          } else if (isShopSeat(c) && c.holderName) {
+            rows.push({
+              fish: f,
+              boatName: b.name,
+              side: sideLabel,
+              seatNo: String(idx + 1),
+              guestName: `${c.holderName}（仮）`,
+              count: Number(c.holderCount || 1),
+              memo: "仮席取り"
+            });
+          }
+        });
+      });
+    });
+  });
+
+  const cleanFishData = JSON.parse(JSON.stringify(state.fishData || {}));
+  const snapshot = {
+    savedDate: dateStr,
+    activeFish: state.activeFish,
+    fishList: [...(state.fishList || [])],
+    fishData: cleanFishData
+  };
+
+  return {
+    date: dateStr,
+    fish: fishNames.join("・"),
+    boats: [...boatSet].join("・"),
+    totalGuests,
+    rows,
+    data: snapshot
+  };
+}
+
+function updateHistLastSavedUi() {
+  const el = document.getElementById("histLastSavedText");
+  if (!el) return;
+  const saved = localStorage.getItem(GAS_HISTORY_LAST_SAVED_KEY) || "";
+  el.textContent = saved ? `最終保存：${saved}` : "最終保存：未保存";
+}
+
+async function sendSeatHistoryToCloud(options = {}) {
+  const { silent = false, payloadOverride = null } = options;
+  const url = getGasHistoryUrl();
+  if (!url) {
+    if (!silent) toast("先に「AI」タブでGASのURLを保存してください", "alert");
+    return { ok: false, reason: "no_url" };
+  }
+
+  const payload = payloadOverride || buildSeatHistoryCloudPayload();
+  if (payload.rows.length === 0 && payload.totalGuests <= 0) {
+    if (!silent) toast("保存できる座席データがありません");
+    return { ok: false, skipped: true };
+  }
+
+  if (_isCloudBackupRunning) return { ok: false, reason: "busy" };
+  _isCloudBackupRunning = true;
+
+  const btn = document.getElementById("histSaveNowBtn");
+  if (btn && !silent) {
+    btn.disabled = true;
+    btn.textContent = "保存中...";
+  }
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    if (json && json.ok) {
+      const stamp = json.savedAt || `${getTodayStr()} 保存済`;
+      localStorage.setItem(GAS_HISTORY_LAST_SAVED_KEY, stamp);
+      updateHistLastSavedUi();
+      if (!silent) toast(`クラウドへ保存しました（${payload.date}）`);
+      return { ok: true, json };
+    }
+    if (json && json.skipped) {
+      if (!silent) toast("空データのため保存をスキップしました");
+      return { ok: false, skipped: true };
+    }
+    throw new Error((json && json.error) || "保存に失敗しました");
+  } catch (err) {
+    if (!silent) toast(`クラウド保存エラー：${err.message || err}`, "alert");
+    return { ok: false, error: err };
+  } finally {
+    _isCloudBackupRunning = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "今すぐ保存";
+    }
+  }
+}
+
+function triggerAutoCloudBackupOnReady() {
+  if (!getGasHistoryUrl()) return;
+  const payload = buildSeatHistoryCloudPayload();
+  if (payload.rows.length === 0 && payload.totalGuests <= 0) return;
+  const sig = JSON.stringify({ d: payload.date, r: payload.rows, t: payload.totalGuests });
+  if (sig === _lastAutoBackedUpSig) return;
+  _lastAutoBackedUpSig = sig;
+  sendSeatHistoryToCloud({ silent: true, payloadOverride: payload });
+}
+
+function saveSeatHistoryNow() {
+  sendSeatHistoryToCloud({ silent: false });
+}
+
+function backupBeforeResetAllNewDay() {
+  if (getGasHistoryUrl()) {
+    const payload = buildSeatHistoryCloudPayload();
+    if (payload.rows.length > 0 || payload.totalGuests > 0) {
+      sendSeatHistoryToCloud({ silent: true, payloadOverride: payload });
+    }
+  }
+  if (typeof resetAllNewDay === "function") {
+    resetAllNewDay();
+  }
+}
+
+function onOpenHistoryTab() {
+  updateHistLastSavedUi();
+  const area = document.getElementById("histResultArea");
+  if (!getGasHistoryUrl()) {
+    if (area) {
+      area.innerHTML = `<div class="ym-hist-empty">まだGASのURLが設定されていません。<br>上の「AI」タブからGASのURLを保存してください。</div>`;
+    }
+    return;
+  }
+  loadSeatHistoryDateList();
+}
+
+function formatHistDateWithDow(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(dateStr || "");
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  return `${Number(m[2])}/${Number(m[3])}(${dow})`;
+}
+
+async function loadSeatHistoryDateList() {
+  const url = getGasHistoryUrl();
+  const area = document.getElementById("histResultArea");
+  if (!url) {
+    toast("先に「AI」タブでGASのURLを保存してください", "alert");
+    return;
+  }
+  if (area) area.innerHTML = `<div class="ym-hist-empty">履歴を読み込み中...</div>`;
+  try {
+    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=list`, { method: "GET" });
+    const json = await res.json();
+    if (!json || !json.ok) throw new Error((json && json.error) || "取得に失敗しました");
+    const items = json.items || [];
+    if (items.length === 0) {
+      if (area) area.innerHTML = `<div class="ym-hist-empty">保存されている履歴はまだありません</div>`;
+      return;
+    }
+    if (area) {
+      area.innerHTML = items.map(it => `
+        <button type="button" class="ym-hist-item" onclick="openSeatHistoryDetail('${_escHistHtml(it.date)}','')">
+          <div class="ym-hist-item-top">
+            <span>${_escHistHtml(it.date)}（${_escHistHtml(formatHistDateWithDow(it.date))}）</span>
+            <span>計 ${Number(it.totalGuests || 0)}名</span>
+          </div>
+          <div class="ym-hist-item-sub">${_escHistHtml(it.fish || "釣り物未設定")} ／ ${_escHistHtml(it.boats || "-")}</div>
+        </button>
+      `).join("");
+    }
+  } catch (err) {
+    if (area) area.innerHTML = `<div class="ym-hist-empty">読み込みに失敗しました：${_escHistHtml(err.message || err)}</div>`;
+  }
+}
+
+async function searchSeatHistoryByName() {
+  const url = getGasHistoryUrl();
+  const inp = document.getElementById("histSearchInput");
+  const area = document.getElementById("histResultArea");
+  const q = String((inp && inp.value) || "").trim();
+  if (!url) {
+    toast("先に「AI」タブでGASのURLを保存してください", "alert");
+    return;
+  }
+  if (!q) {
+    loadSeatHistoryDateList();
+    return;
+  }
+  if (area) area.innerHTML = `<div class="ym-hist-empty">「${_escHistHtml(q)}」を検索中...</div>`;
+  try {
+    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=search&q=${encodeURIComponent(q)}`, { method: "GET" });
+    const json = await res.json();
+    if (!json || !json.ok) throw new Error((json && json.error) || "検索に失敗しました");
+    const items = json.items || [];
+    if (items.length === 0) {
+      if (area) area.innerHTML = `<div class="ym-hist-empty">「${_escHistHtml(q)}」に一致する乗船履歴はありませんでした</div>`;
+      return;
+    }
+    if (area) {
+      area.innerHTML = items.map(it => `
+        <button type="button" class="ym-hist-item" onclick="openSeatHistoryDetail('${_escHistHtml(it.date)}','${_escHistHtml(q)}')">
+          <div class="ym-hist-item-top">
+            <span>${_escHistHtml(formatHistDateWithDow(it.date))} ${_escHistHtml(it.fish)}</span>
+            <span>${_escHistHtml(it.guestName)}（${Number(it.count || 1)}名）</span>
+          </div>
+          <div class="ym-hist-item-sub">${_escHistHtml(it.boatName)} ${_escHistHtml(it.side)}${_escHistHtml(it.seatNo)}番</div>
+          ${it.memo ? `<div class="ym-hist-item-memo">メモ：${_escHistHtml(it.memo)}</div>` : ""}
+        </button>
+      `).join("");
+    }
+  } catch (err) {
+    if (area) area.innerHTML = `<div class="ym-hist-empty">検索エラー：${_escHistHtml(err.message || err)}</div>`;
+  }
+}
+
+function closeSeatHistoryPreview() {
+  const bd = document.getElementById("ymHistPreviewBackdrop");
+  if (bd) bd.classList.remove("open");
+  _histPreviewPayload = null;
+}
+
+function restoreSeatHistoryFromPreview() {
+  if (!_histPreviewPayload || !_histPreviewPayload.snapshot) return;
+  const snap = _histPreviewPayload.snapshot;
+  const targetDate = _histPreviewPayload.date || "";
+  showCustomConfirm(`${targetDate} の座席データを現在の編集画面へ読み込みますか？\n（現在表示中の未保存データは上書きされます）`, () => {
+    pushUndo(`${targetDate} の過去履歴を読み込み`);
+    state.savedDate = snap.savedDate || targetDate || getTodayStr();
+    state.fishList = Array.isArray(snap.fishList) && snap.fishList.length > 0 ? [...snap.fishList] : Object.keys(snap.fishData || {});
+    state.fishData = JSON.parse(JSON.stringify(snap.fishData || {}));
+    state.activeFish = snap.activeFish && state.fishData[snap.activeFish] ? snap.activeFish : (state.fishList[0] || "不明");
+    state.ocrLoaded = true;
+    state.selId = null;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.markMode = null;
+    state.shopSlotSize = null;
+    closeSeatHistoryPreview();
+    if (typeof closeModal === "function") closeModal("setupModal");
+    save();
+    render();
+    toast(`${targetDate} の座席データを読み込みました`);
+  });
+}
+
+async function openSeatHistoryDetail(dateStr, highlightQuery) {
+  const url = getGasHistoryUrl();
+  if (!url || !dateStr) return;
+
+  let bd = document.getElementById("ymHistPreviewBackdrop");
+  if (!bd) {
+    bd = document.createElement("div");
+    bd.id = "ymHistPreviewBackdrop";
+    bd.innerHTML = `
+      <div class="ym-hp-box" role="dialog" aria-modal="true">
+        <div class="ym-hp-head">
+          <div id="ymHpTitle" class="ym-hp-title">過去履歴</div>
+          <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
+        </div>
+        <div id="ymHpBody" class="ym-hp-body"></div>
+        <div class="ym-hp-foot">
+          <button type="button" class="primary" onclick="restoreSeatHistoryFromPreview()">この日のデータを編集画面へ読込</button>
+        </div>
+      </div>
+    `;
+    bd.onclick = (e) => {
+      if (e.target === bd) closeSeatHistoryPreview();
+    };
+    document.body.appendChild(bd);
+  }
+
+  const titleEl = document.getElementById("ymHpTitle");
+  const bodyEl = document.getElementById("ymHpBody");
+  if (titleEl) titleEl.textContent = `${dateStr}（${formatHistDateWithDow(dateStr)}）`;
+  if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">座席表を読み込み中...</div>`;
+  bd.classList.add("open");
+
+  try {
+    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=detail&date=${encodeURIComponent(dateStr)}`, { method: "GET" });
+    const json = await res.json();
+    if (!json || !json.ok || !json.dataJson) throw new Error((json && json.error) || "データが見つかりません");
+    const snap = JSON.parse(json.dataJson);
+    _histPreviewPayload = { date: dateStr, snapshot: snap };
+
+    const qLower = String(highlightQuery || "").replace(/(?:さん|様)$/, "").trim().toLowerCase();
+    const fishList = Array.isArray(snap.fishList) ? snap.fishList : Object.keys(snap.fishData || {});
+    let html = "";
+
+    fishList.forEach(f => {
+      const slot = snap.fishData && snap.fishData[f];
+      if (!slot || !Array.isArray(slot.boats) || slot.boats.length === 0) return;
+      slot.boats.forEach(b => {
+        const renderCol = (seatsArr) => (seatsArr || []).map((c, idx) => {
+          if (!c) {
+            return `<div class="ym-hp-seat is-empty"><span class="ym-hp-seat-num">${idx + 1}</span><span>空席</span></div>`;
+          }
+          let label = "";
+          if (c.type === "ASSIGNED") {
+            const nm = String(c.name || "").replace(/\(分\)$/, "").trim();
+            label = `${nm}(${c.count || 1})`;
+          } else if (c.type === "BAG") {
+            label = "■ 荷物";
+          } else if (isShopSeat(c)) {
+            label = c.holderName ? `● ${c.holderName}` : `● ${c.blockSize || ""}名枠`;
+          }
+          const isHit = Boolean(qLower && label.toLowerCase().includes(qLower));
+          return `<div class="ym-hp-seat ${isHit ? "is-hit" : ""}"><span class="ym-hp-seat-num">${idx + 1}</span><span>${_escHistHtml(label)}</span></div>`;
+        }).join("");
+
+        html += `
+          <div class="ym-hp-boat">
+            <div class="ym-hp-boat-name">${_escHistHtml(formatFormalBoatNamePlain(b.name))}（${_escHistHtml(f)}）</div>
+            <div class="ym-hp-grid">
+              <div>
+                <div class="ym-hp-side-head">左舷</div>
+                ${renderCol(b.leftSeats)}
+              </div>
+              <div>
+                <div class="ym-hp-side-head">右舷</div>
+                ${renderCol(b.rightSeats)}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    });
+
+    if (bodyEl) {
+      bodyEl.innerHTML = html || `<div class="ym-hist-empty">表示できる座席データがありません</div>`;
+    }
+  } catch (err) {
+    if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">読み込み失敗：${_escHistHtml(err.message || err)}</div>`;
   }
 }
