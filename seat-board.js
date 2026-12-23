@@ -11,7 +11,7 @@ let undoStack = [];
 let redoStack = [];
 let shopLongPressTimer = null;
 let shopLongPressFired = false;
-
+let _pendingScrollTarget = null;
 // 画面内の説明文章・ヘッダー拡大・メニューボタン2段表示・細文字統一・店取り色調統一・31号船タブ背景＆縁取り統一・スイッチ色変更・自動振り分け二重枠線・予約一覧2段高さ＆左端人数バッジ・カスタム確認ダイアログ・プライバシー○×表示・荷物モード最前列固定帯・複数枠ボタンカプセル深緑2段デザイン・予約一覧レイアウト強化・最下部切替バーデザインのスタイルを自動注入
 (function injectEnhancedReadabilityStyles() {
   if (typeof document === "undefined") return;
@@ -6127,8 +6127,9 @@ function toggleMarkMode(mode) {
   state.activeShopDraftBlockId = null;
   state.shopSlotSize = null;
   state.customSplitMode = false;
-  if (state.markMode === "SHOP") {
+ if (state.markMode === "SHOP") {
     state.selId = null;
+    _pendingScrollTarget = "staffModeBar";
   }
   render();
 }
@@ -6144,6 +6145,9 @@ function selectShopSlotSize(sz) {
   state.shopSlotSize = (state.shopSlotSize === num) ? null : num;
   state.selShopBlockId = null;
   state.activeShopDraftBlockId = null;
+  if (state.shopSlotSize) {
+    _pendingScrollTarget = "boatTabs";
+  }
   render();
   if (state.shopSlotSize) toast(`${state.shopSlotSize}名枠を選択：確保する場所の席をタップしてください`);
   else toast("人数枠の選択を解除しました");
@@ -8822,12 +8826,28 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
   }
 
-   const nextSeatsAnchor = document.getElementById("seatsArea");
-  if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
-    const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
-    const deltaY = nextSeatsTop - prevSeatsTop;
-    if (Math.abs(deltaY) >= 1) {
-      window.scrollBy(0, deltaY);
+   const scrollTarget = _pendingScrollTarget;
+  _pendingScrollTarget = null;
+  if (scrollTarget === "staffModeBar") {
+    const barEl = document.getElementById("staffModeBar");
+    if (barEl) {
+      const topY = Math.max(0, window.scrollY + barEl.getBoundingClientRect().top - 6);
+      window.scrollTo({ top: topY, behavior: "smooth" });
+    }
+  } else if (scrollTarget === "boatTabs") {
+    const tabsEl = main.querySelector(".seats-integrated-boat-tabs");
+    if (tabsEl) {
+      const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - 6);
+      window.scrollTo({ top: topY, behavior: "smooth" });
+    }
+  } else {
+    const nextSeatsAnchor = document.getElementById("seatsArea");
+    if (prevSeatsTop !== null && nextSeatsAnchor && prevScrollY > 0) {
+      const nextSeatsTop = nextSeatsAnchor.getBoundingClientRect().top;
+      const deltaY = nextSeatsTop - prevSeatsTop;
+      if (Math.abs(deltaY) >= 1) {
+        window.scrollBy(0, deltaY);
+      }
     }
   }
 
