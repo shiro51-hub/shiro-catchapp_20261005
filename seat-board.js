@@ -407,9 +407,9 @@ let shopLongPressFired = false;
         z-index: 5 !important;
       }
 
-      /* 船首シルエット外枠（全体表示・個別表示 共通：中央1/3フラット＋左右斜め切り落とし角丸） */
-      .ov-card.has-boat-bow,
-      .single-boat-frame.has-boat-bow {
+     /* 船首シルエット外枠（全体表示・個別表示 共通：中央1/3フラット＋左右斜め切り落とし角丸） */
+      #main .ov-card.has-boat-bow,
+      #main .single-boat-frame.has-boat-bow {
         position: relative !important;
         background: transparent !important;
         border: none !important;
