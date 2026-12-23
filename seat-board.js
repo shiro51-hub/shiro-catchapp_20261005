@@ -2776,13 +2776,19 @@ let shopLongPressFired = false;
         border: 1px solid #38bdf8 !important;
         color: #7dd3fc !important;
       }
+      .ym-hp-del-wrap {
+        margin-top: 8px !important;
+        padding-top: 12px !important;
+        border-top: 1px dashed #334155 !important;
+      }
       .ym-hp-del-btn {
-        padding: 6px 10px !important;
-        font-size: 14.5px !important;
+        width: 100% !important;
+        padding: 11px 12px !important;
+        font-size: 15px !important;
         font-weight: 400 !important;
-        border-radius: 8px !important;
-        background: rgba(127, 29, 29, 0.72) !important;
-        border: 1.5px solid #f87171 !important;
+        border-radius: 10px !important;
+        background: rgba(127, 29, 29, 0.52) !important;
+        border: 1.5px solid rgba(248, 113, 113, 0.75) !important;
         color: #fecaca !important;
         white-space: nowrap !important;
       }
@@ -9304,7 +9310,7 @@ async function deleteSeatHistory(dateStr) {
       } finally {
         if (delBtn) {
           delBtn.disabled = false;
-          delBtn.textContent = "🗑 削除";
+          delBtn.textContent = "🗑 この日の履歴を削除する";
         }
       }
     }
@@ -9323,10 +9329,7 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
       <div class="ym-hp-box" role="dialog" aria-modal="true">
         <div class="ym-hp-head">
           <div id="ymHpTitle" class="ym-hp-title">過去履歴</div>
-          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-            <button type="button" id="ymHpDeleteBtn" class="ym-hp-del-btn">🗑 削除</button>
-            <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
-          </div>
+          <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
         </div>
         <div id="ymHpBody" class="ym-hp-body"></div>
       </div>
@@ -9339,12 +9342,6 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
 
   const titleEl = document.getElementById("ymHpTitle");
   const bodyEl = document.getElementById("ymHpBody");
-  const delBtn = document.getElementById("ymHpDeleteBtn");
-  if (delBtn) {
-    delBtn.disabled = false;
-    delBtn.textContent = "🗑 削除";
-    delBtn.onclick = () => deleteSeatHistory(dateStr);
-  }
   if (titleEl) {
     titleEl.innerHTML = `${_escHistHtml(dateStr)}（${_escHistHtml(formatHistDateWithDow(dateStr))}）<span class="ym-hp-readonly-badge">閲覧専用</span>`;
   }
@@ -9423,6 +9420,12 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
     if (boatsHtml) {
       html += `<div class="ym-hp-section-label">■ 座席表</div>${boatsHtml}`;
     }
+
+    html += `
+      <div class="ym-hp-del-wrap">
+        <button type="button" id="ymHpDeleteBtn" class="ym-hp-del-btn" onclick="deleteSeatHistory('${_escHistHtml(dateStr)}')">🗑 この日の履歴を削除する</button>
+      </div>
+    `;
 
     if (bodyEl) {
       bodyEl.innerHTML = html || `<div class="ym-hist-empty">表示できるデータがありません</div>`;
