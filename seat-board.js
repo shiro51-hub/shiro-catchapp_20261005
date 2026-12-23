@@ -2541,7 +2541,7 @@ let shopLongPressFired = false;
         color: #f8fafc !important;
       }
 
-     /* コンパクト出船日ピッカー（予約確認画面・メイン状況カード共通） */
+    /* コンパクト出船日ピッカー（ヘッダー・予約確認画面共通） */
       .ym-date-pill-wrap {
         position: relative !important;
         display: inline-flex !important;
@@ -2549,9 +2549,9 @@ let shopLongPressFired = false;
         gap: 5px !important;
         padding: 4px 10px !important;
         border-radius: 999px !important;
-        background: #172554 !important;
-        border: 1.5px solid #38bdf8 !important;
-        color: #e0f2fe !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        border: 1px solid rgba(148, 163, 184, 0.55) !important;
+        color: #e2e8f0 !important;
         font-size: 14.5px !important;
         font-weight: 400 !important;
         line-height: 1.2 !important;
