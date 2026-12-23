@@ -2423,6 +2423,123 @@ let shopLongPressFired = false;
       .mid-status-card .top-auto-actions-wrap {
         margin: 2px 0 0 !important;
       }
+
+      /* 座席表 画像共有プレビューモーダル */
+      #ymShareImgBackdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(2, 6, 23, 0.84) !important;
+        display: none !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 14px !important;
+        z-index: 99999 !important;
+      }
+      #ymShareImgBackdrop.open {
+        display: flex !important;
+      }
+      .ym-share-box {
+        width: 100% !important;
+        max-width: 460px !important;
+        max-height: 92vh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        background: #0c1e3e !important;
+        color: #f8fafc !important;
+        border: 2px solid #38bdf8 !important;
+        border-radius: 18px !important;
+        padding: 14px !important;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8) !important;
+        box-sizing: border-box !important;
+      }
+      .ym-share-head {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-share-title {
+        font-size: 18px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+      }
+      .ym-share-close-btn {
+        padding: 6px 12px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        border-radius: 8px !important;
+        background: #1e293b !important;
+        border: 1.5px solid #94a3b8 !important;
+        color: #f8fafc !important;
+      }
+      .ym-share-mode-switch {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+        padding: 4px !important;
+        border-radius: 999px !important;
+        background: #0f172a !important;
+        border: 1px solid #334155 !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-share-mode-btn {
+        padding: 7px 10px !important;
+        border-radius: 999px !important;
+        font-size: 15px !important;
+        font-weight: 400 !important;
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        color: #94a3b8 !important;
+      }
+      .ym-share-mode-btn.is-active {
+        background: #1e293b !important;
+        border-color: #64748b !important;
+        color: #ffffff !important;
+      }
+      .ym-share-mode-btn.is-active.is-priv {
+        border-color: #fde047 !important;
+        color: #fef08a !important;
+      }
+      .ym-share-preview-wrap {
+        flex: 1 1 auto !important;
+        min-height: 160px !important;
+        overflow-y: auto !important;
+        background: #020617 !important;
+        border: 1px solid #334155 !important;
+        border-radius: 12px !important;
+        padding: 8px !important;
+        text-align: center !important;
+        margin-bottom: 12px !important;
+      }
+      .ym-share-preview-img {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        border-radius: 8px !important;
+      }
+      .ym-share-actions {
+        display: grid !important;
+        grid-template-columns: 1.35fr 1fr !important;
+        gap: 8px !important;
+      }
+      .ym-share-action-btn {
+        padding: 13px 10px !important;
+        border-radius: 999px !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+      }
+      .ym-share-action-btn.is-line {
+        background: linear-gradient(180deg, #059669 0%, #047857 100%) !important;
+        border: 1.5px solid #34d399 !important;
+        color: #ffffff !important;
+      }
+      .ym-share-action-btn.is-save {
+        background: #1e293b !important;
+        border: 1.5px solid #64748b !important;
+        color: #f8fafc !important;
+      }
     `;    (document.head || document.documentElement).appendChild(style);
   };
   if (document.readyState === "loading") {
@@ -5687,12 +5804,552 @@ function toggleSeatSwapMode() {
   }
 }
 
-function shareBoatSeatImage(bIdx) {
-  state.detailToolsOpen = false;
-  render();
-  toast("画像共有機能は次の第3弾で接続します");
+let _sharePreviewCtx = {
+  bIdx: 0,
+  privacyMode: false,
+  blob: null,
+  objectUrl: null,
+  fileName: "yamashitamaru_seat.png"
+};
+
+function formatFormalBoatNamePlain(boatName) {
+  const name = String(boatName || "").trim();
+  if (name === "31号船") return "第31 山下丸";
+  if (name === "32号船") return "第32 山下丸";
+  if (name === "27号船") return "第27 山下丸";
+  if (name === "25号船") return "第25 山下丸";
+  if (name === "智丸") return "智丸";
+  return name;
 }
 
+function formatShareDateJa() {
+  const d = new Date();
+  const w = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  return `${d.getMonth() + 1}/${d.getDate()}(${w})`;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function fitCanvasFontSize(ctx, text, maxWidth, baseSize, minSize, fontFamily) {
+  let sz = baseSize;
+  while (sz > minSize) {
+    ctx.font = `400 ${sz}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) return sz;
+    sz -= 1;
+  }
+  return minSize;
+}
+
+function buildBoatSeatCanvas(slot, boat, privacyMode) {
+  const code = getBoatCode(boat.name);
+  const palettes = {
+    "31": { bg: "#3b122d", stops: ["#7a2252", "#b83b7a", "#ff85c0", "#ff85c0", "#b83b7a", "#7a2252"], border: "#ffc2e0" },
+    "32": { bg: "#0b1633", stops: ["#172554", "#2563eb", "#60a5fa", "#60a5fa", "#2563eb", "#172554"], border: "#93c5fd" },
+    "27": { bg: "#071e1a", stops: ["#0c2e28", "#115e4b", "#10b981", "#10b981", "#115e4b", "#0c2e28"], border: "#6ee7b7" },
+    "25": { bg: "#112113", stops: ["#1b331d", "#264728", "#3d6b35", "#3d6b35", "#264728", "#1b331d"], border: "#86efac" },
+    "other": { bg: "#0b1120", stops: ["#192233", "#24314a", "#475569", "#475569", "#24314a", "#192233"], border: "#cbd5e1" }
+  };
+  const pal = palettes[code] || palettes.other;
+  const fontFamily = '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
+
+  const leftSeats = boat.leftSeats || [];
+  const rightSeats = boat.rightSeats || [];
+  const maxRows = Math.max(leftSeats.length, rightSeats.length, 1);
+
+  const W = 860;
+  const outerPadX = 24;
+  const outerPadTop = 22;
+  const outerPadBottom = 24;
+  const hullX = outerPadX;
+  const hullW = W - outerPadX * 2;
+  const bowCapH = 122;
+  const headerBottomY = outerPadTop + 162;
+  const sideHeadH = 44;
+  const seatH = maxRows <= 8 ? 82 : (maxRows <= 10 ? 72 : 64);
+  const seatGap = 12;
+  const innerPadX = 22;
+  const colGap = 24;
+  const bottomInnerPad = 24;
+
+  const seatsTopY = headerBottomY + sideHeadH;
+  const seatsBlockH = maxRows * seatH + Math.max(0, maxRows - 1) * seatGap;
+  const hullBottomY = seatsTopY + seatsBlockH + bottomInnerPad;
+  const H = hullBottomY + outerPadBottom;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  // 外側背景
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 船首シルエット＋船体パス（SVGの比率 360x56 を hullW x bowCapH へ忠実に展開）
+  const sx = (v) => hullX + (v / 360) * hullW;
+  const sy = (v) => outerPadTop + (v / 56) * bowCapH;
+  const bodyBottomR = 22;
+
+  ctx.beginPath();
+  ctx.moveTo(hullX, hullBottomY - bodyBottomR);
+  ctx.lineTo(hullX, sy(50));
+  ctx.quadraticCurveTo(sx(0), sy(43), sx(7), sy(40));
+  ctx.lineTo(sx(109), sy(4));
+  ctx.quadraticCurveTo(sx(116), sy(1), sx(124), sy(1));
+  ctx.lineTo(sx(236), sy(1));
+  ctx.quadraticCurveTo(sx(244), sy(1), sx(251), sy(4));
+  ctx.lineTo(sx(353), sy(40));
+  ctx.quadraticCurveTo(sx(360), sy(43), sx(360), sy(50));
+  ctx.lineTo(hullX + hullW, hullBottomY - bodyBottomR);
+  ctx.quadraticCurveTo(hullX + hullW, hullBottomY, hullX + hullW - bodyBottomR, hullBottomY);
+  ctx.lineTo(hullX + bodyBottomR, hullBottomY);
+  ctx.quadraticCurveTo(hullX, hullBottomY, hullX, hullBottomY - bodyBottomR);
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(hullX, 0, hullX + hullW, 0);
+  grad.addColorStop(0.0, pal.stops[0]);
+  grad.addColorStop(0.14, pal.stops[1]);
+  grad.addColorStop(0.38, pal.stops[2]);
+  grad.addColorStop(0.62, pal.stops[3]);
+  grad.addColorStop(0.86, pal.stops[4]);
+  grad.addColorStop(1.0, pal.stops[5]);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = pal.border;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // 上部ヘッダー：日付＋釣り物（船首中央フラット内）
+  const metaText = `${formatShareDateJa()}  ${slot.fish || ""}`.trim();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 24px ${fontFamily}`;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 6;
+  ctx.fillText(metaText, W / 2, outerPadTop + 44);
+
+  // 船名
+  const formalName = formatFormalBoatNamePlain(boat.name);
+  ctx.font = `400 44px ${fontFamily}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowBlur = 10;
+  ctx.fillText(formalName, W / 2, outerPadTop + 108);
+  ctx.shadowBlur = 0;
+
+  // 左舷・右舷の見出し
+  const colW = (hullW - innerPadX * 2 - colGap) / 2;
+  const leftColX = hullX + innerPadX;
+  const rightColX = leftColX + colW + colGap;
+
+  ctx.font = `400 30px ${fontFamily}`;
+  ctx.fillStyle = "#f8fafc";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("左 舷", leftColX + colW / 2, headerBottomY + sideHeadH / 2 - 4);
+  ctx.fillText("右 舷", rightColX + colW / 2, headerBottomY + sideHeadH / 2 - 4);
+
+  // 座席描画ヘルパー
+  const drawSide = (sk, seatsArr, colX) => {
+    if (seatsArr.length === 0) {
+      ctx.font = `400 24px ${fontFamily}`;
+      ctx.fillStyle = "rgba(226,232,240,0.85)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const emptyLabel = sk === "leftSeats" ? "0席（右舷寄せ）" : "0席（左舷寄せ）";
+      ctx.fillText(emptyLabel, colX + colW / 2, seatsTopY + seatH / 2);
+      return;
+    }
+
+    seatsArr.forEach((c, idx) => {
+      const y = seatsTopY + idx * (seatH + seatGap);
+      const r = 12;
+
+      if (privacyMode) {
+        const selectable = isSelectableInPrivacyMode(c);
+        if (!selectable) {
+          drawRoundedRectPath(ctx, colX, y, colW, seatH, r);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(100, 116, 139, 0.55)";
+          ctx.stroke();
+
+          // マスいっぱいの×線
+          ctx.save();
+          drawRoundedRectPath(ctx, colX, y, colW, seatH, r);
+          ctx.clip();
+          ctx.beginPath();
+          ctx.moveTo(colX, y);
+          ctx.lineTo(colX + colW, y + seatH);
+          ctx.moveTo(colX + colW, y);
+          ctx.lineTo(colX, y + seatH);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(203, 213, 225, 0.72)";
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.font = `400 26px ${fontFamily}`;
+          ctx.fillStyle = "#cbd5e1";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(idx + 1), colX + 14, y + seatH / 2);
+          return;
+        }
+
+        const isUnnamedShop = Boolean(isShopSeat(c) && !c.holderId);
+        const isAuto = isAutoPlacedShopSeat(c);
+
+        drawRoundedRectPath(ctx, colX, y, colW, seatH, r);
+        if (isUnnamedShop && isAuto) {
+          ctx.fillStyle = "rgba(15, 45, 58, 0.85)";
+          ctx.fill();
+          ctx.save();
+          ctx.setLineDash([8, 5]);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.92)";
+          ctx.stroke();
+          ctx.restore();
+        } else if (isUnnamedShop) {
+          const sg = ctx.createLinearGradient(0, y, 0, y + seatH);
+          sg.addColorStop(0, "#172554");
+          sg.addColorStop(1, "#0f172a");
+          ctx.fillStyle = sg;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.65)";
+          ctx.stroke();
+        }
+
+        // 席番号
+        ctx.font = `400 26px ${fontFamily}`;
+        ctx.fillStyle = "#cbd5e1";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(idx + 1), colX + 14, y + seatH / 2);
+
+        // 中央の○/●と右脇の人数
+        if (isUnnamedShop) {
+          const seq = getSeatSequenceInfo(seatsArr, idx);
+          const szLabel = (seq && seq.label) ? seq.label : `${c.blockSize || ""}名`;
+          const sym = isAuto ? "○" : "●";
+          ctx.font = `400 32px ${fontFamily}`;
+          ctx.fillStyle = isAuto ? "#6ee7b7" : "#fde047";
+          ctx.textAlign = "center";
+          ctx.fillText(sym, colX + colW / 2, y + seatH / 2);
+
+          ctx.fillStyle = isAuto ? "#a7f3d0" : "#fef9c3";
+          ctx.textAlign = "left";
+          ctx.fillText(szLabel, colX + colW / 2 + 24, y + seatH / 2);
+        } else {
+          ctx.font = `400 32px ${fontFamily}`;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.textAlign = "center";
+          ctx.fillText("○", colX + colW / 2, y + seatH / 2);
+        }
+        return;
+      }
+
+      // 通常モード（名前表示）
+      let fillStyle = "rgba(15, 23, 42, 0.78)";
+      let strokeStyle = "rgba(148, 163, 184, 0.55)";
+      let isDashed = false;
+      let isDoubleBorder = false;
+      let textColor = "#94a3b8";
+      let displayText = "空席";
+      let alignLeft = false;
+
+      if (c) {
+        if (c.type === "BAG") {
+          fillStyle = "#0c3556";
+          strokeStyle = "rgba(125, 211, 252, 0.75)";
+          textColor = "#bae6fd";
+          displayText = formatBagSeatTextLabel(c);
+          alignLeft = false;
+        } else if (isShopSeat(c)) {
+          const isAuto = isAutoPlacedShopSeat(c);
+          const sg = ctx.createLinearGradient(0, y, 0, y + seatH);
+          sg.addColorStop(0, "#172554");
+          sg.addColorStop(1, "#0f172a");
+          fillStyle = sg;
+          strokeStyle = isAuto ? "rgba(253, 224, 71, 0.9)" : "rgba(250, 204, 21, 0.9)";
+          isDashed = isAuto;
+          textColor = "#fef9c3";
+          alignLeft = true;
+
+          const dotMark = isAuto ? "○" : "●";
+          const seq = getSeatSequenceInfo(seatsArr, idx);
+          if (seq && seq.groupLen >= 2) {
+            const baseSeqLabel = c.holderName ? c.holderName : seq.label;
+            displayText = `${dotMark} ${baseSeqLabel} (${seq.posInGroup}/${seq.groupLen})`;
+          } else if (c.holderName) {
+            displayText = `${dotMark} ${c.holderCount ? `${c.holderName}(${c.holderCount})` : c.holderName}`;
+          } else if (c.blockId) {
+            const displaySize = (c.splitTotalSize && Number(c.splitTotalSize) > Number(c.blockSize || 0)) ? c.splitTotalSize : (c.blockSize || "");
+            displayText = `${dotMark} ${displaySize}名`;
+          } else {
+            displayText = `${dotMark} SEAT`;
+          }
+        } else {
+          fillStyle = "#173164";
+          strokeStyle = c.autoAssigned ? "#7dd3fc" : "#3b82f6";
+          isDoubleBorder = Boolean(c.autoAssigned);
+          textColor = "#ffffff";
+          displayText = formatAssignedGuestLabel(seatsArr, c, idx);
+          alignLeft = true;
+        }
+      }
+
+      drawRoundedRectPath(ctx, colX, y, colW, seatH, r);
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+
+      ctx.save();
+      if (isDashed) ctx.setLineDash([8, 5]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = strokeStyle;
+      ctx.stroke();
+      ctx.restore();
+
+      if (isDoubleBorder) {
+        drawRoundedRectPath(ctx, colX + 5, y + 5, colW - 10, seatH - 10, Math.max(4, r - 4));
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.stroke();
+      }
+
+      // 席番号
+      ctx.font = `400 25px ${fontFamily}`;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(idx + 1), colX + 12, y + seatH / 2);
+
+      // 中身テキスト（長すぎる名前は自動縮小）
+      const contentLeft = colX + 50;
+      const contentMaxW = colW - 62;
+      const baseFontSize = maxRows <= 8 ? 31 : 29;
+      const fittedSize = fitCanvasFontSize(ctx, displayText, contentMaxW, baseFontSize, 19, fontFamily);
+      ctx.font = `400 ${fittedSize}px ${fontFamily}`;
+      ctx.fillStyle = textColor;
+      if (alignLeft) {
+        ctx.textAlign = "left";
+        ctx.fillText(displayText, contentLeft, y + seatH / 2);
+      } else {
+        ctx.textAlign = "center";
+        ctx.fillText(displayText, contentLeft + contentMaxW / 2 - 12, y + seatH / 2);
+      }
+    });
+
+    // 複数人グループの連結線（左舷＝左外側、右舷＝右外側）
+    seatsArr.forEach((c, idx) => {
+      if (privacyMode && !isSelectableInPrivacyMode(c)) return;
+      const brk = getGroupBracketInfo(seatsArr, idx, sk);
+      if (!brk) return;
+      const y = seatsTopY + idx * (seatH + seatGap);
+      const isStart = brk.posInGroup === 1;
+      const isEnd = brk.posInGroup === brk.groupLen;
+      const isShop = isShopSeat(c);
+      let lineColor = isShop ? "#fde047" : "#7dd3fc";
+      if (privacyMode && isShop && isAutoPlacedShopSeat(c)) {
+        lineColor = "#34d399";
+      }
+
+      const lineX = sk === "leftSeats" ? (colX - 8) : (colX + colW + 8);
+      const tickX = sk === "leftSeats" ? (lineX + 14) : (lineX - 14);
+      const topY = isStart ? y : (y - seatGap / 2 - 1);
+      const botY = isEnd ? (y + seatH) : (y + seatH + seatGap / 2 + 1);
+
+      ctx.save();
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 5;
+      ctx.lineCap = "square";
+      ctx.lineJoin = "miter";
+      ctx.beginPath();
+      if (isStart) {
+        ctx.moveTo(tickX, topY);
+        ctx.lineTo(lineX, topY);
+      } else {
+        ctx.moveTo(lineX, topY);
+      }
+      ctx.lineTo(lineX, botY);
+      if (isEnd) {
+        ctx.lineTo(tickX, botY);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  };
+
+  drawSide("leftSeats", leftSeats, leftColX);
+  drawSide("rightSeats", rightSeats, rightColX);
+
+  return canvas;
+}
+
+function closeShareImageModal() {
+  const bd = document.getElementById("ymShareImgBackdrop");
+  if (bd) bd.classList.remove("open");
+  if (_sharePreviewCtx.objectUrl) {
+    URL.revokeObjectURL(_sharePreviewCtx.objectUrl);
+    _sharePreviewCtx.objectUrl = null;
+  }
+  _sharePreviewCtx.blob = null;
+}
+
+function renderSharePreviewImage() {
+  const cur = getCur();
+  const boat = (cur.boats || [])[_sharePreviewCtx.bIdx];
+  if (!boat) {
+    closeShareImageModal();
+    return;
+  }
+
+  const priv = Boolean(_sharePreviewCtx.privacyMode);
+  const canvas = buildBoatSeatCanvas(cur, boat, priv);
+  const imgEl = document.getElementById("ymSharePreviewImg");
+  const titleEl = document.getElementById("ymShareTitle");
+  const btnNormal = document.getElementById("ymShareModeNormal");
+  const btnPriv = document.getElementById("ymShareModePriv");
+
+  if (titleEl) {
+    titleEl.textContent = `${formatFormalBoatNamePlain(boat.name)} 画像共有`;
+  }
+  if (btnNormal && btnPriv) {
+    btnNormal.className = `ym-share-mode-btn ${!priv ? "is-active" : ""}`;
+    btnPriv.className = `ym-share-mode-btn ${priv ? "is-active is-priv" : ""}`;
+  }
+
+  const dateTag = getTodayStr().replace(/-/g, "");
+  const modeTag = priv ? "privacy" : "staff";
+  _sharePreviewCtx.fileName = `yamashitamaru_${boat.name}_${dateTag}_${modeTag}.png`;
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      toast("画像の生成に失敗しました", "alert");
+      return;
+    }
+    if (_sharePreviewCtx.objectUrl) {
+      URL.revokeObjectURL(_sharePreviewCtx.objectUrl);
+    }
+    _sharePreviewCtx.blob = blob;
+    _sharePreviewCtx.objectUrl = URL.createObjectURL(blob);
+    if (imgEl) {
+      imgEl.src = _sharePreviewCtx.objectUrl;
+    }
+  }, "image/png");
+}
+
+function setSharePreviewMode(isPriv) {
+  _sharePreviewCtx.privacyMode = Boolean(isPriv);
+  renderSharePreviewImage();
+}
+
+function downloadCurrentShareImage() {
+  if (!_sharePreviewCtx.blob || !_sharePreviewCtx.objectUrl) return;
+  const a = document.createElement("a");
+  a.href = _sharePreviewCtx.objectUrl;
+  a.download = _sharePreviewCtx.fileName || "yamashitamaru_seat.png";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast("座席表の画像を保存しました");
+}
+
+async function execNativeShareSeatImage() {
+  if (!_sharePreviewCtx.blob) return;
+  const cur = getCur();
+  const boat = (cur.boats || [])[_sharePreviewCtx.bIdx];
+  const boatTitle = boat ? formatFormalBoatNamePlain(boat.name) : "山下丸";
+  const fileName = _sharePreviewCtx.fileName || "yamashitamaru_seat.png";
+
+  try {
+    const file = new File([_sharePreviewCtx.blob], fileName, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: `${boatTitle} 座席表`
+      });
+      closeShareImageModal();
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+  }
+
+  downloadCurrentShareImage();
+  toast("お使いの環境では直接共有に非対応のため画像を保存しました。LINEから写真を選んで送信してください");
+}
+
+function shareBoatSeatImage(bIdx) {
+  const cur = getCur();
+  const boat = (cur.boats || [])[bIdx];
+  if (!boat) return;
+
+  state.detailToolsOpen = false;
+  render();
+
+  let bd = document.getElementById("ymShareImgBackdrop");
+  if (!bd) {
+    bd = document.createElement("div");
+    bd.id = "ymShareImgBackdrop";
+    bd.innerHTML = `
+      <div class="ym-share-box" role="dialog" aria-modal="true">
+        <div class="ym-share-head">
+          <div id="ymShareTitle" class="ym-share-title">画像共有</div>
+          <button type="button" id="ymShareCloseBtn" class="ym-share-close-btn">✕ 閉じる</button>
+        </div>
+        <div class="ym-share-mode-switch" role="group" aria-label="出力モード切替">
+          <button type="button" id="ymShareModeNormal" class="ym-share-mode-btn">名前表示（スタッフ用）</button>
+          <button type="button" id="ymShareModePriv" class="ym-share-mode-btn">○/×表示（お客様用）</button>
+        </div>
+        <div class="ym-share-preview-wrap">
+          <img id="ymSharePreviewImg" class="ym-share-preview-img" alt="座席表プレビュー" />
+        </div>
+        <div class="ym-share-actions">
+          <button type="button" id="ymShareExecBtn" class="ym-share-action-btn is-line">LINE等で共有</button>
+          <button type="button" id="ymShareSaveBtn" class="ym-share-action-btn is-save">画像を保存</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+
+    document.getElementById("ymShareCloseBtn").onclick = () => closeShareImageModal();
+    document.getElementById("ymShareModeNormal").onclick = () => setSharePreviewMode(false);
+    document.getElementById("ymShareModePriv").onclick = () => setSharePreviewMode(true);
+    document.getElementById("ymShareExecBtn").onclick = () => execNativeShareSeatImage();
+    document.getElementById("ymShareSaveBtn").onclick = () => downloadCurrentShareImage();
+    bd.onclick = (e) => {
+      if (e.target === bd) closeShareImageModal();
+    };
+  }
+
+  _sharePreviewCtx.bIdx = bIdx;
+  _sharePreviewCtx.privacyMode = Boolean(state.menuCollapsed);
+  bd.classList.add("open");
+  renderSharePreviewImage();
+}
 function clearSel() {
   state.selId = null;
   state.selShopBlockId = null;
