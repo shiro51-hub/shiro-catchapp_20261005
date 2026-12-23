@@ -317,6 +317,96 @@ let shopLongPressFired = false;
         border: 2px solid #facc15 !important;
       }
 
+      /* 各船詳細画面の3ボタン横並び（座席 ＋/− ｜ ⇄ 席交換 ｜ 画像共有） */
+      .detail-action-row {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        margin-bottom: 10px !important;
+        width: 100% !important;
+      }
+      .detail-action-btn {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        min-height: 52px !important;
+        padding: 7px 4px !important;
+        border-radius: 11px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        color: #f8fafc !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+      }
+      .detail-action-btn .da-main {
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        color: #f8fafc !important;
+      }
+      .detail-action-btn .da-sub {
+        font-size: 11.5px !important;
+        font-weight: 400 !important;
+        color: #93c5fd !important;
+        line-height: 1.15 !important;
+      }
+      .detail-action-btn.is-deficit-pulse {
+        border: 2px solid #f87171 !important;
+        box-shadow: 0 0 10px rgba(248, 113, 113, 0.55) !important;
+      }
+      .detail-action-btn.is-deficit-pulse .da-sub {
+        color: #fecaca !important;
+      }
+      .detail-action-btn.is-swap-btn {
+        border-color: rgba(250, 204, 21, 0.65) !important;
+      }
+      .detail-action-btn.is-share-btn {
+        border-color: rgba(52, 211, 153, 0.65) !important;
+      }
+      .seat-swap-banner {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        background: #172554 !important;
+        border: 2px solid #facc15 !important;
+        border-radius: 14px !important;
+        padding: 10px 14px !important;
+        margin-bottom: 10px !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+      }
+      .seat-swap-banner-title {
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        color: #fef08a !important;
+        line-height: 1.3 !important;
+      }
+      .seat-swap-banner-sub {
+        font-size: 13.5px !important;
+        color: #e2e8f0 !important;
+        margin-top: 2px !important;
+      }
+      .seat-swap-cancel-btn {
+        background: rgba(15, 23, 42, 0.9) !important;
+        color: #f8fafc !important;
+        border: 1.5px solid #fde047 !important;
+        border-radius: 10px !important;
+        padding: 8px 13px !important;
+        font-size: 15.5px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+      }
+      .seat.swap-selected {
+        border: 3px solid #facc15 !important;
+        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.65) !important;
+        z-index: 5 !important;
+      }
+
       /* 店取りパネル・予約一覧内の複数枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
       .shop-auto-actions-wrap {
         display: flex !important;
@@ -2543,9 +2633,11 @@ let state = {
   markMode: null,
   shopSlotSize: null,
   activeShopDraftBlockId: null,
-  selShopBlockId: null,
+ selShopBlockId: null,
   customSplitMode: false,
   seatEditMode: false,
+  seatSwapMode: false,
+  swapSource: null,
   guestEditMode: false,
   selId: null,
   activeFish: "不明",
@@ -5128,6 +5220,8 @@ function save() {
     markMode: null,
     customSplitMode: false,
     seatEditMode: false,
+    seatSwapMode: false,
+    swapSource: null,
     guestEditMode: false
   };
   try { localStorage.setItem(STORE_KEY, JSON.stringify(stateToPersist)); }
@@ -5326,10 +5420,35 @@ function toggleCustomSplitMode() {
 function toggleSeatEditMode() {
   state.seatEditMode = !state.seatEditMode;
   if (state.seatEditMode) {
+    state.seatSwapMode = false;
+    state.swapSource = null;
     state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
     state.markMode = null; state.shopSlotSize = null;
   }
   render();
+}
+
+function toggleSeatSwapMode() {
+  if (state.menuCollapsed) return;
+  state.seatSwapMode = !state.seatSwapMode;
+  state.swapSource = null;
+  if (state.seatSwapMode) {
+    state.seatEditMode = false;
+    state.selId = null;
+    state.selShopBlockId = null;
+    state.activeShopDraftBlockId = null;
+    state.markMode = null;
+    state.shopSlotSize = null;
+    state.customSplitMode = false;
+  }
+  render();
+  if (state.seatSwapMode) {
+    toast("席交換モード：入れ替える1つ目の席をタップしてください");
+  }
+}
+
+function shareBoatSeatImage(bIdx) {
+  toast("画像共有機能は次の第3弾で接続します");
 }
 
 function clearSel() {
@@ -5339,10 +5458,17 @@ function clearSel() {
   state.markMode = null;
   state.shopSlotSize = null;
   state.customSplitMode = false;
+  state.seatSwapMode = false;
+  state.swapSource = null;
   render();
 }
-function setView(v) { const cur = getCur(); cur.view = v; render(); }
-
+function setView(v) {
+  const cur = getCur();
+  cur.view = v;
+  state.seatSwapMode = false;
+  state.swapSource = null;
+  render();
+}
 function insertSeatAt(bIdx, sk, index) {
   const cur = getCur(), b = cur.boats[bIdx];
   if (!b) return;
@@ -5687,7 +5813,43 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    execAssignInPrivacyMode();
+   execAssignInPrivacyMode();
+    return;
+  }
+
+  if (state.seatSwapMode) {
+    if (!state.swapSource) {
+      state.swapSource = { bIdx, sk, idx: seatIdx };
+      render();
+      toast(`${boat.name} ${sideLabel}${seatIdx + 1}番を選択：入れ替える席をタップしてください`);
+      return;
+    }
+
+    const src = state.swapSource;
+    if (src.bIdx === bIdx && src.sk === sk && src.idx === seatIdx) {
+      state.swapSource = null;
+      render();
+      toast("1つ目の席の選択を解除しました");
+      return;
+    }
+
+    if (src.bIdx !== bIdx) {
+      toast("同じ船の中の席を選んでください");
+      return;
+    }
+
+    const srcSideLabel = src.sk === "leftSeats" ? "左舷" : "右舷";
+    pushUndo(`${boat.name} ${srcSideLabel}${src.idx + 1}番と${sideLabel}${seatIdx + 1}番の席交換`);
+    const srcCell = curSlot.boats[src.bIdx][src.sk][src.idx];
+    const dstCell = curSlot.boats[bIdx][sk][seatIdx];
+    curSlot.boats[src.bIdx][src.sk][src.idx] = dstCell;
+    curSlot.boats[bIdx][sk][seatIdx] = srcCell;
+
+    state.seatSwapMode = false;
+    state.swapSource = null;
+    save();
+    render();
+    toast(`${boat.name} ${srcSideLabel}${src.idx + 1}番 と ${sideLabel}${seatIdx + 1}番 を入れ替えました`);
     return;
   }
 
@@ -6671,6 +6833,9 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "seat", body = `<div class="s-main-col"><div class="s-name s-empty">空席</div></div>`;
   if (brk) cls += ` ${brk.cls}`;
+  if (state.seatSwapMode && state.swapSource && state.swapSource.bIdx === bi && state.swapSource.sk === sk && state.swapSource.idx === i) {
+    cls += " swap-selected";
+  }
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
@@ -7294,11 +7459,19 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     } else if (deficitInfo.adjSeats > 0) {
       seatBtnSubHtml = `<span class="seat-edit-sub-note">（${scopePrefix}調整用 +${deficitInfo.adjSeats}席）</span>`;
     }
+    const swapGuideSub = (state.seatSwapMode && state.swapSource && state.swapSource.bIdx === bi)
+      ? `${state.swapSource.sk === "leftSeats" ? "左舷" : "右舷"}${state.swapSource.idx + 1}番を選択中 → 入れ替える席をタップ`
+      : "入れ替える1つ目の席をタップしてください";
+    const seatSubMiniHtml = deficitInfo.isShort
+      ? `<span class="da-sub">${scopePrefix}不足${deficitInfo.shortSeats}席</span>`
+      : (deficitInfo.adjSeats > 0 ? `<span class="da-sub">${scopePrefix}調整+${deficitInfo.adjSeats}</span>` : "");
     const seatAdjustBar = state.menuCollapsed
       ? ""
       : (state.seatEditMode
           ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">${scopePrefix}あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
-          : `<div style="margin-bottom:10px;"><button type="button" class="seat-edit-toggle-large ${pulseCls}" onclick="toggleSeatEditMode()"><span class="seat-edit-main-label">座席 ＋ / −</span>${seatBtnSubHtml}</button></div>`);
+          : (state.seatSwapMode
+              ? `<div class="seat-swap-banner"><div><div class="seat-swap-banner-title">⇄ 席交換モード</div><div class="seat-swap-banner-sub">${swapGuideSub}</div></div><button type="button" class="seat-swap-cancel-btn" onclick="toggleSeatSwapMode()">✕ やめる</button></div>`
+              : `<div class="detail-action-row"><button type="button" class="detail-action-btn ${pulseCls}" onclick="toggleSeatEditMode()"><span class="da-main">座席 ＋/−</span>${seatSubMiniHtml}</button><button type="button" class="detail-action-btn is-swap-btn" onclick="toggleSeatSwapMode()"><span class="da-main">⇄ 席交換</span></button><button type="button" class="detail-action-btn is-share-btn" onclick="shareBoatSeatImage(${bi})"><span class="da-main">画像共有</span></button></div>`));
     const leftEmptyHtml = state.seatEditMode
       ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">左舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'leftSeats',0)">+ 1番に追加</button></div>`
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`;
