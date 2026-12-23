@@ -109,33 +109,52 @@ let shopLongPressFired = false;
         color: #e2e8f0 !important;
         border: 1px solid rgba(148, 163, 184, 0.75) !important;
       }
-      /* 「メニュー ▲/▼」ボタン：開閉どちらの配置でも横幅を統一（104px固定） */
+      /* 右上「Privacy ON / OFF」2段ボタン（最下部のPrivacyボタンと背景・枠線・ON時の薄黄色を完全統一） */
       #menuToggleBtn,
-      .menu-toggle-btn {
+      .menu-toggle-btn,
+      #staffHeaderBtns #menuToggleBtn {
         display: inline-flex !important;
-        flex-direction: row !important;
+        flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
-        flex: 0 0 104px !important;
-        width: 104px !important;
-        min-width: 104px !important;
-        max-width: 104px !important;
-        padding: 6px 10px !important;
-        min-height: 36px !important;
-        border-radius: 999px !important;
-        background: rgba(15, 23, 42, 0.85) !important;
-        color: #e2e8f0 !important;
-        border: 1px solid rgba(148, 163, 184, 0.55) !important;
+        gap: 1px !important;
+        flex: 0 0 78px !important;
+        width: 78px !important;
+        min-width: 78px !important;
+        max-width: 78px !important;
+        padding: 4px 6px !important;
+        min-height: 38px !important;
+        border-radius: 9px !important;
+        background: #1e293b !important;
+        color: #cbd5e1 !important;
+        border: 1.5px solid #64748b !important;
         line-height: 1.1 !important;
         font-weight: 400 !important;
         box-shadow: none !important;
         box-sizing: border-box !important;
+        flex-shrink: 0 !important;
       }
-            .menu-toggle-main {
-        font-size: 15.5px !important;
+      #menuToggleBtn .qp-label,
+      #staffHeaderBtns #menuToggleBtn .qp-label {
+        font-size: 11.5px !important;
         font-weight: 400 !important;
+        letter-spacing: 0.02em !important;
+        color: #cbd5e1 !important;
         line-height: 1.1 !important;
         white-space: nowrap !important;
+      }
+      #menuToggleBtn .qp-state,
+      #staffHeaderBtns #menuToggleBtn .qp-state {
+        font-size: 13.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.06em !important;
+        color: #f8fafc !important;
+        line-height: 1.1 !important;
+        white-space: nowrap !important;
+      }
+      #menuToggleBtn.is-on .qp-state,
+      #staffHeaderBtns #menuToggleBtn.is-on .qp-state {
+        color: #fef08a !important;
       }     
 
 /* 画面最下部「予約一覧へ （釣り物）」（濃い青）と「座席管理へ （釣り物）」（薄めの黄色枠）の切替ボタン */
@@ -7187,8 +7206,9 @@ function render() {
   const cur = getCur(), topBars = document.getElementById("topBars"), bottomGuestBar = document.getElementById("quickGuestBar"), main = document.getElementById("main");
   const staffHeaderBtns = document.getElementById("staffHeaderBtns"), menuToggleBtn = document.getElementById("menuToggleBtn");
 
-menuToggleBtn.innerHTML = `<span class="menu-toggle-main">${state.menuCollapsed ? "メニュー ▼" : "メニュー ▲"}</span>`;
-  menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed" : "menu-toggle-btn";
+menuToggleBtn.innerHTML = `<span class="qp-label">Privacy</span><span class="qp-state">${state.menuCollapsed ? "ON" : "OFF"}</span>`;
+  menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed is-on" : "menu-toggle-btn";
+  menuToggleBtn.setAttribute("aria-label", state.menuCollapsed ? "Privacyモード ON（タップで解除）" : "Privacyモード OFF（タップで切替）");
   staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "flex", "important");
   const hTopEl = document.querySelector("header .h-top") || (staffHeaderBtns && staffHeaderBtns.parentElement ? staffHeaderBtns.parentElement.querySelector(".h-top") : null);
   if (state.menuCollapsed) {
