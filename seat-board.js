@@ -7510,7 +7510,6 @@ function handleSeatClick(bIdx, sk, idx) {
           };
         });
         pendingBagGroup = null;
-        deactivateBagMode();
         resetBagCountToDefault();
         save();
         render();
