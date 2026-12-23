@@ -2947,13 +2947,15 @@ let shopLongPressFired = false;
         overflow: auto !important;
         text-align: center !important;
       }
-      .ym-hp-zoom-scroll img {
+     .ym-hp-zoom-scroll img {
         width: 100% !important;
         height: auto !important;
         border-radius: 8px !important;
         border: 1px solid #475569 !important;
       }
-    `;    (document.head || document.documentElement).appendChild(style);
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyStyles);
   } else {
