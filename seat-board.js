@@ -407,6 +407,129 @@ let shopLongPressFired = false;
         z-index: 5 !important;
       }
 
+      /* 船首シルエット外枠（全体表示・個別表示 共通：中央1/3フラット＋左右斜め切り落とし角丸） */
+      .ov-card.has-boat-bow,
+      .single-boat-frame.has-boat-bow {
+        position: relative !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 10px 10px 12px !important;
+        isolation: isolate !important;
+      }
+      .boat-hull-bg {
+        position: absolute !important;
+        inset: 0 !important;
+        z-index: -1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        pointer-events: none !important;
+      }
+      .boat-bow-cap {
+        display: block !important;
+        width: 100% !important;
+        height: 56px !important;
+        flex: 0 0 56px !important;
+        overflow: visible !important;
+      }
+      .boat-hull-body-bg {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        margin-top: -1px !important;
+        border-top: none !important;
+        border-radius: 0 0 12px 12px !important;
+        box-sizing: border-box !important;
+      }
+      .bow-header-wrap {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+      }
+      .bow-top-slot {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        min-height: 36px !important;
+        margin-bottom: 6px !important;
+      }
+      .bow-sheet-btn {
+        min-width: 96px !important;
+        height: 34px !important;
+        padding: 0 16px !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.86) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+        color: #ffffff !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.08em !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+      }
+      .bow-boat-name {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        min-height: 44px !important;
+        font-size: 25px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em !important;
+        color: #ffffff !important;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55) !important;
+        text-align: center !important;
+        cursor: pointer !important;
+        padding-bottom: 6px !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+      }
+      .bow-boat-name .boat-name-gap {
+        display: inline-block !important;
+        width: 0.26em !important;
+      }
+      .bow-helm-btn {
+        width: 44px !important;
+        height: 36px !important;
+        padding: 0 !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.86) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+        color: #f8fafc !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+      }
+      .bow-helm-btn.is-open {
+        background: #1e3a8a !important;
+        border-color: #fde047 !important;
+        color: #fef08a !important;
+      }
+      .bow-helm-btn.is-deficit-pulse {
+        border: 2px solid #f87171 !important;
+        box-shadow: 0 0 10px rgba(248, 113, 113, 0.65) !important;
+      }
+      .detail-slot-stage {
+        width: 100% !important;
+        min-height: 54px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      .detail-slot-stage .bow-boat-name {
+        min-height: 54px !important;
+        padding-bottom: 0 !important;
+        border-bottom: none !important;
+        cursor: default !important;
+      }
+      .detail-slot-stage .detail-action-row,
+      .detail-slot-stage .seat-editing-banner,
+      .detail-slot-stage .seat-swap-banner {
+        width: 100% !important;
+        margin-bottom: 0 !important;
+      }
+
       /* 店取りパネル・予約一覧内の複数枠自動配置・再配置・自動枠解除ボタン（カプセル型・深緑系・2段表示） */
       .shop-auto-actions-wrap {
         display: flex !important;
@@ -2575,6 +2698,41 @@ function formatFormalBoatTitleHtml(boatName) {
   return `${name}${titleSuffix}`;
 }
 
+function formatFormalBoatNameOnlyHtml(boatName) {
+  const name = String(boatName || "").trim();
+  if (name === "31号船") return `第31<span class="boat-name-gap"></span>山下丸`;
+  if (name === "32号船") return `第32<span class="boat-name-gap"></span>山下丸`;
+  if (name === "27号船") return `第27<span class="boat-name-gap"></span>山下丸`;
+  if (name === "25号船") return `第25<span class="boat-name-gap"></span>山下丸`;
+  if (name === "智丸") return `智丸`;
+  return name;
+}
+
+function buildBoatBowBgHtml(code, uidKey) {
+  const palettes = {
+    "31": { stops: ["#7a2252", "#b83b7a", "#ff85c0", "#ff85c0", "#b83b7a", "#7a2252"], border: "#ffc2e0" },
+    "32": { stops: ["#172554", "#2563eb", "#60a5fa", "#60a5fa", "#2563eb", "#172554"], border: "#93c5fd" },
+    "27": { stops: ["#0c2e28", "#115e4b", "#10b981", "#10b981", "#115e4b", "#0c2e28"], border: "#6ee7b7" },
+    "25": { stops: ["#1b331d", "#264728", "#3d6b35", "#3d6b35", "#264728", "#1b331d"], border: "#86efac" },
+    "other": { stops: ["#192233", "#24314a", "#475569", "#475569", "#24314a", "#192233"], border: "#cbd5e1" }
+  };
+  const p = palettes[code] || palettes.other;
+  const gradId = `bowGrad_${code || "other"}_${uidKey}`;
+  const cssGrad = `linear-gradient(90deg, ${p.stops[0]} 0%, ${p.stops[1]} 14%, ${p.stops[2]} 38%, ${p.stops[3]} 62%, ${p.stops[4]} 86%, ${p.stops[5]} 100%)`;
+  const fillPath = "M 0 56 L 0 50 Q 0 43 7 40 L 109 4 Q 116 1 124 1 L 236 1 Q 244 1 251 4 L 353 40 Q 360 43 360 50 L 360 56 Z";
+  const strokePath = "M 1 56 L 1 50 Q 1 43 8 40 L 109 4 Q 116 1 124 1 L 236 1 Q 244 1 251 4 L 352 40 Q 359 43 359 50 L 359 56";
+
+  return `<div class="boat-hull-bg" aria-hidden="true"><svg class="boat-bow-cap" viewBox="0 0 360 56" preserveAspectRatio="none"><defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="${p.stops[0]}"/><stop offset="14%" stop-color="${p.stops[1]}"/><stop offset="38%" stop-color="${p.stops[2]}"/><stop offset="62%" stop-color="${p.stops[3]}"/><stop offset="86%" stop-color="${p.stops[4]}"/><stop offset="100%" stop-color="${p.stops[5]}"/></linearGradient></defs><path d="${fillPath}" fill="url(#${gradId})"/><path d="${strokePath}" fill="none" stroke="${p.border}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div class="boat-hull-body-bg" style="background:${cssGrad}; border-left:2px solid ${p.border}; border-right:2px solid ${p.border}; border-bottom:2px solid ${p.border};"></div></div>`;
+}
+
+function helmIconSvgHtml() {
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.1"/><line x1="12" y1="2.2" x2="12" y2="9.9"/><line x1="12" y1="14.1" x2="12" y2="21.8"/><line x1="2.2" y1="12" x2="9.9" y2="12"/><line x1="14.1" y1="12" x2="21.8" y2="12"/><line x1="5.1" y1="5.1" x2="10.5" y2="10.5"/><line x1="13.5" y1="13.5" x2="18.9" y2="18.9"/><line x1="18.9" y1="5.1" x2="13.5" y2="10.5"/><line x1="10.5" y1="13.5" x2="5.1" y2="18.9"/></svg>`;
+}
+
+function closeIconSvgHtml() {
+  return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
+}
+
 function normalizeFishLabel(raw) {
   const s = String(raw || "不明").trim() || "不明";
   if (s === "皮" || s === "カワ") return "カワハギ";
@@ -2638,6 +2796,7 @@ let state = {
   seatEditMode: false,
   seatSwapMode: false,
   swapSource: null,
+  detailToolsOpen: false,
   guestEditMode: false,
   selId: null,
   activeFish: "不明",
@@ -5222,6 +5381,7 @@ function save() {
     seatEditMode: false,
     seatSwapMode: false,
     swapSource: null,
+    detailToolsOpen: false,
     guestEditMode: false
   };
   try { localStorage.setItem(STORE_KEY, JSON.stringify(stateToPersist)); }
@@ -5417,8 +5577,22 @@ function toggleCustomSplitMode() {
   setCustomSplitMode(!state.customSplitMode);
 }
 
+function toggleDetailToolsMenu() {
+  if (state.seatEditMode || state.seatSwapMode) {
+    state.seatEditMode = false;
+    state.seatSwapMode = false;
+    state.swapSource = null;
+    state.detailToolsOpen = false;
+    render();
+    return;
+  }
+  state.detailToolsOpen = !state.detailToolsOpen;
+  render();
+}
+
 function toggleSeatEditMode() {
   state.seatEditMode = !state.seatEditMode;
+  state.detailToolsOpen = false;
   if (state.seatEditMode) {
     state.seatSwapMode = false;
     state.swapSource = null;
@@ -5429,9 +5603,9 @@ function toggleSeatEditMode() {
 }
 
 function toggleSeatSwapMode() {
-  if (state.menuCollapsed) return;
   state.seatSwapMode = !state.seatSwapMode;
   state.swapSource = null;
+  state.detailToolsOpen = false;
   if (state.seatSwapMode) {
     state.seatEditMode = false;
     state.selId = null;
@@ -5448,6 +5622,8 @@ function toggleSeatSwapMode() {
 }
 
 function shareBoatSeatImage(bIdx) {
+  state.detailToolsOpen = false;
+  render();
   toast("画像共有機能は次の第3弾で接続します");
 }
 
@@ -5460,16 +5636,18 @@ function clearSel() {
   state.customSplitMode = false;
   state.seatSwapMode = false;
   state.swapSource = null;
+  state.detailToolsOpen = false;
   render();
 }
 function setView(v) {
   const cur = getCur();
   cur.view = v;
+  state.detailToolsOpen = false;
+  state.seatEditMode = false;
   state.seatSwapMode = false;
   state.swapSource = null;
   render();
-}
-function insertSeatAt(bIdx, sk, index) {
+}function insertSeatAt(bIdx, sk, index) {
   const cur = getCur(), b = cur.boats[bIdx];
   if (!b) return;
   const capKey = sk === "leftSeats" ? "leftCap" : "rightCap", sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
@@ -5638,6 +5816,43 @@ function handleSeatClick(bIdx, sk, idx) {
   if (!boat || !boat[sk]) return;
   let seatIdx = Number(idx);
   const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
+
+  if (state.seatSwapMode) {
+    if (!state.swapSource) {
+      state.swapSource = { bIdx, sk, idx: seatIdx };
+      render();
+      toast(`${boat.name} ${sideLabel}${seatIdx + 1}番を選択：入れ替える席をタップしてください`);
+      return;
+    }
+
+    const src = state.swapSource;
+    if (src.bIdx === bIdx && src.sk === sk && src.idx === seatIdx) {
+      state.swapSource = null;
+      render();
+      toast("1つ目の席の選択を解除しました");
+      return;
+    }
+
+    if (src.bIdx !== bIdx) {
+      toast("同じ船の中の席を選んでください");
+      return;
+    }
+
+    const srcSideLabel = src.sk === "leftSeats" ? "左舷" : "右舷";
+    pushUndo(`${boat.name} ${srcSideLabel}${src.idx + 1}番と${sideLabel}${seatIdx + 1}番の席交換`);
+    const srcCell = curSlot.boats[src.bIdx][src.sk][src.idx];
+    const dstCell = curSlot.boats[bIdx][sk][seatIdx];
+    curSlot.boats[src.bIdx][src.sk][src.idx] = dstCell;
+    curSlot.boats[bIdx][sk][seatIdx] = srcCell;
+
+    state.seatSwapMode = false;
+    state.swapSource = null;
+    state.detailToolsOpen = false;
+    save();
+    render();
+    toast(`${boat.name} ${srcSideLabel}${src.idx + 1}番 と ${sideLabel}${seatIdx + 1}番 を入れ替えました`);
+    return;
+  }
 
   // マルバツモード（メニュー折りたたみ中：確定名・名前付き・荷物は×、自動配置枠は○＋何名、それ以外の空き席は○）の処理
   if (state.menuCollapsed) {
@@ -5814,42 +6029,6 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
    execAssignInPrivacyMode();
-    return;
-  }
-
-  if (state.seatSwapMode) {
-    if (!state.swapSource) {
-      state.swapSource = { bIdx, sk, idx: seatIdx };
-      render();
-      toast(`${boat.name} ${sideLabel}${seatIdx + 1}番を選択：入れ替える席をタップしてください`);
-      return;
-    }
-
-    const src = state.swapSource;
-    if (src.bIdx === bIdx && src.sk === sk && src.idx === seatIdx) {
-      state.swapSource = null;
-      render();
-      toast("1つ目の席の選択を解除しました");
-      return;
-    }
-
-    if (src.bIdx !== bIdx) {
-      toast("同じ船の中の席を選んでください");
-      return;
-    }
-
-    const srcSideLabel = src.sk === "leftSeats" ? "左舷" : "右舷";
-    pushUndo(`${boat.name} ${srcSideLabel}${src.idx + 1}番と${sideLabel}${seatIdx + 1}番の席交換`);
-    const srcCell = curSlot.boats[src.bIdx][src.sk][src.idx];
-    const dstCell = curSlot.boats[bIdx][sk][seatIdx];
-    curSlot.boats[src.bIdx][src.sk][src.idx] = dstCell;
-    curSlot.boats[bIdx][sk][seatIdx] = srcCell;
-
-    state.seatSwapMode = false;
-    state.swapSource = null;
-    save();
-    render();
-    toast(`${boat.name} ${srcSideLabel}${src.idx + 1}番 と ${sideLabel}${seatIdx + 1}番 を入れ替えました`);
     return;
   }
 
@@ -6725,7 +6904,7 @@ function blkTitle(blk) {
 }
 
 function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
-  const editMode = !state.menuCollapsed && state.seatEditMode;
+  const editMode = Boolean(state.seatEditMode);
   if (!editMode) {
     return seatsArr.map((c, i) => seatBtnHtml(bi, sk, seatsArr, c, i, tot, hl[`${bi}-${sk}-${i}`])).join("");
   }
@@ -7442,36 +7621,36 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const normFitCls = getNormalFitClass(b);
       const leftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", `左舷（空${le} / ${b.leftCap}席）`);
       const rightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", `右舷（空${re} / ${b.rightCap}席）`);
-      return `<div class="ov-card ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}"><div class="ov-head"><span class="ov-boat-title">${formatFormalBoatTitleHtml(b.name)}</span><button type="button" style="padding:7px 12px; font-size:16px; font-weight:400;" onclick="setView('${b.name}')">詳細▶</button></div><div class="mini-hull"><div><div class="mini-side-head">${leftHeadHtml}</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">${rightHeadHtml}</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
+      const bowBgHtml = buildBoatBowBgHtml(code, `ov_${bi}`);
+      const ovHeaderHtml = `<div class="bow-header-wrap"><div class="bow-top-slot"><button type="button" class="bow-sheet-btn" onclick="setView('${b.name}')">座席表</button></div><div class="bow-boat-name" onclick="setView('${b.name}')">${formatFormalBoatNameOnlyHtml(b.name)}</div></div>`;
+      return `<div class="ov-card has-boat-bow ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}">${bowBgHtml}${ovHeaderHtml}<div class="mini-hull"><div><div class="mini-side-head">${leftHeadHtml}</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">${rightHeadHtml}</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
     const bi = cur.boats.findIndex(b => b.name === cur.view);
     if (bi === -1) { cur.view = "overview"; render(); return; }
-   const b = cur.boats[bi], code = getBoatCode(b.name);
+    const b = cur.boats[bi], code = getBoatCode(b.name);
     const privFitCls = getPrivacyFitClass(b);
     const normFitCls = getNormalFitClass(b);
     const pulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
     const isMultiBoat = cur.boats.length >= 2;
     const scopePrefix = isMultiBoat ? "全体 " : "";
-    let seatBtnSubHtml = "";
-    if (deficitInfo.isShort) {
-      seatBtnSubHtml = `<span class="seat-edit-sub-note">（${scopePrefix}あと${deficitInfo.shortSeats}席不足）</span>`;
-    } else if (deficitInfo.adjSeats > 0) {
-      seatBtnSubHtml = `<span class="seat-edit-sub-note">（${scopePrefix}調整用 +${deficitInfo.adjSeats}席）</span>`;
-    }
     const swapGuideSub = (state.seatSwapMode && state.swapSource && state.swapSource.bIdx === bi)
       ? `${state.swapSource.sk === "leftSeats" ? "左舷" : "右舷"}${state.swapSource.idx + 1}番を選択中 → 入れ替える席をタップ`
       : "入れ替える1つ目の席をタップしてください";
     const seatSubMiniHtml = deficitInfo.isShort
       ? `<span class="da-sub">${scopePrefix}不足${deficitInfo.shortSeats}席</span>`
       : (deficitInfo.adjSeats > 0 ? `<span class="da-sub">${scopePrefix}調整+${deficitInfo.adjSeats}</span>` : "");
-    const seatAdjustBar = state.menuCollapsed
-      ? ""
-      : (state.seatEditMode
-          ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">${scopePrefix}あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
-          : (state.seatSwapMode
-              ? `<div class="seat-swap-banner"><div><div class="seat-swap-banner-title">⇄ 席交換モード</div><div class="seat-swap-banner-sub">${swapGuideSub}</div></div><button type="button" class="seat-swap-cancel-btn" onclick="toggleSeatSwapMode()">✕ やめる</button></div>`
-              : `<div class="detail-action-row"><button type="button" class="detail-action-btn ${pulseCls}" onclick="toggleSeatEditMode()"><span class="da-main">座席 ＋/−</span>${seatSubMiniHtml}</button><button type="button" class="detail-action-btn is-swap-btn" onclick="toggleSeatSwapMode()"><span class="da-main">⇄ 席交換</span></button><button type="button" class="detail-action-btn is-share-btn" onclick="shareBoatSeatImage(${bi})"><span class="da-main">画像共有</span></button></div>`));
+    const isAnyDetailToolActive = Boolean(state.detailToolsOpen || state.seatEditMode || state.seatSwapMode);
+    const helmBtnHtml = `<button type="button" class="bow-helm-btn ${isAnyDetailToolActive ? "is-open" : ""} ${pulseCls}" aria-label="${isAnyDetailToolActive ? "操作メニューを閉じる" : "船の操作メニューを開く"}" onclick="toggleDetailToolsMenu()">${isAnyDetailToolActive ? closeIconSvgHtml() : helmIconSvgHtml()}</button>`;
+    const detailStageInnerHtml = state.seatEditMode
+      ? `<div class="seat-editing-banner"><div><div class="seat-editing-banner-title"><span>⚠️</span><span>座席の編集中</span></div>${deficitInfo.isShort ? `<div class="seat-editing-banner-sub">${scopePrefix}あと ${deficitInfo.shortSeats} 席不足しています</div>` : ""}</div><button type="button" class="seat-editing-done-btn" onclick="toggleSeatEditMode()">✓ 完了</button></div>`
+      : (state.seatSwapMode
+          ? `<div class="seat-swap-banner"><div><div class="seat-swap-banner-title">⇄ 席交換モード</div><div class="seat-swap-banner-sub">${swapGuideSub}</div></div><button type="button" class="seat-swap-cancel-btn" onclick="toggleSeatSwapMode()">✕ やめる</button></div>`
+          : (state.detailToolsOpen
+              ? `<div class="detail-action-row"><button type="button" class="detail-action-btn ${pulseCls}" onclick="toggleSeatEditMode()"><span class="da-main">座席 ＋/−</span>${seatSubMiniHtml}</button><button type="button" class="detail-action-btn is-swap-btn" onclick="toggleSeatSwapMode()"><span class="da-main">⇄ 席交換</span></button><button type="button" class="detail-action-btn is-share-btn" onclick="shareBoatSeatImage(${bi})"><span class="da-main">画像共有</span></button></div>`
+              : `<div class="bow-boat-name">${formatFormalBoatNameOnlyHtml(b.name)}</div>`));
+    const detailHeaderHtml = `<div class="bow-header-wrap"><div class="bow-top-slot">${helmBtnHtml}</div><div class="detail-slot-stage">${detailStageInnerHtml}</div></div>`;
+    const bowBgHtml = buildBoatBowBgHtml(code, `sg_${bi}`);
     const leftEmptyHtml = state.seatEditMode
       ? `<div style="text-align:center;padding:12px 6px 6px;font-size:14px;color:var(--sub);">左舷は0席です</div><div class="seat-slot-tail-add-bar"><button type="button" class="seat-slot-tail-add-btn" onclick="insertSeatAt(${bi},'leftSeats',0)">+ 1番に追加</button></div>`
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">左舷は0席です</div>`;
@@ -7480,7 +7659,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       : `<div style="text-align:center;padding:18px 8px;font-size:15px;color:var(--sub);">右舷は0席です</div>`;
     const singleLeftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", "左 舷");
     const singleRightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", "右 舷");
-   seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${seatAdjustBar}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
+    seatsSectionHtml = midStatusCardHtml + integratedBoatTabsHtml + `<div class="single-boat-frame has-boat-bow ${code ? `frame-${code}` : ""} ${privFitCls} ${normFitCls}">${bowBgHtml}${detailHeaderHtml}<div class="hull"><div><div class="hull-side-head">${singleLeftHeadHtml}</div>${b.leftSeats.length > 0 ? renderSideSeatsColumn(bi, "leftSeats", b.leftSeats, b.leftCap, hl) : leftEmptyHtml}</div><div><div class="hull-side-head">${singleRightHeadHtml}</div>${b.rightSeats.length > 0 ? renderSideSeatsColumn(bi, "rightSeats", b.rightSeats, b.rightCap, hl) : rightEmptyHtml}</div></div></div>`;
   }
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
