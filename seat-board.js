@@ -716,7 +716,7 @@ let shopLongPressFired = false;
         padding: 0 !important;
         box-sizing: border-box !important;
       }
-      /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px） */
+     /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px・グレー枠統一） */
       .bag-control-group .bag-btn {
         flex: 1 !important;
         min-width: 0 !important;
@@ -726,7 +726,7 @@ let shopLongPressFired = false;
         font-weight: 400 !important;
         white-space: nowrap !important;
         border-radius: 12px !important;
-        border: 2px solid #7dd3fc !important;
+        border: 1.5px solid #64748b !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
       /* ON時：左半分を明るい水色太枠＋発光で強調し、右側だけまっすぐ連結 */
@@ -796,11 +796,11 @@ let shopLongPressFired = false;
         border: 3px solid #bae6fd !important;
         box-shadow: 0 0 0 1px #e0f2fe, 0 8px 22px rgba(2, 6, 23, 0.78) !important;
       }
-      /* 仮席取りボタン（色数を増やさず、既存の黄色枠＋濃紺ベースで統一） */
+      /* 仮席取りボタン（OFF時はグレー枠統一・ON時のみ黄色太枠で発光） */
       #staffModeBar .shop-btn {
         border-radius: 12px !important;
         background: #132238 !important;
-        border: 2px solid #fde047 !important;
+        border: 1.5px solid #64748b !important;
         color: #fef9c3 !important;
       }
       /* 仮席取りON時：深い濃紺ベースに明るいシャンパンゴールド太枠＋発光 */
