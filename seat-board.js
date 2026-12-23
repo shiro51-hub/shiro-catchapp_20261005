@@ -3861,6 +3861,18 @@ function setBoatSideOverrideAllowed(slot, boatName, sideKey, allowed) {
   else delete slot.sideOverrideMap[key];
 }
 
+function cleanupBoatSideOverridesIfWithinCap(slot) {
+  if (!slot || !slot.sideOverrideMap || !Array.isArray(slot.boats)) return;
+  slot.boats.forEach(b => {
+    const cap = getBoatSideReserveCap(b.name);
+    ["leftSeats", "rightSeats"].forEach(sk => {
+      if ((b[sk] || []).length <= cap && isBoatSideOverrideAllowed(slot, b.name, sk)) {
+        setBoatSideOverrideAllowed(slot, b.name, sk, false);
+      }
+    });
+  });
+}
+
 function formatSideHeaderWithOverride(slot, boat, sideKey, baseText) {
   if (!boat) return baseText;
   const cap = getBoatSideReserveCap(boat.name);
@@ -4407,9 +4419,12 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
       });
     });
 
-    const executeAutoAdd = () => {
+    const executeAutoAdd = (grantOverSides) => {
       const addedSummaries = [];
       pushUndo(`${s.fish} 不足分 ${res.shortSeats}席を自動追加`);
+      if (Array.isArray(grantOverSides) && grantOverSides.length > 0) {
+        grantOverSides.forEach(o => setBoatSideOverrideAllowed(s, o.boatName, o.sk, true));
+      }
       plan.items.forEach(it => {
         if (it.addCount <= 0) return;
         const boat = s.boats[it.idx];
@@ -4454,14 +4469,13 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
         primaryLabel: "上限を超えて設定する（船長了解）",
         secondaryLabel: "戻って選び直す",
         onPrimary: () => {
-          overSides.forEach(o => setBoatSideOverrideAllowed(s, o.boatName, o.sk, true));
-          executeAutoAdd();
+          executeAutoAdd(overSides);
         }
       });
       return;
     }
 
-    executeAutoAdd();
+    executeAutoAdd([]);
   };
 
   manualBtn.onclick = () => {
@@ -4484,14 +4498,13 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
 }
 
 function getAutoReduceBoatTieOrder(boatName) {
-  if (boatName === "31号船") return 0;
-  if (boatName === "32号船") return 1;
+  if (boatName === "智丸") return 0;
+  if (boatName === "25号船") return 1;
   if (boatName === "27号船") return 2;
-  if (boatName === "25号船") return 3;
-  if (boatName === "智丸") return 4;
+  if (boatName === "31号船") return 3;
+  if (boatName === "32号船") return 4;
   return 5;
 }
-
 function computeAutoSeatReduction(slot, selectedIndices, targetReduce) {
   const boats = (slot && slot.boats) || [];
   const items = boats.map((b, idx) => {
@@ -5090,6 +5103,11 @@ function syncExport32ToSharedStorage() {
 }
 function save() {
   state.savedDate = getTodayStr();
+  (state.fishList || []).forEach(f => {
+    if (state.fishData && state.fishData[f]) {
+      cleanupBoatSideOverridesIfWithinCap(state.fishData[f]);
+    }
+  });
   const stateToPersist = {
     ...state,
     selId: null,
@@ -5887,6 +5905,22 @@ function handleSeatClick(bIdx, sk, idx) {
       const picked = pendingBagGroup.selectedCoords.length;
       const total = pendingBagGroup.targetCount;
       if (picked >= total) {
+        const coordsCopy = pendingBagGroup.selectedCoords.map(pt => ({ ...pt }));
+        const savedGroupId = pendingBagGroup.groupId;
+        coordsCopy.forEach(pt => {
+          curSlot.boats[pt.bIdx][pt.sk][pt.idx] = null;
+        });
+        pushUndo(`■ 荷物（${total}人分）の配置`);
+        coordsCopy.forEach(pt => {
+          curSlot.boats[pt.bIdx][pt.sk][pt.idx] = {
+            type: "BAG",
+            holderId: "",
+            holderName: "",
+            holderCount: 0,
+            bagGroupId: savedGroupId,
+            bagGroupSize: total
+          };
+        });
         pendingBagGroup = null;
         deactivateBagMode();
         resetBagCountToDefault();
@@ -6984,7 +7018,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     `;
   } else if (selBlk) {
     const selBlkGuide = selBlk.isSplitPair
-      ? `左右分割枠（計${selBlk.actualLen}席）：再タップまたは下のボタンで8席まとめて解除`
+      ? `左右分割枠（計${selBlk.actualLen}席）：再タップまたは下のボタンで${selBlk.actualLen}席まとめて解除`
       : "移動先の点線枠（他の船も可）をタップ、または再タップで解除";
     selBannerHtml = `
       <div class="selected-banner shop-banner">

@@ -1482,14 +1482,25 @@ function addGuest() {
   const targetSlot = state.fishData[fish];
   const nextRow = targetSlot.guests.length > 0 ? Math.max(...targetSlot.guests.map(x => Number(x.row) || 0)) + 1 : 0;
   targetSlot.guests.push({ id: makeUniqueId("add"), name, nameUnknown: false, subText, count, note, cancelled: false, row: nextRow, col: 0 });
-  state.activeFish = fish; state.ocrLoaded = true;
+ state.activeFish = fish; state.ocrLoaded = true;
   document.getElementById("addName").value = ""; document.getElementById("addSub").value = ""; document.getElementById("addNote").value = "";
- state.guestEditMode = false;
+  state.guestEditMode = false;
   save(); render();
   if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
   closeModal("addModal");
   if (!promptAutoAddSeatsIfDeficit(targetSlot)) {
-    toast(`【${fish}】に ${name}様を追加しました`);
+    if (targetSlot.step === "seats" && count >= 2 && countAutoPlacedShopBlocks(targetSlot) > 0) {
+      const rebalRes = computeMultiShopPlacementOnSlot(targetSlot);
+      save(); render();
+      if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+      if (rebalRes && !rebalRes.ok) {
+        toast(`【${fish}】に ${name}様を追加しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+      } else {
+        toast(`【${fish}】に ${name}様を追加し、複数枠を自動再配置しました`);
+      }
+    } else {
+      toast(`【${fish}】に ${name}様を追加しました`);
+    }
   }
 }
 
@@ -1598,7 +1609,8 @@ function stepEdit(d) {
   inp.value = Math.min(15, Math.max(1, base + d));
 }
 
-function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
+function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
+  const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
   const name = normalizeParsedName(document.getElementById("editName").value.trim());
   const rawCnt = parseInt(document.getElementById("editCount").value, 10);
   if (!name || isNameUnknownValue(name, false)) {
@@ -1622,7 +1634,7 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
   let reducedCountToPrompt = 0;
   let expandGuestInfo = null;
 
-  // 座席確定済みのお客さんの人数を増やした際、その舷が片舷上限を超える場合は船長了解を確認
+  // 座席確定済みのお客さんの人数を増やした際、その舷の固定予定人数が片舷上限を超える場合は船長了解を確認
   if (!skipSideCapConfirm && found.fish === nextFish && found.slot.step === "seats" && wasActive && count > oldCnt) {
     const checkTargetId = String(id);
     let hitBoat = null;
@@ -1642,7 +1654,7 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
       const cap = getBoatSideReserveCap(hitBoat.name);
       const arr = hitBoat[hitSideKey] || [];
       const otherFixedCount = arr.filter(c => c && isFixedSeatOccupant(c) && !(c.type === "ASSIGNED" && String(c.guestId) === checkTargetId)).length;
-      const expectedSideNeed = Math.max(arr.length, otherFixedCount + count);
+      const expectedSideNeed = otherFixedCount + count;
 
       if (expectedSideNeed > cap && !isBoatSideOverrideAllowed(found.slot, hitBoat.name, hitSideKey)) {
         const sideLabel = hitSideKey === "leftSeats" ? "左舷" : "右舷";
@@ -1652,8 +1664,7 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
           primaryLabel: "上限を超えて設定する（船長了解）",
           secondaryLabel: "キャンセル",
           onPrimary: () => {
-            setBoatSideOverrideAllowed(found.slot, hitBoat.name, hitSideKey, true);
-            saveEdit(true);
+            saveEdit(true, { boatName: hitBoat.name, sideKey: hitSideKey });
           }
         });
         return;
@@ -1662,7 +1673,9 @@ function saveEdit(skipSideCapConfirm = false) {  const id = document.getElementB
   }
 
   pushUndo(`${name}様の予約修正`);
-  const targetId = String(id);
+  if (grantOverrideTarget && grantOverrideTarget.boatName && grantOverrideTarget.sideKey) {
+    setBoatSideOverrideAllowed(found.slot, grantOverrideTarget.boatName, grantOverrideTarget.sideKey, true);
+  }  const targetId = String(id);
 
   if (found.fish === nextFish) {
     found.guest.name = name;
