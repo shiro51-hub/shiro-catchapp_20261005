@@ -460,13 +460,13 @@ let shopLongPressFired = false;
         height: 34px !important;
         padding: 0 16px !important;
         border-radius: 999px !important;
-        background: rgba(15, 23, 42, 0.86) !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+        background: rgba(39, 53, 73, 0.88) !important;
+        border: 1.5px solid #cbd5e1 !important;
         color: #ffffff !important;
         font-size: 16.5px !important;
         font-weight: 400 !important;
         letter-spacing: 0.08em !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
       }
       .bow-boat-name {
         display: flex !important;
@@ -493,20 +493,40 @@ let shopLongPressFired = false;
         height: 36px !important;
         padding: 0 !important;
         border-radius: 999px !important;
-        background: rgba(15, 23, 42, 0.86) !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
-        color: #f8fafc !important;
+        background: rgba(39, 53, 73, 0.88) !important;
+        border: 1.5px solid #cbd5e1 !important;
+        color: #ffffff !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
       }
-      .bow-helm-btn.is-open {
-        background: #1e3a8a !important;
-        border-color: #fde047 !important;
+      .card-31 .bow-sheet-btn,
+      .frame-31 .bow-helm-btn {
+        background: rgba(158, 34, 98, 0.86) !important;
+        border-color: #ffc2e0 !important;
+      }
+      .card-32 .bow-sheet-btn,
+      .frame-32 .bow-helm-btn {
+        background: rgba(29, 78, 216, 0.86) !important;
+        border-color: #93c5fd !important;
+      }
+      .card-27 .bow-sheet-btn,
+      .frame-27 .bow-helm-btn {
+        background: rgba(12, 107, 83, 0.86) !important;
+        border-color: #6ee7b7 !important;
+      }
+      .card-25 .bow-sheet-btn,
+      .frame-25 .bow-helm-btn {
+        background: rgba(34, 69, 35, 0.88) !important;
+        border-color: #86efac !important;
+      }
+      #main .has-boat-bow .bow-helm-btn.is-open {
+        border: 2px solid #fde047 !important;
         color: #fef08a !important;
+        box-shadow: 0 0 10px rgba(253, 224, 71, 0.48) !important;
       }
-      .bow-helm-btn.is-deficit-pulse {
+      #main .has-boat-bow .bow-helm-btn.is-deficit-pulse {
         border: 2px solid #f87171 !important;
         box-shadow: 0 0 10px rgba(248, 113, 113, 0.65) !important;
       }
