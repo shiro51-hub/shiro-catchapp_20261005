@@ -270,29 +270,6 @@
           <div class="ym-hist-empty">名前を入力して検索するか、月を選んで日付一覧を表示してください</div>
         </div>
       </div>
-
-      <div class="set-pane" id="paneHistory">
-        <div class="ym-hist-save-card">
-          <div class="ym-hist-save-info">
-            <div class="ym-hist-save-title">過去1年の座席履歴（クラウド）</div>
-            <div id="histLastSavedText" class="ym-hist-save-sub">最終保存：未保存</div>
-          </div>
-          <button type="button" id="histSaveNowBtn" class="ym-hist-save-btn" onclick="saveSeatHistoryNow()">今すぐ保存</button>
-        </div>
-
-        <form class="ym-hist-search-bar" autocomplete="off" onsubmit="event.preventDefault(); searchSeatHistoryByName();">
-          <input type="search" id="histSearchInput" placeholder="お名前で検索（例：吉田）" />
-          <button type="submit" class="primary">検索</button>
-        </form>
-
-        <div class="ym-hist-sub-actions">
-          <button type="button" onclick="loadSeatHistoryDateList()">日付一覧を表示（更新）</button>
-        </div>
-
-        <div id="histResultArea" class="ym-hist-results">
-          <div class="ym-hist-empty">名前を入力して検索するか、「日付一覧を表示」を押してください</div>
-        </div>
-      </div>
     </div>
   </div>
 
