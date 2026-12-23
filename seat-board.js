@@ -3490,6 +3490,125 @@ function formatOcrBoatSplitSuffix(slot) {
   return `（${splits.length}隻：${splits.join("・")}）`;
 }
 
+let _boatSplitDraftCount = 1;
+let _boatSplitDraftValues = [];
+
+function renderBoatSplitsModalBody() {
+  const countRow = document.getElementById("ymBoatSplitCountRow");
+  const inputsWrap = document.getElementById("ymBoatSplitInputsWrap");
+  if (!countRow || !inputsWrap) return;
+
+  const opts = [
+    { val: 1, label: "1隻（なし）" },
+    { val: 2, label: "2隻" },
+    { val: 3, label: "3隻" },
+    { val: 4, label: "4隻" }
+  ];
+  countRow.innerHTML = opts.map(o => {
+    const active = _boatSplitDraftCount === o.val;
+    return `<button type="button" onclick="selectBoatSplitsCount(${o.val})" style="flex:1; padding:10px 4px; border-radius:10px; font-size:15px; font-weight:400; white-space:nowrap; background:${active ? '#1d4ed8' : '#172554'}; color:#ffffff; border:1.5px solid ${active ? '#93c5fd' : '#475569'};">${o.label}</button>`;
+  }).join("");
+
+  if (_boatSplitDraftCount < 2) {
+    inputsWrap.innerHTML = `<div style="text-align:center; padding:14px 8px; font-size:15px; color:#94a3b8; background:rgba(15,23,42,0.65); border-radius:10px; border:1px dashed #475569;">1隻のみ（複数隻メモを表示しません）</div>`;
+    return;
+  }
+
+  let html = `<div style="display:grid; grid-template-columns:repeat(${_boatSplitDraftCount}, minmax(0, 1fr)); gap:8px;">`;
+  for (let i = 0; i < _boatSplitDraftCount; i++) {
+    const v = _boatSplitDraftValues[i] !== undefined ? _boatSplitDraftValues[i] : "";
+    html += `
+      <div style="display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 6px; border-radius:10px; background:rgba(15,23,42,0.8); border:1px solid #475569;">
+        <span style="font-size:13.5px; color:#93c5fd;">${i + 1}隻目</span>
+        <input type="tel" inputmode="numeric" pattern="[0-9]*" id="ymBoatSplitInp_${i}" value="${v}" placeholder="人数" onfocus="this.select();" oninput="this.value=this.value.replace(/[^0-9]/g,''); _boatSplitDraftValues[${i}]=this.value;" style="width:100%; text-align:center; font-size:21px; padding:6px 4px; border-radius:8px; background:#0b1324; color:#ffffff; border:1.5px solid #38bdf8; box-sizing:border-box;" />
+      </div>
+    `;
+  }
+  html += `</div>`;
+  inputsWrap.innerHTML = html;
+}
+
+function selectBoatSplitsCount(cnt) {
+  const next = Math.min(4, Math.max(1, Number(cnt) || 1));
+  if (_boatSplitDraftCount >= 2) {
+    for (let i = 0; i < _boatSplitDraftCount; i++) {
+      const el = document.getElementById(`ymBoatSplitInp_${i}`);
+      if (el) _boatSplitDraftValues[i] = el.value;
+    }
+  }
+  _boatSplitDraftCount = next;
+  while (_boatSplitDraftValues.length < next) _boatSplitDraftValues.push("");
+  renderBoatSplitsModalBody();
+}
+
+function closeBoatSplitsEditModal() {
+  const bd = document.getElementById("ymBoatSplitBackdrop");
+  if (bd) bd.remove();
+}
+
+function saveBoatSplitsEdit() {
+  const cur = getCur();
+  if (_boatSplitDraftCount < 2) {
+    cur.ocrBoatSplits = [];
+    closeBoatSplitsEditModal();
+    save();
+    render();
+    toast("複数隻の配船メモをクリアしました");
+    return;
+  }
+
+  const parsed = [];
+  for (let i = 0; i < _boatSplitDraftCount; i++) {
+    const el = document.getElementById(`ymBoatSplitInp_${i}`);
+    const n = parseInt(el ? el.value : _boatSplitDraftValues[i], 10);
+    if (!Number.isInteger(n) || n < 1 || n > 30) {
+      toast(`${i + 1}隻目の人数（1〜30）を入力してください`, "alert");
+      if (el) el.focus();
+      return;
+    }
+    parsed.push(n);
+  }
+
+  cur.ocrBoatSplits = parsed;
+  closeBoatSplitsEditModal();
+  save();
+  render();
+  toast(`配船メモを「${parsed.length}隻：${parsed.join("・")}」に更新しました`);
+}
+
+function openBoatSplitsEditModal() {
+  const cur = getCur();
+  const existing = (cur && Array.isArray(cur.ocrBoatSplits))
+    ? cur.ocrBoatSplits.map(n => Number(n)).filter(n => Number.isInteger(n) && n >= 1)
+    : [];
+
+  _boatSplitDraftCount = existing.length >= 2 ? Math.min(4, existing.length) : 2;
+  _boatSplitDraftValues = existing.length >= 2 ? existing.slice(0, 4).map(String) : ["", ""];
+
+  let bd = document.getElementById("ymBoatSplitBackdrop");
+  if (bd) bd.remove();
+  bd = document.createElement("div");
+  bd.id = "ymBoatSplitBackdrop";
+  bd.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.8);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99999;";
+  bd.innerHTML = `
+    <div class="ym-confirm-box" role="dialog" aria-modal="true" style="max-width:420px; padding:20px 18px 18px;">
+      <div style="font-size:19px; font-weight:400; color:#ffffff; margin-bottom:4px;">複数隻の配船メモ（${cur.fish}）</div>
+      <div style="font-size:13.5px; color:#93c5fd; margin-bottom:14px;">隻数と各船の人数を入力すると、ステップ2の予約人数欄に表示されます。</div>
+      <div id="ymBoatSplitCountRow" style="display:flex; gap:6px; margin-bottom:12px;"></div>
+      <div id="ymBoatSplitInputsWrap" style="margin-bottom:18px;"></div>
+      <div class="ym-confirm-actions">
+        <button type="button" class="ym-confirm-btn cancel" onclick="closeBoatSplitsEditModal()">キャンセル</button>
+        <button type="button" class="ym-confirm-btn ok" onclick="saveBoatSplitsEdit()">保存</button>
+      </div>
+    </div>
+  `;
+  bd.onclick = (e) => {
+    if (e.target === bd) closeBoatSplitsEditModal();
+  };
+  document.body.appendChild(bd);
+  renderBoatSplitsModalBody();
+}
+
 let state = {
   savedDate: getTodayStr(),
   ocrLoaded: false,
@@ -8458,7 +8577,13 @@ function render() {
 
     const isUnknownFish = cur.fish === "不明" || cur.fish === "乗合";
     const hasOrigImg = Boolean(lastOcrImageDataUrl || state.ocrImage);
-    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船日・釣り物名・人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button>${buildCompactDatePickerHtml()}</div><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
+    const splitMemoArr = (cur && Array.isArray(cur.ocrBoatSplits))
+      ? cur.ocrBoatSplits.map(n => Number(n)).filter(n => Number.isInteger(n) && n >= 1)
+      : [];
+    const splitEditBtnHtml = splitMemoArr.length >= 2
+      ? `<button type="button" onclick="openBoatSplitsEditModal()" style="padding:4px 10px; border-radius:999px; font-size:14.5px; font-weight:400; background:rgba(245,158,11,0.2); color:#fde68a; border:1px solid rgba(251,191,36,0.75); white-space:nowrap;">${splitMemoArr.length}隻：${splitMemoArr.join("・")} ✎</button>`
+      : `<button type="button" onclick="openBoatSplitsEditModal()" style="padding:4px 10px; border-radius:999px; font-size:13.5px; font-weight:400; background:rgba(15,23,42,0.75); color:#cbd5e1; border:1px dashed #64748b; white-space:nowrap;">＋ 複数隻メモ</button>`;
+    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船日・釣り物名・人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button>${buildCompactDatePickerHtml()}</div><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div>${splitEditBtnHtml}</div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
       const isC = isGuestCancelled(g);
       const isUnknownName = !isC && isBoardGuestNameUnknown(g);
       const isUnknownCnt = !isC && isBoardGuestCountUnknown(g);
