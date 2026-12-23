@@ -687,7 +687,7 @@ let _pendingScrollTarget = null;
           #staffModeBar button {
         font-size: 20px !important;
       }
-    /* 荷物ボタン＋SEATボタンの親枠：CSS Grid で OFF時は完全な 1:1、ON時のみ 1.45:1 */
+    /* 荷物ボタン＋SEATボタンの親枠：常に完全な 1:1 */
       #staffModeBar .mark-split {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
@@ -695,19 +695,14 @@ let _pendingScrollTarget = null;
         gap: 8px !important;
         width: 100% !important;
       }
-      #staffModeBar .mark-split:has(.bag-btn.on) {
-        grid-template-columns: 1.45fr 1fr !important;
-      }
       #staffModeBar .shop-btn {
         width: 100% !important;
         min-width: 0 !important;
         box-sizing: border-box !important;
       }
-      /* 荷物ボタン＋人数入力（パターンA：OFF時は人数入力を非表示、ON時のみ1人分を展開） */
       .bag-control-group {
         display: flex !important;
         align-items: stretch !important;
-        gap: 0 !important;
         width: 100% !important;
         min-width: 0 !important;
         min-height: 52px !important;
@@ -716,7 +711,7 @@ let _pendingScrollTarget = null;
         padding: 0 !important;
         box-sizing: border-box !important;
       }
-     /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px・グレー枠統一） */
+      /* OFF時：■ 荷物ボタン単体（四隅すべて角丸12px・グレー枠統一） */
       .bag-control-group .bag-btn {
         flex: 1 !important;
         min-width: 0 !important;
@@ -729,72 +724,126 @@ let _pendingScrollTarget = null;
         border: 1.5px solid #64748b !important;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
       }
-      /* ON時：左半分を明るい水色太枠＋発光で強調し、右側だけまっすぐ連結 */
+      /* ON時：四隅角丸のまま明るい水色太枠＋発光 */
       .bag-control-group .bag-btn.on {
         position: relative !important;
         z-index: 2 !important;
-        border-radius: 12px 0 0 12px !important;
+        border-radius: 12px !important;
         background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
         border: 3px solid #bae6fd !important;
         color: #ffffff !important;
         box-shadow: 0 0 0 1.5px #e0f2fe, 0 0 14px rgba(125, 211, 252, 0.72) !important;
       }
-      /* 人数入力エリア（OFF時は非表示、ON時のみ表示） */
-      .bag-control-group .bag-count-label {
-        display: none !important;
-        align-items: baseline !important;
+      /* 最上部固定帯：左＝OFF切替エリア ／ 右＝人数ステッパー（− 1人分 ＋・直接入力可） */
+      #bagFixedTopBanner,
+      .bag-mode-fixed-top-banner {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        padding: 7px 10px !important;
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+        border: 3px solid #bae6fd !important;
+        box-shadow: 0 0 0 1px #e0f2fe, 0 8px 22px rgba(2, 6, 23, 0.78) !important;
+        cursor: default !important;
+        text-align: left !important;
+      }
+      .bag-banner-off-area {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
         justify-content: center !important;
-        min-height: 52px !important;
-        padding: 13px 10px 0 7px !important;
-        margin-left: -2px !important;
-        border-radius: 0 12px 12px 0 !important;
-        border: 2px solid #7dd3fc !important;
-        border-left: 1.5px solid rgba(125, 211, 252, 0.65) !important;
-        background: #0c3b5e !important;
-        cursor: pointer !important;
-        flex-shrink: 0 !important;
-        box-sizing: border-box !important;
-      }
-      .bag-control-group .bag-btn.on + .bag-count-label {
-        display: inline-flex !important;
-      }
-      .bag-control-group .bag-count-label:focus-within {
-        border-color: #e0f2fe !important;
-        background: #075985 !important;
-      }
-      .bag-control-group .bag-count-label input {
-        width: 34px !important;
-        height: auto !important;
+        gap: 2px !important;
+        padding: 2px 4px !important;
         background: transparent !important;
         border: none !important;
-        border-bottom: none !important;
         box-shadow: none !important;
-        -webkit-user-select: none !important;
-        user-select: none !important;
-        -webkit-touch-callout: none !important;
         color: #ffffff !important;
-        font-size: 24px !important;
+        text-align: left !important;
+        cursor: pointer !important;
+      }
+      .bag-banner-off-area .bag-mode-fixed-line1 {
+        justify-content: flex-start !important;
+        font-size: 16.5px !important;
+        gap: 5px !important;
+        white-space: nowrap !important;
+      }
+      .bag-banner-off-area .bag-mode-fixed-line2 {
+        font-size: 12.5px !important;
+        color: #e0f2fe !important;
+        white-space: nowrap !important;
+      }
+      .bag-banner-stepper {
+        flex: 0 0 auto !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 3px !important;
+        border-radius: 10px !important;
+        background: rgba(12, 30, 62, 0.72) !important;
+        border: 1.5px solid rgba(186, 230, 253, 0.65) !important;
+      }
+      .bag-step-btn {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        padding: 0 !important;
+        border-radius: 8px !important;
+        background: #0f294a !important;
+        border: 1.5px solid #7dd3fc !important;
+        color: #ffffff !important;
+        font-size: 22px !important;
+        font-weight: 400 !important;
+        line-height: 1 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        cursor: pointer !important;
+      }
+      .bag-step-btn:disabled {
+        opacity: 0.35 !important;
+        border-color: #475569 !important;
+        cursor: default !important;
+      }
+      .bag-banner-count-box {
+        display: inline-flex !important;
+        align-items: baseline !important;
+        justify-content: center !important;
+        min-width: 66px !important;
+        height: 36px !important;
+        padding: 0 6px !important;
+        border-radius: 8px !important;
+        background: rgba(15, 23, 42, 0.55) !important;
+        border: 1px solid rgba(125, 211, 252, 0.4) !important;
+        cursor: text !important;
+        box-sizing: border-box !important;
+      }
+      .bag-banner-count-box:focus-within {
+        background: #0c4a6e !important;
+        border-color: #fef08a !important;
+      }
+      .bag-banner-count-box input {
+        width: 28px !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #fef08a !important;
+        font-size: 21px !important;
         font-weight: 400 !important;
         text-align: right !important;
-        line-height: 1 !important;
+        line-height: 34px !important;
         padding: 0 !important;
         margin: 0 !important;
         outline: none !important;
       }
-      .bag-control-group .bag-count-label span {
-        font-size: 16px !important;
+      .bag-banner-count-box span {
+        font-size: 13.5px !important;
         font-weight: 400 !important;
         color: #e0f2fe !important;
-        line-height: 1 !important;
-        margin-left: 3px !important;
+        margin-left: 2px !important;
         white-space: nowrap !important;
-      }
-      /* 最上部固定帯も同じ明るい水色太枠に統一 */
-      #bagFixedTopBanner,
-      .bag-mode-fixed-top-banner {
-        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
-        border: 3px solid #bae6fd !important;
-        box-shadow: 0 0 0 1px #e0f2fe, 0 8px 22px rgba(2, 6, 23, 0.78) !important;
       }
       /* 仮席取りボタン（OFF時はグレー枠統一・ON時のみ黄色太枠で発光） */
       #staffModeBar .shop-btn {
@@ -2980,19 +3029,19 @@ let _pendingScrollTarget = null;
 })();
 
 let pendingBagGroup = null; // { groupId, targetCount, selectedCoords: [{ bIdx, sk, idx }] }
+let bagTargetCount = 1;
 
 function getBagTargetCount() {
-  const inp = typeof document !== "undefined" ? document.getElementById("bagPersonCountInput") : null;
-  if (!inp) return 1;
-  const n = parseInt(inp.value, 10);
+  const n = parseInt(bagTargetCount, 10);
   if (Number.isNaN(n) || n < 1) return 1;
   return Math.min(30, n);
 }
 
 function setBagTargetCount(val) {
   const clamped = Math.min(30, Math.max(1, parseInt(val, 10) || 1));
-  const inp = typeof document !== "undefined" ? document.getElementById("bagPersonCountInput") : null;
-  if (inp) inp.value = String(clamped);
+  bagTargetCount = clamped;
+  const inp = typeof document !== "undefined" ? document.getElementById("bagBannerCountInput") : null;
+  if (inp && document.activeElement !== inp) inp.value = String(clamped);
   return clamped;
 }
 
@@ -3019,28 +3068,9 @@ function cancelPendingBagGroup(keepBagMode = false, resetCountToOne = true) {
   if (resetCountToOne) resetBagCountToDefault();
 }
 
-function onBagCountInput(inputEl) {
-  if (!inputEl) return;
-  const raw = String(inputEl.value || "").replace(/[^0-9]/g, "");
-  if (raw === "") return;
-  const num = Math.min(30, Math.max(1, parseInt(raw, 10) || 1));
-  if (inputEl.value !== String(num)) inputEl.value = String(num);
-  if (pendingBagGroup && num === 1) {
-    cancelPendingBagGroup(true, false);
-    render();
-  } else if (pendingBagGroup) {
-    render();
-  }
-}
-
-function activateBagModeWithTargetCount(targetCount) {
-  const count = Math.min(30, Math.max(1, parseInt(targetCount, 10) || 1));
-  setBagTargetCount(count);
-
-  if (pendingBagGroup) {
-    clearPendingBagSelectionsInSlot(getCur());
-    pendingBagGroup = null;
-  }
+function applyBagTargetCountChange(nextCount) {
+  const count = setBagTargetCount(nextCount);
+  const curSlot = getCur();
 
   state.markMode = "BAG";
   state.selShopBlockId = null;
@@ -3049,45 +3079,75 @@ function activateBagModeWithTargetCount(targetCount) {
   state.customSplitMode = false;
   state.selId = null;
 
-  if (count >= 2) {
+  if (count === 1) {
+    if (pendingBagGroup) {
+      clearPendingBagSelectionsInSlot(curSlot);
+      pendingBagGroup = null;
+    }
+    render();
+    return;
+  }
+
+  if (pendingBagGroup && pendingBagGroup.selectedCoords.length < count) {
+    pendingBagGroup.targetCount = count;
+    pendingBagGroup.selectedCoords.forEach(pt => {
+      const b = curSlot && curSlot.boats[pt.bIdx];
+      const cell = b && b[pt.sk] && b[pt.sk][pt.idx];
+      if (cell && cell.type === "BAG" && cell.bagGroupId === pendingBagGroup.groupId) {
+        cell.bagGroupSize = count;
+      }
+    });
+  } else {
+    if (pendingBagGroup) {
+      clearPendingBagSelectionsInSlot(curSlot);
+    }
     pendingBagGroup = {
       groupId: makeUniqueId("baggrp"),
       targetCount: count,
       selectedCoords: []
     };
-    render();
-    toast(`どの席を ${count} つ選びますか？（0/${count}席）`);
-  } else {
-    pendingBagGroup = null;
-    render();
   }
+  render();
+}
+
+function adjustBagBannerCount(delta) {
+  const next = Math.min(30, Math.max(1, getBagTargetCount() + delta));
+  if (next === getBagTargetCount()) return;
+  applyBagTargetCountChange(next);
+}
+
+function onBagBannerCountFocus(inputEl) {
+  if (!inputEl) return;
+  inputEl.value = "";
+}
+
+function onBagBannerCountInput(inputEl) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value || "").replace(/[^0-9]/g, "");
+  if (inputEl.value !== raw) inputEl.value = raw;
 }
 
 let _bagConfirmLock = false;
-function onBagCountConfirm(inputEl) {
+function onBagBannerCountConfirm(inputEl) {
   if (!inputEl || _bagConfirmLock) return;
   _bagConfirmLock = true;
   try {
-    const count = getBagTargetCount();
-    inputEl.value = String(count);
+    const raw = String(inputEl.value || "").replace(/[^0-9]/g, "");
+    const next = raw ? Math.min(30, Math.max(1, parseInt(raw, 10) || 1)) : getBagTargetCount();
+    inputEl.value = String(next);
     if (document.activeElement === inputEl) {
       inputEl.blur();
     }
-    if (count >= 2) {
-      activateBagModeWithTargetCount(count);
-    } else if (pendingBagGroup) {
-      cancelPendingBagGroup(false, true);
-      render();
+    if (next !== getBagTargetCount() || (next >= 2 && !pendingBagGroup)) {
+      applyBagTargetCountChange(next);
+    } else {
+      syncBagFixedTopBanner();
     }
   } finally {
     setTimeout(() => { _bagConfirmLock = false; }, 120);
   }
 }
 
-function onBagCountBlur(inputEl) {
-  if (!inputEl) return;
-  onBagCountConfirm(inputEl);
-}
 function getBagGroupSize(c) {
   if (!c || c.type !== "BAG") return 1;
   const n = Number(c.bagGroupSize);
@@ -3132,7 +3192,7 @@ function checkAndPromptReassignAfterBagDecrease(slot, oldSize, newSize) {
   );
 }
 
-// 最上部に固定表示する荷物モード解除帯の同期
+// 最上部に固定表示する荷物モード解除帯＆人数ステッパーの同期
 function syncBagFixedTopBanner() {
   if (typeof document === "undefined") return;
   const cur = getCur();
@@ -3146,24 +3206,51 @@ function syncBagFixedTopBanner() {
   }
 
   if (!banner) {
-    banner = document.createElement("button");
-    banner.type = "button";
+    banner = document.createElement("div");
     banner.id = "bagFixedTopBanner";
     banner.className = "bag-mode-fixed-top-banner";
-    banner.onclick = () => turnOffBagModeFromBanner();
+    banner.innerHTML = `
+      <button type="button" id="bagBannerOffArea" class="bag-banner-off-area" onclick="turnOffBagModeFromBanner()">
+        <span id="bagBannerLine1" class="bag-mode-fixed-line1"></span>
+        <span id="bagBannerLine2" class="bag-mode-fixed-line2"></span>
+      </button>
+      <div class="bag-banner-stepper" role="group" aria-label="荷物の人数変更">
+        <button type="button" id="bagBannerMinusBtn" class="bag-step-btn" onclick="adjustBagBannerCount(-1)" aria-label="1人減らす">−</button>
+        <label class="bag-banner-count-box" for="bagBannerCountInput" title="タップして直接入力">
+          <input type="tel" id="bagBannerCountInput" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" value="1" aria-label="荷物の人数" onfocus="onBagBannerCountFocus(this)" oninput="onBagBannerCountInput(this)" onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();onBagBannerCountConfirm(this);}" onblur="onBagBannerCountConfirm(this)" />
+          <span>人分</span>
+        </label>
+        <button type="button" id="bagBannerPlusBtn" class="bag-step-btn" onclick="adjustBagBannerCount(1)" aria-label="1人増やす">＋</button>
+      </div>
+    `;
     document.body.appendChild(banner);
   }
 
-  if (pendingBagGroup) {
-    const picked = pendingBagGroup.selectedCoords.length;
-    const total = pendingBagGroup.targetCount;
-    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">どの席を ${total} つ選びますか？</span><span class="bag-mode-on-chars">（${picked}/${total}席）</span></span><span class="bag-mode-fixed-line2">タップしてキャンセル（1人分に戻す）</span>`;
-  } else {
-    banner.innerHTML = `<span class="bag-mode-fixed-line1"><span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span></span><span class="bag-mode-fixed-line2">タップしてオフ</span>`;
+  const count = getBagTargetCount();
+  const line1 = document.getElementById("bagBannerLine1");
+  const line2 = document.getElementById("bagBannerLine2");
+  const minusBtn = document.getElementById("bagBannerMinusBtn");
+  const plusBtn = document.getElementById("bagBannerPlusBtn");
+  const countInp = document.getElementById("bagBannerCountInput");
+
+  if (line1 && line2) {
+    if (pendingBagGroup) {
+      const picked = pendingBagGroup.selectedCoords.length;
+      const total = pendingBagGroup.targetCount;
+      line1.innerHTML = `<span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物</span><span class="bag-mode-on-chars">${picked}/${total}席 選択中</span>`;
+      line2.textContent = "ここをタップでキャンセル";
+    } else {
+      line1.innerHTML = `<span class="bag-mode-sq-mark">■</span><span class="bag-mode-label-white">荷物モード</span><span class="bag-mode-on-chars">オン</span>`;
+      line2.textContent = "ここをタップでオフ";
+    }
+  }
+  if (minusBtn) minusBtn.disabled = count <= 1;
+  if (plusBtn) plusBtn.disabled = count >= 30;
+  if (countInp && document.activeElement !== countInp) {
+    countInp.value = String(count);
   }
   document.body.classList.add("has-bag-fixed-banner");
-}
-function enhanceGuestListModalLayout() {
+}function enhanceGuestListModalLayout() {
   // 予約一覧の描画と区切り線は seat-scan.js の renderGuestListModal() で一元管理
 }
 window.enhanceGuestListModalLayout = enhanceGuestListModalLayout;
@@ -6095,26 +6182,16 @@ function toggleMarkMode(mode) {
       render();
       return;
     }
-    const targetCount = getBagTargetCount();
+    resetBagCountToDefault();
     state.markMode = "BAG";
     state.selShopBlockId = null;
     state.activeShopDraftBlockId = null;
     state.shopSlotSize = null;
     state.customSplitMode = false;
     state.selId = null;
-
-    if (targetCount >= 2) {
-      pendingBagGroup = {
-        groupId: makeUniqueId("baggrp"),
-        targetCount,
-        selectedCoords: []
-      };
-      render();
-      toast(`どの席を ${targetCount} つ選びますか？（0/${targetCount}席）`);
-    } else {
-      pendingBagGroup = null;
-      render();
-    }
+    pendingBagGroup = null;
+    _pendingScrollTarget = "boatTabs";
+    render();
     return;
   }
 
@@ -8837,7 +8914,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   } else if (scrollTarget === "boatTabs") {
     const tabsEl = main.querySelector(".seats-integrated-boat-tabs");
     if (tabsEl) {
-      const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - 6);
+      const bannerEl = document.getElementById("bagFixedTopBanner");
+      const offsetTop = bannerEl ? (bannerEl.offsetHeight + 12) : 6;
+      const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - offsetTop);
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
   } else {
