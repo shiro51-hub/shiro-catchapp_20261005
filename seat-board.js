@@ -2776,6 +2776,16 @@ let shopLongPressFired = false;
         border: 1px solid #38bdf8 !important;
         color: #7dd3fc !important;
       }
+      .ym-hp-del-btn {
+        padding: 6px 10px !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        border-radius: 8px !important;
+        background: rgba(127, 29, 29, 0.72) !important;
+        border: 1.5px solid #f87171 !important;
+        color: #fecaca !important;
+        white-space: nowrap !important;
+      }
       .ym-hp-body {
         flex: 1 1 auto !important;
         overflow-y: auto !important;
@@ -8304,22 +8314,12 @@ function render() {
   renderFishTabsBar();
 
   const cur = getCur(), topBars = document.getElementById("topBars"), bottomGuestBar = document.getElementById("quickGuestBar"), main = document.getElementById("main");
-  const staffHeaderBtns = document.getElementById("staffHeaderBtns"), menuToggleBtn = document.getElementById("menuToggleBtn");
-
-menuToggleBtn.innerHTML = `<span class="qp-label">Privacy</span><span class="qp-state">${state.menuCollapsed ? "ON" : "OFF"}</span>`;
-  menuToggleBtn.className = state.menuCollapsed ? "menu-toggle-btn collapsed is-on" : "menu-toggle-btn";
-  menuToggleBtn.setAttribute("aria-label", state.menuCollapsed ? "Privacyモード ON（タップで解除）" : "Privacyモード OFF（タップで切替）");
-  staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "flex", "important");
-  const hTopEl = document.querySelector("header .h-top") || (staffHeaderBtns && staffHeaderBtns.parentElement ? staffHeaderBtns.parentElement.querySelector(".h-top") : null);
-  if (state.menuCollapsed) {
-    if (hTopEl && menuToggleBtn.parentElement !== hTopEl) {
-      hTopEl.appendChild(menuToggleBtn);
-    }
-  } else {
-    if (menuToggleBtn.parentElement !== staffHeaderBtns) {
-      staffHeaderBtns.appendChild(menuToggleBtn);
-    }
+  const staffHeaderBtns = document.getElementById("staffHeaderBtns");
+  const headerDateSlot = document.getElementById("headerDateSlot");
+  if (headerDateSlot) {
+    headerDateSlot.innerHTML = buildCompactDatePickerHtml();
   }
+  staffHeaderBtns.style.setProperty("display", state.menuCollapsed ? "none" : "flex", "important");
   const setupBtnEl = staffHeaderBtns.querySelector('button[onclick*="setupModal"]');
   if (setupBtnEl && !setupBtnEl.dataset.styledGear) {
     setupBtnEl.dataset.styledGear = "1";
@@ -8726,10 +8726,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       <div class="mid-status-card ${meterCls}">
         <div class="mid-status-top">
           <div class="mid-fish-pills">${fishPillsHtml}</div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-            ${buildCompactDatePickerHtml()}
-            <span class="mid-boats-sub">${boatNamesSummary}</span>
-          </div>
+          <span class="mid-boats-sub">${boatNamesSummary}</span>
         </div>
         <div class="mid-status-bottom">
           <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席 ／ ${adjInlineText}</span>
@@ -9275,6 +9272,45 @@ function closeHistZoomImage() {
   if (zb) zb.classList.remove("open");
 }
 
+async function deleteSeatHistory(dateStr) {
+  const url = getGasHistoryUrl();
+  if (!url || !dateStr) return;
+
+  showCustomConfirm(
+    `${dateStr}（${formatHistDateWithDow(dateStr)}）の履歴を削除しますか？\n※スプレッドシートの記録と予約票画像（ドライブ）も削除されます。`,
+    async () => {
+      const delBtn = document.getElementById("ymHpDeleteBtn");
+      if (delBtn) {
+        delBtn.disabled = true;
+        delBtn.textContent = "削除中...";
+      }
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "delete", date: dateStr })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) {
+          throw new Error((json && json.error) || "削除に失敗しました");
+        }
+        _histAllDateItems = (_histAllDateItems || []).filter(it => it.date !== dateStr);
+        closeSeatHistoryPreview();
+        populateHistMonthSelect(_histAllDateItems);
+        renderFilteredHistDateList();
+        toast(`${dateStr} の履歴を削除しました`);
+      } catch (err) {
+        toast(`削除エラー：${err.message || err}`, "alert");
+      } finally {
+        if (delBtn) {
+          delBtn.disabled = false;
+          delBtn.textContent = "🗑 削除";
+        }
+      }
+    }
+  );
+}
+
 async function openSeatHistoryDetail(dateStr, highlightQuery) {
   const url = getGasHistoryUrl();
   if (!url || !dateStr) return;
@@ -9287,7 +9323,10 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
       <div class="ym-hp-box" role="dialog" aria-modal="true">
         <div class="ym-hp-head">
           <div id="ymHpTitle" class="ym-hp-title">過去履歴</div>
-          <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <button type="button" id="ymHpDeleteBtn" class="ym-hp-del-btn">🗑 削除</button>
+            <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
+          </div>
         </div>
         <div id="ymHpBody" class="ym-hp-body"></div>
       </div>
@@ -9300,6 +9339,12 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
 
   const titleEl = document.getElementById("ymHpTitle");
   const bodyEl = document.getElementById("ymHpBody");
+  const delBtn = document.getElementById("ymHpDeleteBtn");
+  if (delBtn) {
+    delBtn.disabled = false;
+    delBtn.textContent = "🗑 削除";
+    delBtn.onclick = () => deleteSeatHistory(dateStr);
+  }
   if (titleEl) {
     titleEl.innerHTML = `${_escHistHtml(dateStr)}（${_escHistHtml(formatHistDateWithDow(dateStr))}）<span class="ym-hp-readonly-badge">閲覧専用</span>`;
   }
@@ -9377,41 +9422,6 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
 
     if (boatsHtml) {
       html += `<div class="ym-hp-section-label">■ 座席表</div>${boatsHtml}`;
-    }
-
-    // 3. 当日の予約一覧（予約票データ）
-    let guestsHtml = "";
-    fishList.forEach(f => {
-      const slot = snap.fishData && snap.fishData[f];
-      if (!slot || !Array.isArray(slot.guests) || slot.guests.length === 0) return;
-      const activeCnt = slot.guests.filter(g => !g.cancelled).reduce((a, g) => a + (Number(g.count) || 0), 0);
-      const cards = slot.guests.map(g => {
-        const isCancel = Boolean(g.cancelled);
-        const nm = String(g.name || "名前未確認");
-        const cnt = g.count ? `${g.count}名` : "?名";
-        const subParts = [];
-        if (g.subText) subParts.push(g.subText);
-        if (g.note) subParts.push(g.note);
-        if (isCancel) subParts.push("キャンセル");
-        const isHit = Boolean(qLower && (nm.toLowerCase().includes(qLower) || subParts.join(" ").toLowerCase().includes(qLower)));
-        return `
-          <div class="ym-hp-guest-card ${isCancel ? "is-cancel" : ""} ${isHit ? "is-hit" : ""}">
-            <div>${_escHistHtml(nm)}（${_escHistHtml(cnt)}）</div>
-            ${subParts.length > 0 ? `<div class="ym-hp-guest-sub">${_escHistHtml(subParts.join(" / "))}</div>` : ""}
-          </div>
-        `;
-      }).join("");
-
-      guestsHtml += `
-        <div class="ym-hp-guest-box">
-          <div class="ym-hp-boat-name">予約一覧：${_escHistHtml(f)}（計 ${activeCnt}名）</div>
-          <div class="ym-hp-guest-grid">${cards}</div>
-        </div>
-      `;
-    });
-
-    if (guestsHtml) {
-      html += `<div class="ym-hp-section-label">■ 予約一覧</div>${guestsHtml}`;
     }
 
     if (bodyEl) {
