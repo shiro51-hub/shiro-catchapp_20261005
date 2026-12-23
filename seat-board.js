@@ -545,9 +545,36 @@ let shopLongPressFired = false;
         color: #fef08a !important;
         box-shadow: 0 0 10px rgba(253, 224, 71, 0.48) !important;
       }
-      #main .has-boat-bow .bow-helm-btn.is-deficit-pulse {
-        border: 2px solid #f87171 !important;
-        box-shadow: 0 0 10px rgba(248, 113, 113, 0.65) !important;
+      @keyframes ymDeficitPulseGlow {
+        0%, 100% {
+          opacity: 0.2;
+          transform: scale(0.98);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.04);
+        }
+      }
+      #main .has-boat-bow .bow-sheet-btn.is-deficit-pulse,
+      #main .has-boat-bow .bow-helm-btn.is-deficit-pulse,
+      #main .has-boat-bow .detail-action-btn.is-deficit-pulse {
+        position: relative !important;
+        background: #991b1b !important;
+        border: 2px solid #ef4444 !important;
+        color: #ffffff !important;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.6) !important;
+      }
+      #main .has-boat-bow .bow-sheet-btn.is-deficit-pulse::after,
+      #main .has-boat-bow .bow-helm-btn.is-deficit-pulse::after,
+      #main .has-boat-bow .detail-action-btn.is-deficit-pulse::after {
+        content: "" !important;
+        position: absolute !important;
+        inset: -3px !important;
+        border-radius: inherit !important;
+        border: 2.5px solid #fecaca !important;
+        box-shadow: 0 0 12px 2px rgba(239, 68, 68, 0.95), inset 0 0 10px rgba(239, 68, 68, 0.55) !important;
+        pointer-events: none !important;
+        animation: ymDeficitPulseGlow 1.5s ease-in-out infinite !important;
       }
       .detail-slot-stage {
         width: 100% !important;
@@ -7661,8 +7688,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const normFitCls = getNormalFitClass(b);
       const leftHeadHtml = formatSideHeaderWithOverride(cur, b, "leftSeats", `左舷（空${le} / ${b.leftCap}席）`);
       const rightHeadHtml = formatSideHeaderWithOverride(cur, b, "rightSeats", `右舷（空${re} / ${b.rightCap}席）`);
+      const ovPulseCls = deficitInfo.isShort ? "is-deficit-pulse" : "";
       const bowBgHtml = buildBoatBowBgHtml(code, `ov_${bi}`);
-      const ovHeaderHtml = `<div class="bow-header-wrap"><div class="bow-top-slot"><button type="button" class="bow-sheet-btn" onclick="setView('${b.name}')">座席表</button></div><div class="bow-boat-name" onclick="setView('${b.name}')">${formatFormalBoatNameOnlyHtml(b.name)}</div></div>`;
+      const ovHeaderHtml = `<div class="bow-header-wrap"><div class="bow-top-slot"><button type="button" class="bow-sheet-btn ${ovPulseCls}" onclick="setView('${b.name}')">座席表</button></div><div class="bow-boat-name" onclick="setView('${b.name}')">${formatFormalBoatNameOnlyHtml(b.name)}</div></div>`;
       return `<div class="ov-card has-boat-bow ${code ? `card-${code}` : ""} ${privFitCls} ${normFitCls}">${bowBgHtml}${ovHeaderHtml}<div class="mini-hull"><div><div class="mini-side-head">${leftHeadHtml}</div>${b.leftSeats.length > 0 ? b.leftSeats.map((c, i) => miniBtnHtml(bi, "leftSeats", b.leftSeats, c, i, hl[`${bi}-leftSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（右舷寄せ）</div>`}</div><div><div class="mini-side-head">${rightHeadHtml}</div>${b.rightSeats.length > 0 ? b.rightSeats.map((c, i) => miniBtnHtml(bi, "rightSeats", b.rightSeats, c, i, hl[`${bi}-rightSeats-${i}`])).join("") : `<div style="text-align:center;padding:12px 6px;font-size:14px;color:var(--sub);">0席（左舷寄せ）</div>`}</div></div></div>`;
     }).join("");
   } else {
