@@ -584,22 +584,23 @@ function updateDraftSummaryDomOnly(idx) {
   const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
   const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
   const diff = totalCap - totalGuests;
+  const splitSuffix = typeof formatOcrBoatSplitSuffix === "function" ? formatOcrBoatSplitSuffix(cur) : "";
   const matchEl = document.getElementById("draftMatchBox");
   if (matchEl) {
     let cls = "match-box";
-    let txt = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
+    let txt = `「${cur.fish}」予約 ${totalGuests}名${splitSuffix} ／ 入力済み ${totalCap}席`;
     if (draftBoats.length === 0) {
-      txt = `「${cur.fish}」予約 ${totalGuests}名 ／ 出船する船を選択してください`;
+      txt = `「${cur.fish}」予約 ${totalGuests}名${splitSuffix} ／ 出船する船を選択してください`;
     } else if (totalGuests > 0) {
       if (diff === 0) {
         cls += " ok";
-        txt = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`;
+        txt = `ぴったり一致：${cur.fish} ${totalGuests}名${splitSuffix} ＝ 入力席数 ${totalCap}席`;
       } else if (diff > 0) {
         cls += " ok";
-        txt = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`;
+        txt = `予約 ${totalGuests}名${splitSuffix} ／ 入力 ${totalCap}席（調整用 ${diff}席）`;
       } else {
         cls += " warn";
-        txt = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`;
+        txt = `予約 ${totalGuests}名${splitSuffix} ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`;
       }
     }
     matchEl.className = cls;
@@ -1972,10 +1973,9 @@ async function runOcr() {
 6. 名前の前の点(・)は hasDot: true、竿+数字は rod（数値）、カラは kara: true とすること。
 7. 各お客様の名前のすぐ下に書かれているアルファベットや略号（C1、C2など車の台数、T＝電車、BY＝二輪車全般、JK＝ライフジャケット貸出など）を必ず読み取り、電車は "(電車)" ではなく "T" 1文字とし、大文字表記（複数ある場合は半角スペース区切り、例: "C1 JK" や "T" や "BY"）で subText に入れること。書かれていない場合は "" とすること。
 8. ちょっとしたメモや船指定・席数指定（例: 「31号船」「32」「32 2席」など、31や32の船指定・席数指定やその他の補足メモ）が書かれている場合は、解析できる範囲で memo に抽出すること。ただし、subText に入れた記号（C1/T/BY/JK等）や名前の (L) は memo に重複して入れないこと。
-9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。
+9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。さらに、名前の下や合計人数の横・先に複数隻へ分ける配船人数メモ（例：「27」に対して「13」「14」の2つ、「63 -> 21 22 20」の3つなど、2つ以上に枝分かれして書かれた各船の人数）があれば、その各船の人数を数値配列 boatSplits（例: [13, 14] や [21, 22, 20]）として出力すること（1隻のみ、または記載がない場合は []）。
 10. 予約表の上部や端に出船日（例：「12/24」「12月24日」「2026/12/24」など）が書かれていれば、date に "YYYY-MM-DD" または "MM-DD" 形式で出力すること（書かれていない・読めない場合は null）。
-出力形式:{"date":"2026-12-24","targets":[{"fish":"カワハギ","writtenTotal":42,"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
-
+出力形式:{"date":"2026-12-24","targets":[{"fish":"カワハギ","writtenTotal":42,"boatSplits":[21,21],"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"boatSplits":[],"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2043,10 +2043,14 @@ async function runOcr() {
 
       const parsedWritten = Number(t.writtenTotal);
       const validWritten = Number.isInteger(parsedWritten) && parsedWritten > 0 ? parsedWritten : null;
+      const validSplits = Array.isArray(t.boatSplits)
+        ? t.boatSplits.map(n => Number(n)).filter(n => Number.isInteger(n) && n >= 1 && n <= 30)
+        : [];
 
       if (!newFishData[fishName]) {
         const slot = createEmptyFishSlot(fishName);
         slot.ocrWrittenTotal = validWritten;
+        slot.ocrBoatSplits = validSplits.length >= 2 ? validSplits : [];
         slot.guests = flatGuests;
         newFishData[fishName] = slot;
         newFishList.push(fishName);
@@ -2056,6 +2060,9 @@ async function runOcr() {
         flatGuests.forEach(fg => existing.guests.push({ ...fg, row: fg.row + rowOffset }));
         if (validWritten !== null) {
           existing.ocrWrittenTotal = (existing.ocrWrittenTotal || 0) + validWritten;
+        }
+        if ((!existing.ocrBoatSplits || existing.ocrBoatSplits.length < 2) && validSplits.length >= 2) {
+          existing.ocrBoatSplits = validSplits;
         }
       }
     });

@@ -3475,10 +3475,19 @@ function createEmptyFishSlot(fishName) {
     fish: fishName || "不明",
     step: "verify",
     ocrWrittenTotal: null,
+    ocrBoatSplits: [],
     view: "overview",
     boats: [],
     guests: []
   };
+}
+
+function formatOcrBoatSplitSuffix(slot) {
+  const splits = (slot && Array.isArray(slot.ocrBoatSplits))
+    ? slot.ocrBoatSplits.map(n => Number(n)).filter(n => Number.isInteger(n) && n >= 1)
+    : [];
+  if (splits.length < 2) return "";
+  return `（${splits.length}隻：${splits.join("・")}）`;
 }
 
 let state = {
@@ -8479,13 +8488,14 @@ function render() {
     syncBagFixedTopBanner();
     const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
     const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0), diff = totalCap - totalGuests;
+    const splitSuffix = formatOcrBoatSplitSuffix(cur);
 
-    let matchClass = "match-box", matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 入力済み ${totalCap}席`;
-    if (draftBoats.length === 0) matchText = `「${cur.fish}」予約 ${totalGuests}名 ／ 出船する船を選択してください`;
+    let matchClass = "match-box", matchText = `「${cur.fish}」予約 ${totalGuests}名${splitSuffix} ／ 入力済み ${totalCap}席`;
+    if (draftBoats.length === 0) matchText = `「${cur.fish}」予約 ${totalGuests}名${splitSuffix} ／ 出船する船を選択してください`;
     else if (totalGuests > 0) {
-      if (diff === 0) { matchClass += " ok"; matchText = `ぴったり一致：${cur.fish} ${totalGuests}名 ＝ 入力席数 ${totalCap}席`; }
-      else if (diff > 0) { matchClass += " ok"; matchText = `予約 ${totalGuests}名 ／ 入力 ${totalCap}席（調整用 ${diff}席）`; }
-      else { matchClass += " warn"; matchText = `予約 ${totalGuests}名 ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`; }
+      if (diff === 0) { matchClass += " ok"; matchText = `ぴったり一致：${cur.fish} ${totalGuests}名${splitSuffix} ＝ 入力席数 ${totalCap}席`; }
+      else if (diff > 0) { matchClass += " ok"; matchText = `予約 ${totalGuests}名${splitSuffix} ／ 入力 ${totalCap}席（調整用 ${diff}席）`; }
+      else { matchClass += " warn"; matchText = `予約 ${totalGuests}名${splitSuffix} ／ 入力済み ${totalCap}席（あと${Math.abs(diff)}席）`; }
     }
 
     const otherFishBoatMap = new Map();
