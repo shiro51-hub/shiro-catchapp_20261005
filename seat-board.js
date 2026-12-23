@@ -2541,7 +2541,35 @@ let shopLongPressFired = false;
         color: #f8fafc !important;
       }
 
-      /* GAS URL設定＆履歴タブ・プレビューモーダル */
+     /* コンパクト出船日ピッカー（予約確認画面・メイン状況カード共通） */
+      .ym-date-pill-wrap {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        background: #172554 !important;
+        border: 1.5px solid #38bdf8 !important;
+        color: #e0f2fe !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        overflow: hidden !important;
+        flex-shrink: 0 !important;
+      }
+      .ym-date-pill-wrap input[type="date"] {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        opacity: 0 !important;
+        cursor: pointer !important;
+      }
+
+      /* GAS URL設定＆履歴タブ */
       .ym-gas-box {
         background: var(--inp, #0b1324) !important;
         border: 1.5px solid #38bdf8 !important;
@@ -2630,12 +2658,24 @@ let shopLongPressFired = false;
         font-size: 15.5px !important;
         font-weight: 400 !important;
       }
-      .ym-hist-sub-actions {
+      .ym-hist-filter-row {
+        display: flex !important;
+        gap: 6px !important;
         margin-bottom: 10px !important;
       }
-      .ym-hist-sub-actions button {
-        width: 100% !important;
-        padding: 9px 12px !important;
+      .ym-hist-filter-row select {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        padding: 9px 10px !important;
+        border-radius: 9px !important;
+        background: #0f172a !important;
+        color: #f8fafc !important;
+        border: 1.5px solid #475569 !important;
+        font-size: 15.5px !important;
+      }
+      .ym-hist-filter-row button {
+        flex: 0 0 auto !important;
+        padding: 9px 14px !important;
         font-size: 15px !important;
         font-weight: 400 !important;
         background: #1e293b !important;
@@ -2688,24 +2728,24 @@ let shopLongPressFired = false;
         color: #cbd5e1 !important;
       }
 
-      /* 過去履歴 座席表プレビューモーダル */
+      /* 過去履歴 閲覧専用プレビューモーダル */
       #ymHistPreviewBackdrop {
         position: fixed !important;
         inset: 0 !important;
-        background: rgba(2, 6, 23, 0.86) !important;
+        background: rgba(2, 6, 23, 0.88) !important;
         display: none !important;
         align-items: center !important;
         justify-content: center !important;
-        padding: 12px !important;
-        z-index: 99999 !important;
+        padding: 10px !important;
+        z-index: 99998 !important;
       }
       #ymHistPreviewBackdrop.open {
         display: flex !important;
       }
       .ym-hp-box {
         width: 100% !important;
-        max-width: 500px !important;
-        max-height: 92vh !important;
+        max-width: 520px !important;
+        max-height: 93vh !important;
         display: flex !important;
         flex-direction: column !important;
         background: #0c1e3e !important;
@@ -2723,8 +2763,18 @@ let shopLongPressFired = false;
         margin-bottom: 10px !important;
       }
       .ym-hp-title {
-        font-size: 17.5px !important;
+        font-size: 17px !important;
         color: #ffffff !important;
+      }
+      .ym-hp-readonly-badge {
+        display: inline-block !important;
+        margin-left: 6px !important;
+        padding: 2px 8px !important;
+        border-radius: 999px !important;
+        font-size: 12px !important;
+        background: rgba(56, 189, 248, 0.18) !important;
+        border: 1px solid #38bdf8 !important;
+        color: #7dd3fc !important;
       }
       .ym-hp-body {
         flex: 1 1 auto !important;
@@ -2733,7 +2783,52 @@ let shopLongPressFired = false;
         flex-direction: column !important;
         gap: 12px !important;
         padding-right: 2px !important;
-        margin-bottom: 10px !important;
+      }
+      .ym-hp-img-card {
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 9px 10px !important;
+        border-radius: 11px !important;
+        background: #0f172a !important;
+        border: 1.5px solid #38bdf8 !important;
+      }
+      .ym-hp-thumb {
+        width: 82px !important;
+        height: 106px !important;
+        object-fit: cover !important;
+        border-radius: 7px !important;
+        border: 1px solid #64748b !important;
+        flex-shrink: 0 !important;
+        cursor: zoom-in !important;
+        background: #020617 !important;
+      }
+      .ym-hp-img-meta {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 7px !important;
+      }
+      .ym-hp-img-title {
+        font-size: 15px !important;
+        color: #e0f2fe !important;
+      }
+      .ym-hp-zoom-btn {
+        padding: 8px 12px !important;
+        border-radius: 999px !important;
+        background: #1d4ed8 !important;
+        border: 1.5px solid #93c5fd !important;
+        color: #ffffff !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        align-self: flex-start !important;
+      }
+      .ym-hp-section-label {
+        font-size: 14.5px !important;
+        color: #93c5fd !important;
+        padding-left: 4px !important;
+        margin-bottom: -4px !important;
       }
       .ym-hp-boat {
         background: #0f172a !important;
@@ -2743,7 +2838,7 @@ let shopLongPressFired = false;
       }
       .ym-hp-boat-name {
         text-align: center !important;
-        font-size: 17px !important;
+        font-size: 16.5px !important;
         color: #7dd3fc !important;
         padding-bottom: 6px !important;
         margin-bottom: 8px !important;
@@ -2787,19 +2882,78 @@ let shopLongPressFired = false;
         color: #94a3b8 !important;
         font-size: 13px !important;
       }
-      .ym-hp-foot {
-        display: flex !important;
-        gap: 8px !important;
+      .ym-hp-guest-box {
+        background: #0f172a !important;
+        border: 1.5px solid #475569 !important;
+        border-radius: 12px !important;
+        padding: 10px !important;
       }
-      .ym-hp-foot button {
-        flex: 1 !important;
-        padding: 11px 10px !important;
-        font-size: 15.5px !important;
-        font-weight: 400 !important;
-        border-radius: 999px !important;
+      .ym-hp-guest-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .ym-hp-guest-card {
+        padding: 6px 8px !important;
+        border-radius: 8px !important;
+        background: #1e293b !important;
+        border: 1px solid #334155 !important;
+        font-size: 13.5px !important;
+        color: #f8fafc !important;
+      }
+      .ym-hp-guest-card.is-cancel {
+        background: rgba(127, 29, 29, 0.35) !important;
+        border-color: #b91c1c !important;
+        color: #fca5a5 !important;
+        text-decoration: line-through !important;
+      }
+      .ym-hp-guest-card.is-hit {
+        border: 2px solid #fde047 !important;
+        color: #fef08a !important;
+      }
+      .ym-hp-guest-sub {
+        font-size: 11.5px !important;
+        color: #94a3b8 !important;
+        margin-top: 2px !important;
+        word-break: break-word !important;
+      }
+
+      /* 予約票画像 全画面拡大モーダル */
+      #ymHistImgZoomBackdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(0, 0, 0, 0.94) !important;
+        display: none !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 12px !important;
+        z-index: 99999 !important;
+      }
+      #ymHistImgZoomBackdrop.open {
+        display: flex !important;
+      }
+      .ym-hp-zoom-top {
+        width: 100% !important;
+        max-width: 680px !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        margin-bottom: 8px !important;
+      }
+      .ym-hp-zoom-scroll {
+        width: 100% !important;
+        max-width: 680px !important;
+        max-height: 85vh !important;
+        overflow: auto !important;
+        text-align: center !important;
+      }
+      .ym-hp-zoom-scroll img {
+        width: 100% !important;
+        height: auto !important;
+        border-radius: 8px !important;
+        border: 1px solid #475569 !important;
       }
     `;    (document.head || document.documentElement).appendChild(style);
-  };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyStyles);
   } else {
@@ -5786,7 +5940,7 @@ function buildExport32JsonString() {
   });
 
   return JSON.stringify({
-    date: getTodayStr(),
+    date: state.savedDate || getTodayStr(),
     boat: "32号船",
     fish: b32Fish,
     left: mapSeatForExport(b32.leftSeats),
@@ -5805,7 +5959,9 @@ function syncExport32ToSharedStorage() {
   } catch (e) {}
 }
 function save() {
-  state.savedDate = getTodayStr();
+  if (!state.savedDate) {
+    state.savedDate = getTodayStr();
+  }
   (state.fishList || []).forEach(f => {
     if (state.fishData && state.fishData[f]) {
       cleanupBoatSideOverridesIfWithinCap(state.fishData[f]);
@@ -8205,7 +8361,7 @@ menuToggleBtn.innerHTML = `<span class="qp-label">Privacy</span><span class="qp-
 
     const isUnknownFish = cur.fish === "不明" || cur.fish === "乗合";
     const hasOrigImg = Boolean(lastOcrImageDataUrl || state.ocrImage);
-    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">釣り物名や人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
+    main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約データの確認【${cur.fish}】</div><div class="w-title">予約確認・修正</div><div class="w-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">出船日・釣り物名・人数を確認し、修正や未確定がある行はタップまたは「編集」から入力してください。</div><div class="verify-summary" style="align-items:flex-start;"><div class="verify-summary-main"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;"><button type="button" class="verify-fish-edit-btn ${isUnknownFish ? 'is-unknown' : ''}" onclick="openRenameFishModal('${cur.fish}')"><span>${cur.fish}</span><span class="verify-fish-edit-tag">釣り物編集</span></button>${buildCompactDatePickerHtml()}</div><div style="font-size:16px; color:#93c5fd; font-weight:400;">計算合計 ${writtenInfo}</div><div style="font-size:25px; font-weight:400; color:#fff;">${totCnt} 名 <span style="font-size:18px; color:var(--sub);">（${activeGuests.length} 組）</span></div></div><div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0;"><button type="button" class="warning" onclick="openOrigImage()" style="padding:8px 14px; font-size:16px; font-weight:400; opacity:${hasOrigImg ? '1' : '0.45'};">元画像</button><button type="button" onclick="openAddModalForFish('${cur.fish}')">＋ 1組追加</button></div></div>${unconfirmedBannerHtml}${mismatchBannerHtml}${cur.guests.map(g => {
       const isC = isGuestCancelled(g);
       const isUnknownName = !isC && isBoardGuestNameUnknown(g);
       const isUnknownCnt = !isC && isBoardGuestCountUnknown(g);
@@ -8568,7 +8724,10 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       <div class="mid-status-card ${meterCls}">
         <div class="mid-status-top">
           <div class="mid-fish-pills">${fishPillsHtml}</div>
-          <span class="mid-boats-sub">${boatNamesSummary}</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+            ${buildCompactDatePickerHtml()}
+            <span class="mid-boats-sub">${boatNamesSummary}</span>
+          </div>
         </div>
         <div class="mid-status-bottom">
           <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席 ／ ${adjInlineText}</span>
@@ -8673,13 +8832,14 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 }
 
 // ==========================================
-// 過去1年 座席履歴（GAS＋Googleスプレッドシート連携）
+// 出船日ピッカー ＆ 過去1年 座席履歴（GAS＋Googleドライブ連携）
 // ==========================================
 const GAS_HISTORY_URL_KEY = "yamashitamaru_seat_gas_url_v1";
 const GAS_HISTORY_LAST_SAVED_KEY = "yamashitamaru_seat_gas_last_saved_v1";
 let _lastAutoBackedUpSig = "";
 let _isCloudBackupRunning = false;
-let _histPreviewPayload = null;
+let _histAllDateItems = [];
+let _histZoomImageUrl = "";
 
 function _escHistHtml(str) {
   return String(str || "")
@@ -8687,6 +8847,30 @@ function _escHistHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function formatHistDateWithDow(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(dateStr || "");
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  return `${Number(m[2])}/${Number(m[3])}(${dow})`;
+}
+
+function buildCompactDatePickerHtml() {
+  const curDate = state.savedDate || getTodayStr();
+  const disp = formatHistDateWithDow(curDate);
+  return `<label class="ym-date-pill-wrap" title="出船日を変更"><span>📅 ${disp}</span><input type="date" value="${curDate}" onchange="onTargetDateChange(this.value)" /></label>`;
+}
+
+function onTargetDateChange(newDateStr) {
+  const cleaned = String(newDateStr || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return;
+  state.savedDate = cleaned;
+  _lastAutoBackedUpSig = "";
+  save();
+  render();
+  toast(`出船日を ${formatHistDateWithDow(cleaned)} に変更しました`);
 }
 
 function getGasHistoryUrl() {
@@ -8818,7 +9002,8 @@ function buildSeatHistoryCloudPayload() {
     boats: [...boatSet].join("・"),
     totalGuests,
     rows,
-    data: snapshot
+    data: snapshot,
+    ocrImage: lastOcrImageDataUrl || state.ocrImage || ""
   };
 }
 
@@ -8860,7 +9045,7 @@ async function sendSeatHistoryToCloud(options = {}) {
     });
     const json = await res.json();
     if (json && json.ok) {
-      const stamp = json.savedAt || `${getTodayStr()} 保存済`;
+      const stamp = json.savedAt || `${payload.date} 保存済`;
       localStorage.setItem(GAS_HISTORY_LAST_SAVED_KEY, stamp);
       updateHistLastSavedUi();
       if (!silent) toast(`クラウドへ保存しました（${payload.date}）`);
@@ -8887,7 +9072,7 @@ function triggerAutoCloudBackupOnReady() {
   if (!getGasHistoryUrl()) return;
   const payload = buildSeatHistoryCloudPayload();
   if (payload.rows.length === 0 && payload.totalGuests <= 0) return;
-  const sig = JSON.stringify({ d: payload.date, r: payload.rows, t: payload.totalGuests });
+  const sig = JSON.stringify({ d: payload.date, r: payload.rows, t: payload.totalGuests, img: Boolean(payload.ocrImage) });
   if (sig === _lastAutoBackedUpSig) return;
   _lastAutoBackedUpSig = sig;
   sendSeatHistoryToCloud({ silent: true, payloadOverride: payload });
@@ -8918,22 +9103,86 @@ function onOpenHistoryTab() {
     }
     return;
   }
-  loadSeatHistoryDateList();
+  loadSeatHistoryDateList(false);
 }
 
-function formatHistDateWithDow(dateStr) {
-  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return String(dateStr || "");
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
-  return `${Number(m[2])}/${Number(m[3])}(${dow})`;
+function populateHistMonthSelect(items) {
+  const sel = document.getElementById("histMonthSelect");
+  if (!sel) return;
+  const prevVal = sel.value;
+  const monthSet = new Set();
+  (items || []).forEach(it => {
+    const ym = String(it.date || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) monthSet.add(ym);
+  });
+  const months = [...monthSet].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+
+  if (months.length === 0) {
+    sel.innerHTML = `<option value="all">履歴なし</option>`;
+    return;
+  }
+
+  let html = months.map(ym => {
+    const [y, m] = ym.split("-");
+    return `<option value="${ym}">${y}年${Number(m)}月</option>`;
+  }).join("");
+  html += `<option value="all">すべて（過去1年）</option>`;
+  sel.innerHTML = html;
+
+  if (prevVal && (prevVal === "all" || months.includes(prevVal))) {
+    sel.value = prevVal;
+  } else {
+    sel.value = months[0];
+  }
 }
 
-async function loadSeatHistoryDateList() {
+function renderFilteredHistDateList() {
+  const area = document.getElementById("histResultArea");
+  const sel = document.getElementById("histMonthSelect");
+  if (!area) return;
+
+  if (!_histAllDateItems || _histAllDateItems.length === 0) {
+    area.innerHTML = `<div class="ym-hist-empty">保存されている履歴はまだありません</div>`;
+    return;
+  }
+
+  const chosenMonth = sel ? sel.value : "all";
+  const list = chosenMonth === "all"
+    ? _histAllDateItems
+    : _histAllDateItems.filter(it => String(it.date || "").startsWith(chosenMonth));
+
+  if (list.length === 0) {
+    area.innerHTML = `<div class="ym-hist-empty">選択した月の履歴はありません</div>`;
+    return;
+  }
+
+  area.innerHTML = list.map(it => `
+    <button type="button" class="ym-hist-item" onclick="openSeatHistoryDetail('${_escHistHtml(it.date)}','')">
+      <div class="ym-hist-item-top">
+        <span>${_escHistHtml(it.date)}（${_escHistHtml(formatHistDateWithDow(it.date))}）${it.hasImage ? " 📷" : ""}</span>
+        <span>計 ${Number(it.totalGuests || 0)}名</span>
+      </div>
+      <div class="ym-hist-item-sub">${_escHistHtml(it.fish || "釣り物未設定")} ／ ${_escHistHtml(it.boats || "-")}</div>
+    </button>
+  `).join("");
+}
+
+function onHistMonthChange() {
+  const inp = document.getElementById("histSearchInput");
+  if (inp) inp.value = "";
+  renderFilteredHistDateList();
+}
+
+async function loadSeatHistoryDateList(forceReload) {
   const url = getGasHistoryUrl();
   const area = document.getElementById("histResultArea");
   if (!url) {
     toast("先に「AI」タブでGASのURLを保存してください", "alert");
+    return;
+  }
+  if (!forceReload && _histAllDateItems.length > 0) {
+    populateHistMonthSelect(_histAllDateItems);
+    renderFilteredHistDateList();
     return;
   }
   if (area) area.innerHTML = `<div class="ym-hist-empty">履歴を読み込み中...</div>`;
@@ -8941,22 +9190,9 @@ async function loadSeatHistoryDateList() {
     const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=list`, { method: "GET" });
     const json = await res.json();
     if (!json || !json.ok) throw new Error((json && json.error) || "取得に失敗しました");
-    const items = json.items || [];
-    if (items.length === 0) {
-      if (area) area.innerHTML = `<div class="ym-hist-empty">保存されている履歴はまだありません</div>`;
-      return;
-    }
-    if (area) {
-      area.innerHTML = items.map(it => `
-        <button type="button" class="ym-hist-item" onclick="openSeatHistoryDetail('${_escHistHtml(it.date)}','')">
-          <div class="ym-hist-item-top">
-            <span>${_escHistHtml(it.date)}（${_escHistHtml(formatHistDateWithDow(it.date))}）</span>
-            <span>計 ${Number(it.totalGuests || 0)}名</span>
-          </div>
-          <div class="ym-hist-item-sub">${_escHistHtml(it.fish || "釣り物未設定")} ／ ${_escHistHtml(it.boats || "-")}</div>
-        </button>
-      `).join("");
-    }
+    _histAllDateItems = json.items || [];
+    populateHistMonthSelect(_histAllDateItems);
+    renderFilteredHistDateList();
   } catch (err) {
     if (area) area.innerHTML = `<div class="ym-hist-empty">読み込みに失敗しました：${_escHistHtml(err.message || err)}</div>`;
   }
@@ -8972,10 +9208,10 @@ async function searchSeatHistoryByName() {
     return;
   }
   if (!q) {
-    loadSeatHistoryDateList();
+    renderFilteredHistDateList();
     return;
   }
-  if (area) area.innerHTML = `<div class="ym-hist-empty">「${_escHistHtml(q)}」を検索中...</div>`;
+  if (area) area.innerHTML = `<div class="ym-hist-empty">過去1年分から「${_escHistHtml(q)}」を検索中...</div>`;
   try {
     const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=search&q=${encodeURIComponent(q)}`, { method: "GET" });
     const json = await res.json();
@@ -8989,10 +9225,10 @@ async function searchSeatHistoryByName() {
       area.innerHTML = items.map(it => `
         <button type="button" class="ym-hist-item" onclick="openSeatHistoryDetail('${_escHistHtml(it.date)}','${_escHistHtml(q)}')">
           <div class="ym-hist-item-top">
-            <span>${_escHistHtml(formatHistDateWithDow(it.date))} ${_escHistHtml(it.fish)}</span>
+            <span>${_escHistHtml(it.date)}（${_escHistHtml(formatHistDateWithDow(it.date))}）</span>
             <span>${_escHistHtml(it.guestName)}（${Number(it.count || 1)}名）</span>
           </div>
-          <div class="ym-hist-item-sub">${_escHistHtml(it.boatName)} ${_escHistHtml(it.side)}${_escHistHtml(it.seatNo)}番</div>
+          <div class="ym-hist-item-sub">${_escHistHtml(it.fish)} ／ ${_escHistHtml(it.boatName)} ${_escHistHtml(it.side)}${_escHistHtml(it.seatNo)}番</div>
           ${it.memo ? `<div class="ym-hist-item-memo">メモ：${_escHistHtml(it.memo)}</div>` : ""}
         </button>
       `).join("");
@@ -9005,31 +9241,36 @@ async function searchSeatHistoryByName() {
 function closeSeatHistoryPreview() {
   const bd = document.getElementById("ymHistPreviewBackdrop");
   if (bd) bd.classList.remove("open");
-  _histPreviewPayload = null;
+  _histZoomImageUrl = "";
 }
 
-function restoreSeatHistoryFromPreview() {
-  if (!_histPreviewPayload || !_histPreviewPayload.snapshot) return;
-  const snap = _histPreviewPayload.snapshot;
-  const targetDate = _histPreviewPayload.date || "";
-  showCustomConfirm(`${targetDate} の座席データを現在の編集画面へ読み込みますか？\n（現在表示中の未保存データは上書きされます）`, () => {
-    pushUndo(`${targetDate} の過去履歴を読み込み`);
-    state.savedDate = snap.savedDate || targetDate || getTodayStr();
-    state.fishList = Array.isArray(snap.fishList) && snap.fishList.length > 0 ? [...snap.fishList] : Object.keys(snap.fishData || {});
-    state.fishData = JSON.parse(JSON.stringify(snap.fishData || {}));
-    state.activeFish = snap.activeFish && state.fishData[snap.activeFish] ? snap.activeFish : (state.fishList[0] || "不明");
-    state.ocrLoaded = true;
-    state.selId = null;
-    state.selShopBlockId = null;
-    state.activeShopDraftBlockId = null;
-    state.markMode = null;
-    state.shopSlotSize = null;
-    closeSeatHistoryPreview();
-    if (typeof closeModal === "function") closeModal("setupModal");
-    save();
-    render();
-    toast(`${targetDate} の座席データを読み込みました`);
-  });
+function openHistZoomImage() {
+  if (!_histZoomImageUrl) return;
+  let zb = document.getElementById("ymHistImgZoomBackdrop");
+  if (!zb) {
+    zb = document.createElement("div");
+    zb.id = "ymHistImgZoomBackdrop";
+    zb.innerHTML = `
+      <div class="ym-hp-zoom-top">
+        <button type="button" class="ym-share-close-btn" onclick="closeHistZoomImage()">✕ 閉じる</button>
+      </div>
+      <div class="ym-hp-zoom-scroll">
+        <img id="ymHistZoomImgEl" src="" alt="手書き予約票（拡大）" />
+      </div>
+    `;
+    zb.onclick = (e) => {
+      if (e.target === zb) closeHistZoomImage();
+    };
+    document.body.appendChild(zb);
+  }
+  const img = document.getElementById("ymHistZoomImgEl");
+  if (img) img.src = _histZoomImageUrl;
+  zb.classList.add("open");
+}
+
+function closeHistZoomImage() {
+  const zb = document.getElementById("ymHistImgZoomBackdrop");
+  if (zb) zb.classList.remove("open");
 }
 
 async function openSeatHistoryDetail(dateStr, highlightQuery) {
@@ -9047,9 +9288,6 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
           <button type="button" class="ym-share-close-btn" onclick="closeSeatHistoryPreview()">✕ 閉じる</button>
         </div>
         <div id="ymHpBody" class="ym-hp-body"></div>
-        <div class="ym-hp-foot">
-          <button type="button" class="primary" onclick="restoreSeatHistoryFromPreview()">この日のデータを編集画面へ読込</button>
-        </div>
       </div>
     `;
     bd.onclick = (e) => {
@@ -9060,8 +9298,11 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
 
   const titleEl = document.getElementById("ymHpTitle");
   const bodyEl = document.getElementById("ymHpBody");
-  if (titleEl) titleEl.textContent = `${dateStr}（${formatHistDateWithDow(dateStr)}）`;
-  if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">座席表を読み込み中...</div>`;
+  if (titleEl) {
+    titleEl.innerHTML = `${_escHistHtml(dateStr)}（${_escHistHtml(formatHistDateWithDow(dateStr))}）<span class="ym-hp-readonly-badge">閲覧専用</span>`;
+  }
+  if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">座席表・予約票を読み込み中...</div>`;
+  _histZoomImageUrl = "";
   bd.classList.add("open");
 
   try {
@@ -9069,12 +9310,30 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
     const json = await res.json();
     if (!json || !json.ok || !json.dataJson) throw new Error((json && json.error) || "データが見つかりません");
     const snap = JSON.parse(json.dataJson);
-    _histPreviewPayload = { date: dateStr, snapshot: snap };
+    const imgUrl = String(json.imageDataUrl || "").trim();
+    _histZoomImageUrl = imgUrl;
 
     const qLower = String(highlightQuery || "").replace(/(?:さん|様)$/, "").trim().toLowerCase();
     const fishList = Array.isArray(snap.fishList) ? snap.fishList : Object.keys(snap.fishData || {});
     let html = "";
 
+    // 1. 手書き予約票サムネイル＋拡大ボタン
+    if (imgUrl) {
+      html += `
+        <div class="ym-hp-img-card">
+          <img class="ym-hp-thumb" src="${imgUrl}" alt="手書き予約票" onclick="openHistZoomImage()" />
+          <div class="ym-hp-img-meta">
+            <div class="ym-hp-img-title">📷 手書き予約票（原本）</div>
+            <button type="button" class="ym-hp-zoom-btn" onclick="openHistZoomImage()">🔍 拡大表示</button>
+          </div>
+        </div>
+      `;
+    } else {
+      html += `<div class="ym-hist-empty" style="padding:10px;">手書き予約票の画像はありません</div>`;
+    }
+
+    // 2. 船ごとの座席表（左右舷）
+    let boatsHtml = "";
     fishList.forEach(f => {
       const slot = snap.fishData && snap.fishData[f];
       if (!slot || !Array.isArray(slot.boats) || slot.boats.length === 0) return;
@@ -9096,7 +9355,7 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
           return `<div class="ym-hp-seat ${isHit ? "is-hit" : ""}"><span class="ym-hp-seat-num">${idx + 1}</span><span>${_escHistHtml(label)}</span></div>`;
         }).join("");
 
-        html += `
+        boatsHtml += `
           <div class="ym-hp-boat">
             <div class="ym-hp-boat-name">${_escHistHtml(formatFormalBoatNamePlain(b.name))}（${_escHistHtml(f)}）</div>
             <div class="ym-hp-grid">
@@ -9114,8 +9373,47 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
       });
     });
 
+    if (boatsHtml) {
+      html += `<div class="ym-hp-section-label">■ 座席表</div>${boatsHtml}`;
+    }
+
+    // 3. 当日の予約一覧（予約票データ）
+    let guestsHtml = "";
+    fishList.forEach(f => {
+      const slot = snap.fishData && snap.fishData[f];
+      if (!slot || !Array.isArray(slot.guests) || slot.guests.length === 0) return;
+      const activeCnt = slot.guests.filter(g => !g.cancelled).reduce((a, g) => a + (Number(g.count) || 0), 0);
+      const cards = slot.guests.map(g => {
+        const isCancel = Boolean(g.cancelled);
+        const nm = String(g.name || "名前未確認");
+        const cnt = g.count ? `${g.count}名` : "?名";
+        const subParts = [];
+        if (g.subText) subParts.push(g.subText);
+        if (g.note) subParts.push(g.note);
+        if (isCancel) subParts.push("キャンセル");
+        const isHit = Boolean(qLower && (nm.toLowerCase().includes(qLower) || subParts.join(" ").toLowerCase().includes(qLower)));
+        return `
+          <div class="ym-hp-guest-card ${isCancel ? "is-cancel" : ""} ${isHit ? "is-hit" : ""}">
+            <div>${_escHistHtml(nm)}（${_escHistHtml(cnt)}）</div>
+            ${subParts.length > 0 ? `<div class="ym-hp-guest-sub">${_escHistHtml(subParts.join(" / "))}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      guestsHtml += `
+        <div class="ym-hp-guest-box">
+          <div class="ym-hp-boat-name">予約一覧：${_escHistHtml(f)}（計 ${activeCnt}名）</div>
+          <div class="ym-hp-guest-grid">${cards}</div>
+        </div>
+      `;
+    });
+
+    if (guestsHtml) {
+      html += `<div class="ym-hp-section-label">■ 予約一覧</div>${guestsHtml}`;
+    }
+
     if (bodyEl) {
-      bodyEl.innerHTML = html || `<div class="ym-hist-empty">表示できる座席データがありません</div>`;
+      bodyEl.innerHTML = html || `<div class="ym-hist-empty">表示できるデータがありません</div>`;
     }
   } catch (err) {
     if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">読み込み失敗：${_escHistHtml(err.message || err)}</div>`;

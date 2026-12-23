@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />  <meta name="theme-color" content="#0b1120" />
-  <title>山下丸 座席管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />  <title>山下丸 座席管理</title>
   <script>
     (function () {
       var ts = Date.now();
@@ -226,7 +225,7 @@
 
           <div class="ym-gas-box">
             <div class="ym-gas-title">座席履歴 クラウド保存（GAS URL）</div>
-            <div class="ym-gas-sub">過去1年分の乗船履歴をスプレッドシートへ保存・検索します（URLはこの端末にのみ保存）</div>
+            <div class="ym-gas-sub">過去1年分の乗船履歴・予約票画像を保存・検索します（URLはこの端末にのみ保存）</div>
             <input type="url" id="gasHistoryUrlInput" name="ym_seat_gas_url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" />
             <div class="ym-gas-btn-row">
               <button type="button" class="primary" onclick="saveGasHistoryUrl()">URLを保存</button>
@@ -243,6 +242,32 @@
             <button type="button" class="primary" style="flex:1; padding:9px;" onclick="copyExp()">コピー</button>
             <button type="button" class="success" style="flex:1; padding:9px;" onclick="saveExp()">共有領域に保存</button>
           </div>
+        </div>
+      </div>
+
+      <div class="set-pane" id="paneHistory">
+        <div class="ym-hist-save-card">
+          <div class="ym-hist-save-info">
+            <div class="ym-hist-save-title">過去1年の座席履歴（クラウド）</div>
+            <div id="histLastSavedText" class="ym-hist-save-sub">最終保存：未保存</div>
+          </div>
+          <button type="button" id="histSaveNowBtn" class="ym-hist-save-btn" onclick="saveSeatHistoryNow()">今すぐ保存</button>
+        </div>
+
+        <form class="ym-hist-search-bar" autocomplete="off" onsubmit="event.preventDefault(); searchSeatHistoryByName();">
+          <input type="search" id="histSearchInput" placeholder="お名前で全期間検索（例：吉田）" />
+          <button type="submit" class="primary">検索</button>
+        </form>
+
+        <div class="ym-hist-filter-row">
+          <select id="histMonthSelect" onchange="onHistMonthChange()">
+            <option value="all">月を選択</option>
+          </select>
+          <button type="button" onclick="loadSeatHistoryDateList(true)">更新</button>
+        </div>
+
+        <div id="histResultArea" class="ym-hist-results">
+          <div class="ym-hist-empty">名前を入力して検索するか、月を選んで日付一覧を表示してください</div>
         </div>
       </div>
 

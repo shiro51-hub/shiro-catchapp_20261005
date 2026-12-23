@@ -176,10 +176,10 @@ function init() {
         : ((parsed.guests && parsed.guests.length > 0) || (parsed.boats && parsed.boats.length > 0 && parsed.step === "seats"));
 
       let useRestored = true;
-      if (parsed.savedDate && parsed.savedDate !== today && hasData) {
+      if (parsed.savedDate && parsed.savedDate < today && hasData) {
         const parts = parsed.savedDate.split("-");
         const label = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : parsed.savedDate;
-        useRestored = !confirm(`前日（${label}）のデータが残っています。\nリセットして新しく始めますか？\n\n・OK：すべて消去して新しく始める\n・キャンセル：前日のデータをそのまま使う`);
+        useRestored = !confirm(`過去日（${label}）のデータが残っています。\nリセットして新しく始めますか？\n\n・OK：すべて消去して新しく始める\n・キャンセル：過去日のデータをそのまま使う`);
       }
 
       if (!useRestored) {
@@ -189,7 +189,7 @@ function init() {
         state = {
           ...state,
           ...parsed,
-          savedDate: today,
+          savedDate: parsed.savedDate || today,
           sortMode: parsed.sortMode === "asc" ? "asc" : "desc",
           selShopBlockId: null,
           shopSlotSize: null,
@@ -709,8 +709,9 @@ function startWithDraft() {
 
 function resetAllNewDay() {
   showCustomConfirm("すべての釣り物の予約一覧と座席を消去して、新しい日の画面に戻りますか？", () => {
-    state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;
-    state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
+    state.savedDate = getTodayStr();
+    if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
+    state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;    state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
     state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
     state.markMode = null; state.shopSlotSize = null;
     state.activeFish = "不明"; state.fishList = ["不明"]; state.fishData = { "不明": createEmptyFishSlot("不明") };
@@ -1972,7 +1973,8 @@ async function runOcr() {
 7. 各お客様の名前のすぐ下に書かれているアルファベットや略号（C1、C2など車の台数、T＝電車、BY＝二輪車全般、JK＝ライフジャケット貸出など）を必ず読み取り、電車は "(電車)" ではなく "T" 1文字とし、大文字表記（複数ある場合は半角スペース区切り、例: "C1 JK" や "T" や "BY"）で subText に入れること。書かれていない場合は "" とすること。
 8. ちょっとしたメモや船指定・席数指定（例: 「31号船」「32」「32 2席」など、31や32の船指定・席数指定やその他の補足メモ）が書かれている場合は、解析できる範囲で memo に抽出すること。ただし、subText に入れた記号（C1/T/BY/JK等）や名前の (L) は memo に重複して入れないこと。
 9. その魚種の枠に合計人数が書かれていれば writtenTotal に入れること。
-出力形式:{"targets":[{"fish":"カワハギ","writtenTotal":42,"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
+10. 予約表の上部や端に出船日（例：「12/24」「12月24日」「2026/12/24」など）が書かれていれば、date に "YYYY-MM-DD" または "MM-DD" 形式で出力すること（書かれていない・読めない場合は null）。
+出力形式:{"date":"2026-12-24","targets":[{"fish":"カワハギ","writtenTotal":42,"rows":[[{"name":"井部 (L)","nameUnknown":false,"count":6,"countUnknown":false,"subText":"C1 JK","memo":"32 2席","hasDot":false,"rod":2,"kara":false}]]},{"fish":"アジ","writtenTotal":15,"rows":[[{"name":"","nameUnknown":true,"count":null,"countUnknown":true,"subText":"T","memo":"31号船","hasDot":false,"rod":0,"kara":false}]]}]}`;
 
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -2079,6 +2081,11 @@ async function runOcr() {
       }
     }
 
+    const resolvedOcrDate = resolveOcrDateStr(parsed.date);
+    if (resolvedOcrDate) {
+      state.savedDate = resolvedOcrDate;
+    }
+    if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
     state.fishData = newFishData; state.fishList = newFishList; state.activeFish = newFishList[0];
     state.ocrLoaded = true; lastOcrImageDataUrl = previewUrl; state.ocrImage = previewUrl;
     state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
@@ -2148,10 +2155,11 @@ function forceScrollAllToTop(extraEl) {
 function openModal(id) {
   if (id === "setupModal") {
     refreshActiveModelDisplay();
+    if (typeof syncGasUrlUi === "function") syncGasUrlUi();
+    if (typeof updateHistLastSavedUi === "function") updateHistLastSavedUi();
     const jsonStr = buildExport32JsonString();
     document.getElementById("expArea").value = jsonStr || "本日の配船に32号船がありません";
-  }
-  if (id === "guestListModal") {
+  }  if (id === "guestListModal") {
     state.placedGuestsOpen = false;
     renderGuestListModal();
   }
@@ -2192,6 +2200,31 @@ function closeModal(id) {
     requestAnimationFrame(() => forceScrollAllToTop(null));
     setTimeout(() => forceScrollAllToTop(null), 60);
   }
+}
+
+function resolveOcrDateStr(rawDate) {
+  if (!rawDate) return null;
+  const s = String(rawDate).trim().replace(/[年月\.\/]/g, "-").replace(/日/g, "");
+  const fullM = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (fullM) {
+    const y = Number(fullM[1]), m = Number(fullM[2]), d = Number(fullM[3]);
+    if (y >= 2024 && y <= 2035 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+  const mdM = s.match(/(\d{1,2})-(\d{1,2})/);
+  if (mdM) {
+    const now = new Date();
+    let y = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    const m = Number(mdM[1]), d = Number(mdM[2]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      if (curM >= 11 && m <= 2) y += 1;
+      else if (curM <= 2 && m >= 11) y -= 1;
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+  return null;
 }
 
 function copyExp() { const a = document.getElementById("expArea"); a.select(); navigator.clipboard.writeText(a.value); toast("コピーしました"); }
