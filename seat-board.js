@@ -2125,10 +2125,21 @@ let shopLongPressFired = false;
         color: #fecaca !important;
         border-color: rgba(248, 113, 113, 0.72) !important;
       }
-      .mid-status-card.is-exact .mid-empty-detail-bar {
+.mid-status-card.is-exact .mid-empty-detail-bar {
         background: rgba(16, 185, 129, 0.18) !important;
         color: #6ee7b7 !important;
         border-color: rgba(52, 211, 153, 0.5) !important;
+      }
+      .mid-status-card.is-all-done {
+        background: linear-gradient(180deg, rgba(6, 78, 59, 0.92) 0%, rgba(6, 54, 44, 0.96) 100%) !important;
+        border: 2px solid #34d399 !important;
+        box-shadow: 0 0 14px rgba(52, 211, 153, 0.32) !important;
+      }
+      .mid-status-card.is-all-done .mid-empty-detail-bar {
+        background: rgba(16, 185, 129, 0.28) !important;
+        color: #ecfdf5 !important;
+        border: 1.5px solid #6ee7b7 !important;
+        font-size: 16.5px !important;
       }
       .mid-status-card .top-auto-actions-wrap {
         margin: 2px 0 0 !important;
@@ -7138,7 +7149,19 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   const deficitInfo = checkSlotSeatDeficit(cur);
   const meterCapBreakdown = getSlotCapacityBreakdown(cur);
-  const meterCls = deficitInfo.isShort ? "is-short" : (deficitInfo.adjSeats === 0 ? "is-exact" : "");
+  const unplacedPeopleCnt = activeGuests.reduce((acc, g) => {
+    const cnt = getBoardGuestCount(g) || 0;
+    return acc + Math.max(0, cnt - countAssignedSeatsForGuestInSlot(cur, g.id));
+  }, 0);
+  const hasUnconfirmedInSlot = activeGuests.some(g => isBoardGuestNameUnknown(g) || isBoardGuestCountUnknown(g));
+  const isAllConfirmedReady = !deficitInfo.isShort
+    && deficitInfo.totalGuests > 0
+    && unplacedPeopleCnt === 0
+    && !hasUnconfirmedInSlot
+    && meterCapBreakdown.bagSeats === 0;
+  const meterCls = deficitInfo.isShort
+    ? "is-short"
+    : (isAllConfirmedReady ? "is-all-done" : (deficitInfo.adjSeats === 0 ? "is-exact" : ""));
   const adjInlineText = deficitInfo.isShort
     ? `<span style="color:#fecaca;">⚠ 不足 ${deficitInfo.shortSeats}席</span>`
     : (deficitInfo.adjSeats === 0 ? "調整用 0席" : `調整用 +${deficitInfo.adjSeats}席`);
@@ -7148,9 +7171,13 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
 
- let emptyDetailText = "";
+  let emptyDetailText = "";
   if (deficitInfo.isShort) {
     emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（先に「座席 ＋ / −」で席を増やしてください）`;
+  } else if (isAllConfirmedReady) {
+    emptyDetailText = meterCapBreakdown.emptySeats > 0
+      ? `✓ 全員確定済み（出船OK） ／ 調整用空席 ${meterCapBreakdown.emptySeats}席`
+      : `✓ 全員確定済み（出船OK）`;
   } else if (unheldItems.length > 0) {
     const hasMultiUnheld = unheldItems.some(item => item.size >= 2);
     if (hasMultiUnheld) {

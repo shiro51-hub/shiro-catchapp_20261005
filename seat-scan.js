@@ -859,11 +859,11 @@ function buildGuestBottomRowHtml(g, isCancel, isP, isPartial, assignedNow, shopN
     if (isSameSurname) {
       leftParts.push(`<span class="g-same-surname-badge">同姓</span>`);
     }
-    if (g.subText) {
+   if (g.subText) {
       const parsed = parseSubCodes(g.subText);
       parsed.tokens.forEach(tok => {
         if (/^T(\d*)$/i.test(tok)) {
-          leftParts.push(`<span class="g-train-inline">T</span>`);
+          leftParts.push(`<span class="g-train-inline">T 電車</span>`);
         } else {
           leftParts.push(`<span>${tok}</span>`);
         }
@@ -1136,7 +1136,15 @@ function ensureGuestCardGradientStyles() {
       vertical-align: baseline !important;
     }
     #guestListModalBody .g-bottom-memo .g-train-inline {
-      color: #fde047 !important;
+      display: inline-block !important;
+      padding: 0 5px !important;
+      border-radius: 5px !important;
+      color: #fef08a !important;
+      background: rgba(185, 28, 28, 0.78) !important;
+      border: 1px solid #facc15 !important;
+      font-size: 11.5px !important;
+      line-height: 1.25 !important;
+      vertical-align: baseline !important;
     }
     #guestListModalBody .g-bottom-memo .g-shop-inline {
       color: #fde047 !important;
