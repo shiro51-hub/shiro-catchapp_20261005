@@ -2,7 +2,7 @@
 // settings.js : 設定・海況・システム管理パネル（利用可能AIモデル取得・特徴＆1日目安料金表示対応）
 // ==========================================
 
-const DEFAULT_GAS_BACKUP_URL = 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
+// デフォルトのGAS URLはセキュリティのため未設定（設定画面から登録）
 
 const getMoonPhaseIcon = (ageStr) => {
     if (!ageStr || String(ageStr).trim() === '') return '';
@@ -144,7 +144,7 @@ function SettingsPanel({
     const fileInputRef = React.useRef(null);
     const [tempKey, setTempKey] = React.useState(userApiKey || '');
     const [showKey, setShowKey] = React.useState(false);
-    const [tempGasUrl, setTempGasUrl] = React.useState(gasBackupUrl || DEFAULT_GAS_BACKUP_URL);
+    const [tempGasUrl, setTempGasUrl] = React.useState(gasBackupUrl || '');
     const [isCloudRestoring, setIsCloudRestoring] = React.useState(false);
     const [isCloudSaving, setIsCloudSaving] = React.useState(false);
     const [isCloudSaved, setIsCloudSaved] = React.useState(() => {
@@ -155,18 +155,18 @@ function SettingsPanel({
     });
 
     React.useEffect(() => {
-        setTempGasUrl(gasBackupUrl || DEFAULT_GAS_BACKUP_URL);
+        setTempGasUrl(gasBackupUrl || '');
     }, [gasBackupUrl]);
 
     const handleSaveGasUrl = () => {
-        const cleaned = (tempGasUrl || DEFAULT_GAS_BACKUP_URL).trim();
+        const cleaned = (tempGasUrl || '').trim();
         setGasBackupUrl(cleaned);
         localStorage.setItem('fishing_gas_backup_url', cleaned);
-        setToastMessage('Googleドライブ受取URLを保存しました');
+        setToastMessage(cleaned ? 'Googleドライブ受取URLを保存しました' : 'Googleドライブ受取URLをクリアしました');
     };
 
     const handleRestoreFromCloud = async () => {
-        const targetUrl = (gasBackupUrl || tempGasUrl || DEFAULT_GAS_BACKUP_URL).trim();
+        const targetUrl = (gasBackupUrl || tempGasUrl || '').trim();
         if (!targetUrl) {
             setToastMessage('Googleドライブの受取URLが設定されていません。\nURLを入力して「保存」を押してください。');
             return;
@@ -1288,7 +1288,7 @@ function SettingsPanel({
                                         type="button"
                                         disabled={isCloudSaving}
                                         onClick={async () => {
-                                            const targetUrl = (gasBackupUrl || tempGasUrl || DEFAULT_GAS_BACKUP_URL).trim();
+                                            const targetUrl = (gasBackupUrl || tempGasUrl || '').trim();
                                             if (!targetUrl) {
                                                 setToastMessage('受取URLが設定されていません。下の入力欄に登録してください。');
                                                 return;
