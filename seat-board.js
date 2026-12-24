@@ -420,10 +420,82 @@ let _pendingScrollTarget = null;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
       }
-      .seat.swap-selected {
+      .seat.swap-selected,
+      .seat.ym-is-selected,
+      .mini-seat.ym-is-selected {
         border: 3px solid #facc15 !important;
-        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.65) !important;
+        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.72) !important;
         z-index: 5 !important;
+      }
+      #selFixedTopBanner {
+        position: fixed !important;
+        top: 6px !important;
+        left: 10px !important;
+        right: 10px !important;
+        z-index: 9989 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6px !important;
+        padding: 9px 11px !important;
+        border-radius: 13px !important;
+        background: linear-gradient(180deg, #1d4ed8 0%, #172554 100%) !important;
+        border: 2.5px solid #93c5fd !important;
+        box-shadow: 0 8px 22px rgba(2, 6, 23, 0.82) !important;
+        color: #ffffff !important;
+      }
+      #selFixedTopBanner.is-shop {
+        background: linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%) !important;
+        border-color: #fde047 !important;
+      }
+      #selFixedTopBanner.is-bag {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+        border-color: #bae6fd !important;
+      }
+      .sel-fixed-row {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+      }
+      .sel-fixed-info {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+      }
+      .sel-fixed-title {
+        font-size: 17.5px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      .sel-fixed-sub {
+        font-size: 12.5px !important;
+        color: #dbeafe !important;
+        line-height: 1.25 !important;
+        margin-top: 2px !important;
+      }
+      .sel-fixed-btns {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex-shrink: 0 !important;
+      }
+      .sel-fixed-btn {
+        padding: 7px 11px !important;
+        border-radius: 9px !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
+        background: rgba(15, 23, 42, 0.72) !important;
+        color: #ffffff !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+      }
+      .sel-fixed-btn.is-danger {
+        background: rgba(153, 27, 27, 0.85) !important;
+        border-color: #fca5a5 !important;
+        color: #fee2e2 !important;
       }
 
      /* 船首シルエット外枠（全体表示・個別表示 共通：中央1/3フラット＋左右斜め切り落とし角丸） */
@@ -3618,8 +3690,9 @@ let state = {
   sortMode: "desc",
   markMode: null,
   shopSlotSize: null,
-  activeShopDraftBlockId: null,
- selShopBlockId: null,
+ activeShopDraftBlockId: null,
+  selShopBlockId: null,
+  selBagTarget: null,
   customSplitMode: false,
   seatEditMode: false,
   seatSwapMode: false,
@@ -6204,6 +6277,7 @@ function save() {
     ...state,
     selId: null,
     selShopBlockId: null,
+    selBagTarget: null,
     activeShopDraftBlockId: null,
     shopSlotSize: null,
     markMode: null,
@@ -6313,6 +6387,7 @@ function toggleMarkMode(mode) {
     resetBagCountToDefault();
     state.markMode = "BAG";
     state.selShopBlockId = null;
+    state.selBagTarget = null;
     state.activeShopDraftBlockId = null;
     state.shopSlotSize = null;
     state.customSplitMode = false;
@@ -6991,9 +7066,174 @@ function shareBoatSeatImage(bIdx) {
   bd.classList.add("open");
   renderSharePreviewImage();
 }
+function isCellCurrentlySelected(bi, sk, i, c) {
+  if (!c) return false;
+  if (state.selId && c.type === "ASSIGNED" && String(c.guestId) === String(state.selId)) return true;
+  if (state.markMode === "SHOP" && state.selId && isShopSeat(c) && String(c.holderId) === String(state.selId)) return true;
+  if (state.selShopBlockId && isShopCellInSelectedBlock(c, state.selShopBlockId)) return true;
+  if (state.selBagTarget && c.type === "BAG") {
+    const t = state.selBagTarget;
+    if (t.groupId && c.bagGroupId) return String(c.bagGroupId) === String(t.groupId);
+    return t.bIdx === bi && t.sk === sk && t.idx === i;
+  }
+  return false;
+}
+
+function removeSelectedGuestSeats() {
+  if (!state.selId) return;
+  const curSlot = getCur();
+  const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+  if (!g) { clearSel(); return; }
+  const assignedNow = countAssignedSeatsForGuest(g.id);
+  if (assignedNow <= 0) { clearSel(); return; }
+  showCustomConfirm(`${g.name}様（${assignedNow}席分）を席から外しますか？`, () => {
+    pushUndo(`${g.name}様の解除`);
+    removeGuest(g.id);
+    selectGuestForSeatAssignment(null);
+    save();
+    render();
+    toast(`${g.name}様を席から外しました`);
+  });
+}
+
+function removeSelectedBagSeats(singleOnly) {
+  const t = state.selBagTarget;
+  if (!t) return;
+  const curSlot = getCur();
+  const boat = (curSlot.boats || [])[t.bIdx];
+  const cell = boat && boat[t.sk] ? boat[t.sk][t.idx] : null;
+  if (!cell || cell.type !== "BAG") {
+    state.selBagTarget = null;
+    render();
+    return;
+  }
+  const grpId = cell.bagGroupId || null;
+  const oldSize = getBagGroupSize(cell);
+  const sideLabel = t.sk === "leftSeats" ? "左舷" : "右舷";
+
+  if (!singleOnly && grpId && oldSize >= 2) {
+    showCustomConfirm(`■ 荷物（${oldSize}人分・全${oldSize}席）をすべて外しますか？`, () => {
+      pushUndo(`■ 荷物（${oldSize}人分）の解除`);
+      (curSlot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+        for (let i = 0; i < b[sk].length; i++) {
+          if (b[sk][i] && b[sk][i].type === "BAG" && String(b[sk][i].bagGroupId) === String(grpId)) {
+            b[sk][i] = null;
+          }
+        }
+      }));
+      state.selBagTarget = null;
+      save();
+      render();
+      toast(`${oldSize}人分の荷物をすべて外しました`);
+      checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, 0);
+    });
+    return;
+  }
+
+  const label = formatBagSeatTextLabel(cell);
+  const msg = (grpId && oldSize >= 2)
+    ? `${boat.name} ${sideLabel}${t.idx + 1}番の「${label}」を1席だけ外しますか？`
+    : `${boat.name} ${sideLabel}${t.idx + 1}番の「${label}」を外しますか？`;
+  showCustomConfirm(msg, () => {
+    pushUndo(`${label}の解除`);
+    curSlot.boats[t.bIdx][t.sk][t.idx] = null;
+    let newSize = 0;
+    if (grpId && oldSize > 1) newSize = recalculateBagGroupCount(curSlot, grpId);
+    state.selBagTarget = null;
+    save();
+    render();
+    if (grpId && oldSize > 1) {
+      toast(newSize > 0 ? `1席外し、残りを「${newSize}人分」に更新しました` : `${oldSize}人分の荷物をすべて外しました`);
+      checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, newSize);
+    } else {
+      toast("■ 荷物を外しました");
+    }
+  });
+}
+
+function syncSelectionFixedTopBanner() {
+  if (typeof document === "undefined") return;
+  const cur = getCur();
+  let el = document.getElementById("selFixedTopBanner");
+  const isBagModeActive = state.markMode === "BAG" || Boolean(pendingBagGroup);
+  if (!cur || cur.step !== "seats" || isBagModeActive) {
+    if (el) el.remove();
+    return;
+  }
+
+  const activeGuests = getActiveGuests(cur);
+  const selG = activeGuests.find(g => String(g.id) === String(state.selId)) || null;
+  const selBlk = (!state.menuCollapsed && !selG && state.selShopBlockId) ? findShopBlockById(state.selShopBlockId, cur) : null;
+  const selBag = (!state.menuCollapsed && !selG && !selBlk && state.selBagTarget) ? state.selBagTarget : null;
+
+  if (!selG && !selBlk && !selBag) {
+    if (el) el.remove();
+    return;
+  }
+
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "selFixedTopBanner";
+    document.body.appendChild(el);
+  }
+
+  let cls = "";
+  let title = "";
+  let sub = "";
+  let btnsHtml = "";
+  let extraHtml = "";
+
+  if (selBag) {
+    cls = "is-bag";
+    const isMulti = (Number(selBag.size) || 1) >= 2;
+    title = isMulti ? `■ 荷物 (${selBag.size}人分) 選択中` : "■ 荷物 選択中";
+    sub = "移動先の空席をタップ（同じ席を再タップで解除）";
+    btnsHtml = isMulti
+      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(true)">1席外す</button><button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">すべて外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`
+      : `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">荷物を外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
+  } else if (selBlk) {
+    cls = "is-shop";
+    title = `${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）`;
+    sub = selBlk.isSplitPair
+      ? `左右分割枠（計${selBlk.actualLen}席）`
+      : "移動先の空席をタップ（同じ枠を再タップで解除）";
+    btnsHtml = `<button type="button" class="sel-fixed-btn is-danger" onclick="deleteSelectedShopBlock()">枠を外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
+  } else if (selG) {
+    const isShopMode = !state.menuCollapsed && state.markMode === "SHOP";
+    const assignedNow = countAssignedSeatsForGuest(selG.id);
+    const shopNow = countShopSeatsForGuest(selG.id);
+    cls = isShopMode ? "is-shop" : "";
+    title = isShopMode ? `● SEAT：${selG.name}様 (${selG.count}名)` : `${selG.name}様 (${selG.count}名)`;
+    if (state.menuCollapsed) {
+      sub = state.customSplitMode ? "空いている○を1席ずつタップ" : "空いている○をタップで確定";
+    } else if (isShopMode) {
+      sub = state.customSplitMode
+        ? `1席ずつタップ（現在 ${shopNow}/${selG.count}席・再タップで1席取消）`
+        : "移動・確保先の空席をタップ（同じ席を再タップで解除）";
+    } else {
+      sub = state.customSplitMode
+        ? `1席ずつタップ（現在 ${assignedNow}/${selG.count}名・再タップで1席取消）`
+        : "移動先の空席・枠をタップ（同じ席を再タップで解除）";
+    }
+    const dangerBtn = (!state.menuCollapsed && isShopMode && shopNow > 0)
+      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="clearSelectedHolderShopMarks()">SEATを外す</button>`
+      : ((!state.menuCollapsed && !isShopMode && assignedNow > 0)
+          ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedGuestSeats()">席から外す</button>`
+          : "");
+    btnsHtml = `${dangerBtn}<button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
+    if (Number(selG.count) >= 2 && state.markMode !== "BAG") {
+      extraHtml = buildSplitSwitchHtml();
+    }
+  }
+
+  el.className = cls;
+  el.innerHTML = `<div class="sel-fixed-row"><div class="sel-fixed-info"><div class="sel-fixed-title">${title}</div><div class="sel-fixed-sub">${sub}</div></div><div class="sel-fixed-btns">${btnsHtml}</div></div>${extraHtml}`;
+}
+
 function clearSel() {
   state.selId = null;
   state.selShopBlockId = null;
+  state.selBagTarget = null;
   state.activeShopDraftBlockId = null;
   state.markMode = null;
   state.shopSlotSize = null;
@@ -7002,8 +7242,7 @@ function clearSel() {
   state.swapSource = null;
   state.detailToolsOpen = false;
   render();
-}
-function setView(v) {
+}function setView(v) {
   const cur = getCur();
   cur.view = v;
   state.detailToolsOpen = false;
@@ -7528,15 +7767,8 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
 
-      if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
-        showCustomConfirm(`${holderName}様（${holderCount}名）の ● SEAT をすべて解除しますか？`, () => {
-          pushUndo(`${holderName}様の ● SEAT 解除`);
-          clearMarksForGuestInSlot(curSlot, selHolder.id);
-          selectGuestForSeatAssignment(null);
-          resetShopModeState();
-          save(); render();
-          toast(`${holderName}様の ● SEAT を解除しました`);
-        });
+     if (cur && isShopSeat(cur) && String(cur.holderId) === String(selHolder.id)) {
+        clearSel();
         return;
       }
 
@@ -7655,25 +7887,7 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
    if (cur && cur.type === "BAG") {
-      const grpId = cur.bagGroupId || null;
-      const oldSize = getBagGroupSize(cur);
-      const label = formatBagSeatTextLabel(cur);
-      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${label}」を解除しますか？`, () => {
-        pushUndo(`${label}の解除`);
-        curSlot.boats[bIdx][sk][seatIdx] = null;
-        let newSize = 0;
-        if (grpId && oldSize > 1) {
-          newSize = recalculateBagGroupCount(curSlot, grpId);
-        }
-        save();
-        render();
-        if (grpId && oldSize > 1) {
-          toast(newSize > 0 ? `1席解除し、残りを「${newSize}人分」に更新しました` : `${oldSize}人分の荷物をすべて解除しました`);
-          checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, newSize);
-        } else {
-          toast("■ 荷物を解除しました");
-        }
-      });
+      toast("移動・解除は上の帯で荷物モードをオフにしてからタップしてください");
       return;
     }
     const execApplyBagMark = () => {
@@ -7697,18 +7911,91 @@ function handleSeatClick(bIdx, sk, idx) {
     return;
   }
 
+  if (state.selBagTarget) {
+    const t = state.selBagTarget;
+    const srcBoat = (curSlot.boats || [])[t.bIdx];
+    const srcCell = srcBoat && srcBoat[t.sk] ? srcBoat[t.sk][t.idx] : null;
+    if (!srcCell || srcCell.type !== "BAG") {
+      state.selBagTarget = null;
+      render();
+      return;
+    }
+    const isSameBag = cur && cur.type === "BAG" && (
+      (t.groupId && cur.bagGroupId && String(cur.bagGroupId) === String(t.groupId))
+      || (t.bIdx === bIdx && t.sk === sk && t.idx === seatIdx)
+    );
+    if (isSameBag) {
+      state.selBagTarget = null;
+      render();
+      return;
+    }
+    if (cur) {
+      toast("他の確定客や荷物・● SEAT が入っている席には移動できません");
+      return;
+    }
+    const sz = getBagGroupSize(srcCell);
+    const currentLen = curSlot.boats[bIdx][sk].length;
+    if (sz > currentLen) {
+      toast(`${sz}人分の荷物は片舷（${currentLen}席）に入りきりません`);
+      return;
+    }
+    let st = seatIdx;
+    if (st + sz > currentLen) st = Math.max(0, currentLen - sz);
+    const canMoveBag = (startPos) => {
+      for (let i = startPos; i < startPos + sz; i++) {
+        const cell = curSlot.boats[bIdx][sk][i];
+        if (!cell) continue;
+        if (t.groupId && cell.type === "BAG" && String(cell.bagGroupId) === String(t.groupId)) continue;
+        if (!t.groupId && bIdx === t.bIdx && sk === t.sk && i === t.idx) continue;
+        return false;
+      }
+      return true;
+    };
+    if (!canMoveBag(st)) {
+      for (let trySt = st - 1; trySt >= 0; trySt--) {
+        if (canMoveBag(trySt)) { st = trySt; break; }
+      }
+    }
+    if (!canMoveBag(st)) {
+      toast(`他の確定客や荷物・● SEAT と重なるため ${sz}人分の荷物を移動できません`);
+      return;
+    }
+    pushUndo(`${formatBagSeatTextLabel(srcCell)}を ${boat.name} ${sideLabel}${st + 1}番へ移動`);
+    if (t.groupId && sz >= 2) {
+      (curSlot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sKey => {
+        for (let i = 0; i < b[sKey].length; i++) {
+          if (b[sKey][i] && b[sKey][i].type === "BAG" && String(b[sKey][i].bagGroupId) === String(t.groupId)) {
+            b[sKey][i] = null;
+          }
+        }
+      }));
+    } else {
+      curSlot.boats[t.bIdx][t.sk][t.idx] = null;
+    }
+    for (let i = st; i < st + sz; i++) {
+      curSlot.boats[bIdx][sk][i] = {
+        type: "BAG",
+        holderId: "",
+        holderName: "",
+        holderCount: 0,
+        bagGroupId: t.groupId || null,
+        bagGroupSize: sz
+      };
+    }
+    state.selBagTarget = null;
+    save();
+    render();
+    toast(`${formatBagSeatTextLabel(srcCell)}を ${boat.name} ${sideLabel}${st + 1}番${sz > 1 ? "〜" : ""}へ移動しました`);
+    return;
+  }
+
   if (state.selShopBlockId) {
     const blk = findShopBlockById(state.selShopBlockId, curSlot);
     if (!blk) { state.selShopBlockId = null; render(); return; }
 
     if (cur && isShopSeat(cur) && isShopCellInSelectedBlock(cur, state.selShopBlockId, curSlot)) {
-      showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」（${blk.actualLen}席分）の ● SEAT を解除しますか？`, () => {
-        pushUndo(`● SEAT ${blk.size}名枠の解除`);
-        removeShopBlockById(curSlot, blk.blockId);
-        state.selShopBlockId = null;
-        save(); render();
-        toast(`${blk.size}名枠の ● SEAT を解除しました`);
-      });
+      state.selShopBlockId = null;
+      render();
       return;
     }
 
@@ -7862,10 +8149,8 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
     if (cur && cur.type === "ASSIGNED" && String(cur.guestId) === String(g.id)) {
-      showCustomConfirm(`${g.name}様（${g.count}名）の座席確定を解除しますか？`, () => {
-        pushUndo(`${g.name}様の解除`); removeGuest(g.id); selectGuestForSeatAssignment(null); save(); render();
-        toast(`${g.name}様を解除しました`);
-      });
+      selectGuestForSeatAssignment(null);
+      render();
       return;
     }
 
@@ -8105,17 +8390,17 @@ function handleSeatClick(bIdx, sk, idx) {
     const assignedNow = countAssignedSeatsForGuest(cur.guestId);
     const gObj = getActiveGuests(curSlot).find(x => String(x.id) === String(cur.guestId));
     const isPartialSplit = !!(gObj && assignedNow > 0 && assignedNow < Number(gObj.count));
+    state.selBagTarget = null;
     selectGuestForSeatAssignment(String(cur.guestId), { customSplitMode: isPartialSplit });
     render();
-    toast(`${cur.name}様を選択中（移動先タップ、または再タップで解除）`); return;
+    return;
   }
 
   if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
+    state.selBagTarget = null;
     state.selShopBlockId = String(cur.blockId);
     selectGuestForSeatAssignment(null);
-    const blk = findShopBlockById(state.selShopBlockId, curSlot);
     render();
-    toast(`${blk ? blk.size : ""}名枠を選択中（移動先の席をタップ、または再タップで解除）`);
     return;
   }
 
@@ -8124,6 +8409,7 @@ function handleSeatClick(bIdx, sk, idx) {
     const gObj = getActiveGuests(curSlot).find(x => String(x.id) === String(cur.holderId));
     const totalCnt = gObj ? (Number(gObj.count) || 1) : (Number(cur.holderCount) || 1);
     const isPartialSplit = Boolean(gObj && shopNow > 0 && shopNow < totalCnt);
+    state.selBagTarget = null;
     state.markMode = "SHOP";
     state.shopSlotSize = null;
     state.selShopBlockId = null;
@@ -8131,31 +8417,21 @@ function handleSeatClick(bIdx, sk, idx) {
     state.selId = String(cur.holderId);
     state.customSplitMode = isPartialSplit;
     render();
-    toast(`${cur.holderName}様の ● SEAT を選択中（移動先の空席をタップ、または再タップで解除）`);
     return;
   }
 
- if (isMarkSeat(cur)) {
+  if (isMarkSeat(cur)) {
     if (cur.type === "BAG") {
-      const grpId = cur.bagGroupId || null;
-      const oldSize = getBagGroupSize(cur);
-      const desc = formatBagSeatTextLabel(cur);
-      showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${desc}」を解除しますか？`, () => {
-        pushUndo(`${desc}の解除`);
-        curSlot.boats[bIdx][sk][seatIdx] = null;
-        let newSize = 0;
-        if (grpId && oldSize > 1) {
-          newSize = recalculateBagGroupCount(curSlot, grpId);
-        }
-        save();
-        render();
-        if (grpId && oldSize > 1) {
-          toast(newSize > 0 ? `1席解除し、残りを「${newSize}人分」に更新しました` : `${oldSize}人分の荷物をすべて解除しました`);
-          checkAndPromptReassignAfterBagDecrease(curSlot, oldSize, newSize);
-        } else {
-          toast("■ 荷物を解除しました");
-        }
-      });
+      selectGuestForSeatAssignment(null);
+      state.selShopBlockId = null;
+      state.selBagTarget = {
+        bIdx,
+        sk,
+        idx: seatIdx,
+        groupId: cur.bagGroupId || null,
+        size: getBagGroupSize(cur)
+      };
+      render();
       return;
     }
 
@@ -8308,6 +8584,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "mini-seat", txt = "空";
   if (brk) cls += ` ${brk.cls}`;
+  if (isCellCurrentlySelected(bi, sk, i, c)) cls += " ym-is-selected";
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
@@ -8375,6 +8652,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "seat", body = `<div class="s-main-col"><div class="s-name s-empty">空席</div></div>`;
   if (brk) cls += ` ${brk.cls}`;
+  if (isCellCurrentlySelected(bi, sk, i, c)) cls += " ym-is-selected";
   if (state.seatSwapMode && state.swapSource && state.swapSource.bIdx === bi && state.swapSource.sk === sk && state.swapSource.idx === i) {
     cls += " swap-selected";
   }
@@ -8553,6 +8831,7 @@ function render() {
     topBars.style.display = "none";
     bottomGuestBar.style.display = "none";
     syncBagFixedTopBanner();
+    syncSelectionFixedTopBanner();
     if (!state.ocrLoaded && cur.guests.length === 0) {
       main.innerHTML = `<div class="step-card"><div class="step-badge">ステップ 1 / 2：予約表の読込</div><div class="empty-ocr-box"><div class="empty-ocr-msg">予約表を読み込んでください</div><div class="empty-ocr-sub" style="font-size:16.5px;line-height:1.6;font-weight:400;">手書きの予約表を撮影・選択すると、書かれている釣り物（カワハギ・アジ・アマダイ等、「皮」一文字はカワハギ）と人数・名前・下の記号（C1/T/BY/JK等）をAIが自動で振り分けます。</div><button type="button" class="primary" style="width:100%; padding:15px; font-size:18px; font-weight:400;" onclick="openModal('ocrModal')">予約表の画像から追加する</button></div><button type="button" style="width:100%; padding:13px; font-size:17px; font-weight:400;" onclick="openAddModalForFish('${cur.fish}')">＋ 写真を使わず手入力で1組ずつ追加する</button></div>`;
       return;
@@ -8611,6 +8890,7 @@ function render() {
     topBars.style.display = "none";
     bottomGuestBar.style.display = "none";
     syncBagFixedTopBanner();
+    syncSelectionFixedTopBanner();
     const totalCap = draftBoats.reduce((a, b) => a + (Number(b.leftCap) || 0) + (Number(b.rightCap) || 0), 0);
     const totalGuests = getActiveGuests(cur).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0), diff = totalCap - totalGuests;
     const splitSuffix = formatOcrBoatSplitSuffix(cur);
@@ -8734,45 +9014,6 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
         ${mismatchNoticeHtml}
       </div>
     `;
-  } else if (selBlk) {
-    const selBlkGuide = selBlk.isSplitPair
-      ? `左右分割枠（計${selBlk.actualLen}席）：再タップまたは下のボタンで${selBlk.actualLen}席まとめて解除`
-      : "移動先の点線枠（他の船も可）をタップ、または再タップで解除";
-    selBannerHtml = `
-      <div class="selected-banner shop-banner">
-        <div class="selected-banner-top">
-          <div>
-            <div class="selected-banner-info">${blkTitle(selBlk)} 選択中（${selBlk.boatSummary}）</div>
-            <div class="selected-banner-sub">${selBlkGuide}</div>
-          </div>
-          <button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:#fde047; flex-shrink:0;">閉じる</button>
-        </div>
-        <button type="button" style="width:100%; margin-top:4px; padding:13px 18px; font-size:18px; font-weight:400; letter-spacing:0.03em; color:#ffffff; background:#09152b; border:2px solid #fde047; border-radius:999px; box-shadow:0 4px 0 #020617, 0 6px 14px rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="deleteSelectedShopBlock()">
-          <span style="color:#fde047; font-size:20px; line-height:1;">✕</span>
-          <span>この ${selBlk.size}名枠（全${selBlk.actualLen}席）の ● SEAT を解除する</span>
-        </button>
-      </div>
-    `;
-  } else if (selG) {
-    const assignedNow = countAssignedSeatsForGuest(selG.id), shopNow = countShopSeatsForGuest(selG.id), remNow = Math.max(0, Number(selG.count) - assignedNow);
-    const remShopNow = Math.max(0, Number(selG.count) - shopNow);
-    const showCustomBtn = Number(selG.count) >= 2 && (state.markMode !== "BAG");
-    const isShopMode = !state.menuCollapsed && state.markMode === "SHOP";
-    const subGuide = state.menuCollapsed
-      ? (state.customSplitMode ? "1席ずつ空いている○をタップ（左右・別船に分けて配置できます）" : "空いている○をタップすると人数分が×で確定します")
-      : (state.markMode
-          ? (isShopMode
-              ? (state.customSplitMode ? `● SEAT（${selG.name}様：1席ずつタップ・現在 ${shopNow}/${selG.count}席）` : `● SEAT（${selG.name}様 ${selG.count}名）：確保したい場所をタップしてください`)
-              : `■ 荷物（${selG.name}様 ${selG.count}名）を付ける席をタップ`)
-          : (state.customSplitMode ? "1席ずつ好きな場所をタップ（左右・別船に分けて配置できます）" : "配置したい空席または「配置済みの人数枠」をタップ"));
-    const bannerCls = isShopMode ? "selected-banner shop-banner" : "selected-banner";
-    const remBadge = state.customSplitMode
-      ? `<span style="font-size:16px; font-weight:400; color:#fef08a;">［残り ${isShopMode ? remShopNow : remNow}名］</span>`
-      : "";
-    const clearNamedShopBtnHtml = (isShopMode && shopNow > 0)
-      ? `<button type="button" onclick="clearSelectedHolderShopMarks()" style="padding:8px 12px; font-size:15.5px; font-weight:400; color:#fecaca; background:rgba(127,29,29,0.55); border-color:#f87171; flex-shrink:0;">解除</button>`
-      : "";
-    selBannerHtml = `<div class="${bannerCls}"><div class="selected-banner-top"><div><div class="selected-banner-info">${selG.name}様 (${selG.count}名) ${remBadge}</div><div class="selected-banner-sub">${subGuide}</div></div><div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">${clearNamedShopBtnHtml}<button type="button" onclick="clearSel()" style="padding:8px 13px; font-size:16px; font-weight:400; background:rgba(0,0,0,0.45); border-color:${isShopMode ? '#fde047' : '#93c5fd'};">閉じる</button></div></div>${showCustomBtn ? buildSplitSwitchHtml() : ""}</div>`;
   }
 
   const hl = {};
@@ -9028,6 +9269,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   main.innerHTML = `${selBannerHtml}<div id="seatsArea">${seatsSectionHtml}</div>`;
   syncBagFixedTopBanner();
+  syncSelectionFixedTopBanner();
 
   fitOverflowingSeatCells(main);
   if (typeof requestAnimationFrame === "function") {
