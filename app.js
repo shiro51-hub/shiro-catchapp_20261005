@@ -621,9 +621,8 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
         const fileList = e.target.files;
         if (!fileList || fileList.length === 0) return;
 
-        const files = Array.from(fileList);
-        const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
-        const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || fallbackGasUrl;
+       const files = Array.from(fileList);
+        const endpoint = localStorage.getItem('fishing_gas_backup_url') || localStorage.getItem('fishing_gas_url') || '';
         if (!endpoint || !endpoint.trim()) {
             setUploadError('受取URLが未設定です。設定画面の「システム」でGASのURLを登録してください。');
             return;
@@ -1071,7 +1070,7 @@ function App() {
         return list.length > 0 ? list[0].value : '';
     });
        const [toastMessage, setToastMessage] = React.useState('');
-    const [gasBackupUrl, setGasBackupUrl] = React.useState(() => localStorage.getItem('fishing_gas_backup_url') || (typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec'));
+    const [gasBackupUrl, setGasBackupUrl] = React.useState(() => (localStorage.getItem('fishing_gas_backup_url') || '').trim());
     const [cloudSavingId, setCloudSavingId] = React.useState(null);
 
     const getAllStoredRecords = () => {
@@ -1133,8 +1132,8 @@ function App() {
 
    // AI日報・AIカルテ完了時の裏側自動クラウド保存（AI日報作成・AIカルテ分析完了時のみ実行）
     const autoBackupToCloudSilently = async (targetRecordId, latestRecordsList) => {
-        const fallbackGasUrl = typeof DEFAULT_GAS_BACKUP_URL !== 'undefined' ? DEFAULT_GAS_BACKUP_URL : 'https://script.google.com/macros/s/AKfycbxcGJnU-tnqqQVrVS0PiLSDpeQttW9kkKjQ1VBoQZx7VDva35-Yw9Hh2qf5hWvQUXe6/exec';
-        const targetUrl = (gasBackupUrl || fallbackGasUrl).trim();
+        const storedUrl = (localStorage.getItem('fishing_gas_backup_url') || '').trim();
+        const targetUrl = (gasBackupUrl || storedUrl).trim();
         if (!targetUrl || !Array.isArray(latestRecordsList) || latestRecordsList.length === 0) return;
 
         const targetRec = latestRecordsList.find(item => String(item.id) === String(targetRecordId));
