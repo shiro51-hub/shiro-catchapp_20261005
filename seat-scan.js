@@ -1026,12 +1026,30 @@ function ensureGuestCardGradientStyles() {
       text-decoration-skip-ink: none !important;
     }
 
-    /* 座席確定済み折りたたみ帯（ブルー系統：落ち着いたディープブルー＋スカイブルー枠） */
-    #guestListModalBody .placed-guests-accordion {
-      margin-top: 14px !important;
+    /* 未配席（上・主役）と確定済み（下・控えめ）を1つにまとめる青枠 */
+    #guestListModalBody .guest-unified-frame {
+      margin-top: 6px !important;
+      margin-bottom: 12px !important;
       border: 1.5px solid #38bdf8 !important;
       border-radius: 12px !important;
       background: #102647 !important;
+      overflow: hidden !important;
+    }
+    #guestListModalBody .guest-unplaced-section {
+      padding: 10px 8px 10px !important;
+    }
+    #guestListModalBody .guest-unplaced-section .g-card-2col:not(.done):not(.is-cancelled):not(.is-unconfirmed) {
+      background: #1e3557 !important;
+      border-color: rgba(125, 211, 252, 0.62) !important;
+    }
+
+    /* 同一枠の下部：細い仕切り線＋落ち着いた色分けの座席確定済みエリア */
+    #guestListModalBody .placed-guests-accordion {
+      margin-top: 0 !important;
+      border: none !important;
+      border-top: 1px solid rgba(148, 163, 184, 0.38) !important;
+      border-radius: 0 !important;
+      background: rgba(15, 23, 42, 0.58) !important;
       overflow: hidden !important;
     }
     #guestListModalBody .placed-accordion-trigger {
@@ -1040,11 +1058,11 @@ function ensureGuestCardGradientStyles() {
       align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
-      padding: 12px 13px !important;
-      background: linear-gradient(180deg, #163461 0%, #0e2240 100%) !important;
+      padding: 10px 12px !important;
+      background: transparent !important;
       border: none !important;
-      color: #e0f2fe !important;
-      font-size: 18px !important;
+      color: #94a3b8 !important;
+      font-size: 16.5px !important;
       font-weight: 400 !important;
       text-align: left !important;
       cursor: pointer !important;
@@ -1053,17 +1071,24 @@ function ensureGuestCardGradientStyles() {
       flex-shrink: 0 !important;
       padding: 3px 10px !important;
       border-radius: 999px !important;
-      font-size: 14.5px !important;
+      font-size: 13.5px !important;
       font-weight: 400 !important;
-      color: #bae6fd !important;
-      background: rgba(56, 189, 248, 0.18) !important;
-      border: 1px solid rgba(56, 189, 248, 0.65) !important;
+      color: #cbd5e1 !important;
+      background: rgba(51, 65, 85, 0.65) !important;
+      border: 1px solid rgba(148, 163, 184, 0.55) !important;
       white-space: nowrap !important;
     }
-   #guestListModalBody .placed-accordion-body {
-      padding: 10px 8px 10px !important;
-      background: rgba(10, 22, 42, 0.78) !important;
-      border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
+    #guestListModalBody .placed-accordion-body {
+      padding: 8px 8px 10px !important;
+      background: rgba(10, 18, 34, 0.68) !important;
+      border-top: 1px dashed rgba(148, 163, 184, 0.28) !important;
+    }
+    #guestListModalBody .placed-accordion-body .g-card-2col.done {
+      background: rgba(20, 30, 48, 0.85) !important;
+      border-color: rgba(71, 85, 105, 0.65) !important;
+    }
+    #guestListModalBody .placed-accordion-body .g-card-2col.done .g-name-txt {
+      color: #94a3b8 !important;
     }
     #guestListModalBody .placed-accordion-edit-wrap {
       margin-bottom: 8px !important;
@@ -1344,7 +1369,7 @@ function renderGuestListModal() {
       cancelledBlockHtml = `<div class="g-count-group-block" data-count-group="cancelled" style="margin-top:12px;">${sortedCancelled.map(renderSingleCardHtml).join("")}</div>`;
     }
 
-    listHtml = `<div class="g-count-groups-wrap">${unplacedBlocksHtml}${cancelledBlockHtml}</div>${placedAccordionHtml}`;
+    listHtml = `<div class="guest-unified-frame"><div class="guest-unplaced-section"><div class="g-count-groups-wrap">${unplacedBlocksHtml}${cancelledBlockHtml}</div></div>${placedAccordionHtml}</div>`;
   }
 
   const isNamedShopOn = !state.menuCollapsed && state.markMode === "SHOP" && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId;
