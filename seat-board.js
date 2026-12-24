@@ -65,8 +65,8 @@ let _pendingScrollTarget = null;
         justify-content: center !important;
         gap: 4px !important;
         min-width: 0 !important;
-        min-height: 36px !important;
-        padding: 6px 10px !important;
+        min-height: 38px !important;
+        padding: 6px 6px !important;
         font-size: 15.5px !important;
         line-height: 1.1 !important;
         font-weight: 400 !important;
@@ -78,20 +78,21 @@ let _pendingScrollTarget = null;
         white-space: nowrap !important;
         box-sizing: border-box !important;
       }
-      /* 「設定」ボタン：戻る・進むとメニュー▲の間の隙間いっぱいに広がり、色・枠・フォントサイズ（15.5px）はメニューと統一 */
+      /* 「設定」ボタン：右半分（SEATの真上）に配置し、縁・背景なしでアイコンと文字を一回り拡大 */
       #staffHeaderBtns button[onclick*="setupModal"] {
-        flex: 1 1 auto !important;
+        flex: 2 1 0 !important;
         width: auto !important;
         min-width: 0 !important;
-        font-size: 15.5px !important;
-        background: rgba(15, 23, 42, 0.85) !important;
-        color: #e2e8f0 !important;
-        border: 1px solid rgba(148, 163, 184, 0.55) !important;
+        padding: 6px 8px !important;
+        font-size: 19px !important;
+        background: transparent !important;
+        color: #f1f5f9 !important;
+        border: none !important;
       }
-      /* 「戻る」「進む」ボタン：4ボタン横並びで同じ薄めのグレー枠・15.5pxに統一 */
+      /* 「戻る」「進む」ボタン：左半分（荷物の真上）に均等割り振り（枠線あり） */
       #undoBtn,
       #redoBtn {
-        flex: 0 0 auto !important;
+        flex: 1 1 0 !important;
         width: auto !important;
         font-size: 15.5px !important;
       }
