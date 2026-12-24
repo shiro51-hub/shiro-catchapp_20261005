@@ -387,11 +387,19 @@ function toggleMenuCollapse() {
 function toggleParsedSheetAccordion() {
   state.parsedSheetOpen = !state.parsedSheetOpen;
   save();
-  if (document.getElementById("guestListModal").classList.contains("open")) {
+  const modalEl = document.getElementById("guestListModal");
+  if (modalEl && modalEl.classList.contains("open")) {
     renderGuestListModal();
+    if (state.parsedSheetOpen) {
+      requestAnimationFrame(() => {
+        const sec = document.getElementById("parsedSheetSection");
+        if (sec && typeof sec.scrollIntoView === "function") {
+          sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }
   }
 }
-
 function togglePlacedGuestsAccordion() {
   state.placedGuestsOpen = !state.placedGuestsOpen;
   if (document.getElementById("guestListModal").classList.contains("open")) {
