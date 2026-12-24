@@ -35,7 +35,7 @@ function SettingsPanel({
     targetFish, setTargetFish, date, setToastMessage,
     onFactoryReset, records, setRecords,
     userApiKey, setUserApiKey, selectedAiModel, setSelectedAiModel,
-    gasBackupUrl, setGasBackupUrl
+    gasBackupUrl, setGasBackupUrl, onRestoreComplete
 }) {
     const [activeSettingsTab, setActiveSettingsTab] = React.useState('basic');
     const [isPointDropdownOpen, setIsPointDropdownOpen] = React.useState(false);
@@ -202,6 +202,7 @@ function SettingsPanel({
 
             localStorage.setItem('fishing_records', JSON.stringify(importedList));
             setRecords(importedList);
+            if (typeof onRestoreComplete === 'function') onRestoreComplete();
             setToastMessage(`復元完了！\n${importedList.length}件の釣果データをGoogleドライブから復元しました。`);
             setIsSettingsOpen(false);
         } catch (err) {
@@ -449,8 +450,9 @@ function SettingsPanel({
 
         localStorage.setItem('fishing_records', JSON.stringify(importedList));
         setRecords(importedList);
+        if (typeof onRestoreComplete === 'function') onRestoreComplete();
         setToastMessage(`復元完了：${importedList.length}件の釣果データを復元しました`);
-        setIsSettingsOpen(false);
+        setIsSettingsOpen(false)
         return true;
     };
 

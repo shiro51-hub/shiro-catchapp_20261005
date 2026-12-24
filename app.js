@@ -1222,6 +1222,7 @@ function App() {
     }, []);
 
     const [records, setRecords] = React.useState([]);
+    const [restoreVersion, setRestoreVersion] = React.useState(0);
     const [portSeatCount, setPortSeatCount] = React.useState(() => localStorage.getItem('port_seat_count') || '');
     const [starboardSeatCount, setStarboardSeatCount] = React.useState(() => localStorage.getItem('starboard_seat_count') || '');
 
@@ -1405,7 +1406,7 @@ function App() {
             setWindSpeed1(''); setWindSpeed2(''); setWaveHeight1(''); setWaveHeight2('');
             setDetailedMemo('');
         }
-    }, [date]);
+    }, [date, restoreVersion]);
 
     React.useEffect(() => {
         const pTotal = portSeats.reduce((sum, s) => sum + (s.isVisible !== false ? (parseInt(s.count) || 0) : 0), 0);
@@ -2432,6 +2433,10 @@ function App() {
                 aiModelList={window.AI_MODEL_LIST || []}
                 gasBackupUrl={gasBackupUrl}
                 setGasBackupUrl={setGasBackupUrl}
+                onRestoreComplete={() => {
+                    loadRecordsForPeriod(selectedPeriods);
+                    setRestoreVersion(v => v + 1);
+                }}
             />
 
             <AiInputWizardModal
