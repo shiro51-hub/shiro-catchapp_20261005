@@ -1386,43 +1386,7 @@ function renderGuestListModal() {
     ? `<div class="guest-edit-guide">✎ 編集中：内容を変更したい予約マスをタップしてください</div>`
     : "";
 
-  let multiShopAutoHtml = "";
-  if (cur.step === "seats") {
-    const frameSummary = getShopFrameSummary(cur);
-    const remMultiGroups = frameSummary
-      .filter(item => item.size >= 2 && item.remGroups > 0)
-      .reduce((acc, item) => acc + item.remGroups, 0);
-    const existingAutoBlocks = countAutoPlacedShopBlocks(cur);
-
-    if (existingAutoBlocks > 0) {
-      multiShopAutoHtml = `
-        <div class="shop-auto-actions-wrap" style="margin-top:12px; margin-bottom:4px;">
-          ${remMultiGroups > 0 ? `<button type="button" class="shop-auto-place-btn" onclick="triggerMultiShopAutoFromModal(false)"><span class="shop-auto-btn-main">複数枠を追加配置</span><span class="shop-auto-btn-sub">残り ${remMultiGroups}組 を空き席へ仮置き</span></button>` : ""}
-          <div class="shop-auto-actions-row">
-            <button type="button" class="shop-auto-place-btn is-recalc" onclick="triggerMultiShopAutoFromModal(true)">
-              <span class="shop-auto-btn-main">複数枠を再配置</span>
-              <span class="shop-auto-btn-sub">現在の空き状況で組み直し</span>
-            </button>
-            <button type="button" class="shop-auto-clear-btn" onclick="triggerClearAutoShopFromModal()">
-              <span class="shop-auto-btn-main">自動枠を解除</span>
-              <span class="shop-auto-btn-sub">${existingAutoBlocks}枠</span>
-            </button>
-          </div>
-        </div>
-      `;
-    } else {
-      multiShopAutoHtml = `
-        <div class="shop-auto-actions-wrap" style="margin-top:12px; margin-bottom:4px;">
-          <button type="button" class="shop-auto-place-btn" ${remMultiGroups === 0 ? "disabled" : ""} onclick="triggerMultiShopAutoFromModal(false)">
-            <span class="shop-auto-btn-main">複数枠を自動配置</span>
-            <span class="shop-auto-btn-sub">${remMultiGroups > 0 ? `残り ${remMultiGroups}組 を空き席へ仮置き` : "未確保の複数枠なし"}</span>
-          </button>
-        </div>
-      `;
-    }
-  }
-
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${seatHoldBtnHtml}</div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}${multiShopAutoHtml}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名${cancelledGuests.length > 0 ? `（×${cancelledGuests.length}組）` : ""}</div>${seatHoldBtnHtml}</div><div class="${actionRowCls}">${sortBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}`;
 }
 
 function renderFishTabsBar() {
