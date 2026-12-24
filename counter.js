@@ -94,10 +94,10 @@ const SeatInput = ({ side, seat, index, onSeatChange, onCountDelta, viewMode, on
 
 // タップ式カウンターカード（左舷は左下、右舷は右下にマイナスを逃がして中央を広くする版）
 const CounterCardTap = ({ side, seat, index, onCountDelta, onClear, totalSeats }) => {
+    const [flashType, setFlashType] = React.useState(null);
     const minH = (totalSeats > 0 && totalSeats <= 6) ? `max(7.5rem, calc((100dvh - 240px) / ${totalSeats}))` : '6.5rem';
     if (seat.isVisible === false) return <div className="rounded-lg border-2 border-dashed border-gray-200 dark:border-slate-500 bg-gray-50 dark:bg-slate-800/30 flex-1 flex items-center justify-center" style={{ minHeight: minH }}><span className="text-gray-300 font-black text-xl">{seat.id}</span></div>;
     
-    const [flashType, setFlashType] = React.useState(null);
     const isPort = side === 'port'; // 左舷判定
 
     const normalCardBg = isPort 
@@ -165,17 +165,16 @@ const CounterCardTap = ({ side, seat, index, onCountDelta, onClear, totalSeats }
 
 // スライド式カウンターカード（上下スクロール両立版）
 const CounterCardSlide = ({ side, seat, index, onCountDelta, totalSeats }) => {
-    const minH = (totalSeats > 0 && totalSeats <= 6) ? `max(7.5rem, calc((100dvh - 240px) / ${totalSeats}))` : '6.5rem';
-    if (seat.isVisible === false) return <div className="rounded-lg border-2 border-dashed border-gray-200 dark:border-slate-500 bg-gray-50 dark:bg-slate-800/30 flex-1 flex items-center justify-center" style={{ minHeight: minH }}><span className="text-gray-300 dark:text-slate-600 font-black text-xl">{seat.id}</span></div>;
-    
     const [startX, setStartX] = React.useState(0);
     const [startY, setStartY] = React.useState(0);
     const [curX, setCurX] = React.useState(0);
     const [isDragging, setIsDragging] = React.useState(false);
     const [isScrolling, setIsScrolling] = React.useState(false); // 縦スクロール中フラグ
     const [flashType, setFlashType] = React.useState(null);
+    const minH = (totalSeats > 0 && totalSeats <= 6) ? `max(7.5rem, calc((100dvh - 240px) / ${totalSeats}))` : '6.5rem';
+    if (seat.isVisible === false) return <div className="rounded-lg border-2 border-dashed border-gray-200 dark:border-slate-500 bg-gray-50 dark:bg-slate-800/30 flex-1 flex items-center justify-center" style={{ minHeight: minH }}><span className="text-gray-300 dark:text-slate-600 font-black text-xl">{seat.id}</span></div>;
+    
     const isPort = side === 'port';
-
     const handleStart = (cx, cy) => {
         setStartX(cx);
         setStartY(cy || 0);

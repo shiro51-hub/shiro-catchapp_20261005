@@ -480,10 +480,7 @@ function ShareImageModal({ record, onClose, setToastMessage }) {
 
 // 船長メモモーダル（31・27・25・智丸 4隻入力対応 ＆ 記録あり左寄せ・開閉ボタン拡大版）
 function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempMemo, onAutoSave, targetFish }) {
-    if (!showMemoModal) return null;
-
-    const textareaRef = React.useRef(null);
-    const fileInputRef = React.useRef(null);
+    const textareaRef = React.useRef(null);    const fileInputRef = React.useRef(null);
     const [history, setHistory] = React.useState([tempMemo || '']);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadProgress, setUploadProgress] = React.useState('');
@@ -1471,7 +1468,7 @@ function App() {
             return prev;
         });
     }, [
-        date, targetFish, sizeMin, sizeMax, point, waterTemp, waterDepth, tide, tideState,
+        date, targetFish, sizeMin, sizeMax, point, waterTemp, waterDepth, tide, tideState, moonAge,
         highTide1, highTide2, lowTide1, lowTide2, weather1, weather2, windDir1, windDir2,
         windSpeed1, windSpeed2, waveHeight1, waveHeight2, detailedMemo, portSeats, starboardSeats
     ]);
@@ -1576,12 +1573,11 @@ function App() {
     const handleAutoSaveMemo = (newText) => {
         const textToSave = typeof newText === 'string' ? newText : tempMemo;
         if (activeMemoRecordId) {
-            setRecords(prev => {
-                const next = prev.map(r => r.id === activeMemoRecordId ? { ...r, detailedMemo: textToSave } : r);
-                localStorage.setItem('fishing_records', JSON.stringify(next));
-                return next;
-            });
-            const target = records.find(r => r.id === activeMemoRecordId);
+            const allStored = getAllStoredRecords();
+            const updatedAll = allStored.map(r => r.id === activeMemoRecordId ? { ...r, detailedMemo: textToSave } : r);
+            localStorage.setItem('fishing_records', JSON.stringify(updatedAll));
+            setRecords(prev => prev.map(r => r.id === activeMemoRecordId ? { ...r, detailedMemo: textToSave } : r));
+            const target = updatedAll.find(r => r.id === activeMemoRecordId);
             if (target && target.date === date) {
                 setDetailedMemo(textToSave);
             }
@@ -1591,13 +1587,14 @@ function App() {
     };
 
     const updateAiInputForRecord = (recordId, field, value) => {
-        setRecords(prevRecords => {
-            const newRecords = prevRecords.map(r => 
-                r.id === recordId ? { ...r, [`aiInput_${field}`]: value } : r
-            );
-            localStorage.setItem('fishing_records', JSON.stringify(newRecords));
-            return newRecords;
-        });
+        const allStored = getAllStoredRecords();
+        const updatedAll = allStored.map(r =>
+            r.id === recordId ? { ...r, [`aiInput_${field}`]: value } : r
+        );
+        localStorage.setItem('fishing_records', JSON.stringify(updatedAll));
+        setRecords(prevRecords => prevRecords.map(r =>
+            r.id === recordId ? { ...r, [`aiInput_${field}`]: value } : r
+        ));
     };
 
     const getPatternPrompt = (id) => {
@@ -2493,14 +2490,16 @@ function App() {
                 setToastMessage={setToastMessage}
             />
 
-            <MemoModalWithTags
-                showMemoModal={showMemoModal}
-                setShowMemoModal={setShowMemoModal}
-                tempMemo={tempMemo}
-                setTempMemo={setTempMemo}
-                onAutoSave={handleAutoSaveMemo}
-                targetFish={memoTargetFish}
-            />
+            {showMemoModal && (
+                <MemoModalWithTags
+                    showMemoModal={showMemoModal}
+                    setShowMemoModal={setShowMemoModal}
+                    tempMemo={tempMemo}
+                    setTempMemo={setTempMemo}
+                    onAutoSave={handleAutoSaveMemo}
+                    targetFish={memoTargetFish}
+                />
+            )}
 
             {/* ヘッダー */}
             <div 
