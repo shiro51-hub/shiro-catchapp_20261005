@@ -497,6 +497,11 @@ let _pendingScrollTarget = null;
         border-color: #fca5a5 !important;
         color: #fee2e2 !important;
       }
+      .sel-fixed-btn.is-confirm {
+        background: rgba(6, 95, 70, 0.92) !important;
+        border-color: #6ee7b7 !important;
+        color: #ecfdf5 !important;
+      }
 
      /* 船首シルエット外枠（全体表示・個別表示 共通：中央1/3フラット＋左右斜め切り落とし角丸） */
       #main .ov-card.has-boat-bow,
@@ -7151,6 +7156,38 @@ function removeSelectedBagSeats(singleOnly) {
   });
 }
 
+function confirmSelectedHolderShopSeats() {
+  if (!state.selId) return;
+  const curSlot = getCur();
+  const g = getActiveGuests(curSlot).find(x => String(x.id) === String(state.selId));
+  if (!g) { clearSel(); return; }
+  const targets = [];
+  (curSlot.boats || []).forEach((bObj, bi) => ["leftSeats", "rightSeats"].forEach(sKey => {
+    (bObj[sKey] || []).forEach((seatObj, si) => {
+      if (isShopSeat(seatObj) && String(seatObj.holderId) === String(g.id)) targets.push({ bi, sk: sKey, si });
+    });
+  }));
+  if (targets.length === 0) { clearSel(); return; }
+  showCustomConfirm(`${g.name} 様の ● SEAT（${targets.length}席分）をまとめて本席確定していいですか？`, () => {
+    pushUndo(`${g.name}様の ● SEAT ${targets.length}席を一括確定`);
+    targets.forEach(t => {
+      curSlot.boats[t.bi][t.sk][t.si] = {
+        type: "ASSIGNED",
+        guestId: String(g.id),
+        name: g.name,
+        count: Number(g.count),
+        note: g.note,
+        autoAssigned: false
+      };
+    });
+    selectGuestForSeatAssignment(null);
+    resetShopModeState();
+    save();
+    render();
+    toast(`${g.name} 様の席（${targets.length}席）をまとめて確定しました`);
+  });
+}
+
 function syncSelectionFixedTopBanner() {
   if (typeof document === "undefined") return;
   const cur = getCur();
@@ -7215,12 +7252,15 @@ function syncSelectionFixedTopBanner() {
         ? `1席ずつタップ（現在 ${assignedNow}/${selG.count}名・再タップで1席取消）`
         : "移動先の空席・枠をタップ（同じ席を再タップで解除）";
     }
+    const confirmBtn = (!state.menuCollapsed && isShopMode && shopNow > 0)
+      ? `<button type="button" class="sel-fixed-btn is-confirm" onclick="confirmSelectedHolderShopSeats()">本席確定</button>`
+      : "";
     const dangerBtn = (!state.menuCollapsed && isShopMode && shopNow > 0)
       ? `<button type="button" class="sel-fixed-btn is-danger" onclick="clearSelectedHolderShopMarks()">SEATを外す</button>`
       : ((!state.menuCollapsed && !isShopMode && assignedNow > 0)
           ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedGuestSeats()">席から外す</button>`
           : "");
-    btnsHtml = `${dangerBtn}<button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
+    btnsHtml = `${confirmBtn}${dangerBtn}<button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
     if (Number(selG.count) >= 2 && state.markMode !== "BAG") {
       extraHtml = buildSplitSwitchHtml();
     }
