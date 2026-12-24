@@ -4487,8 +4487,36 @@ function removeExcessShopBlocksBySize(size) {
   toast(`余分な ${targetSize}名枠（${toRemove.length}枠）の ● SEAT を解除しました`);
 }
 
+let _autoPlaceHistory = [];
+
+function captureAutoPlacedPattern(slot) {
+  const blocks = getPlacedShopBlocks(slot).filter(blk => blk.autoPlaced && blk.indices && blk.indices.length > 0);
+  if (blocks.length === 0) return null;
+  const exactKeys = new Set();
+  const sideKeys = new Set();
+  const boatKeys = new Set();
+  const sigParts = [];
+  blocks.forEach(blk => {
+    const st = Math.min(...blk.indices);
+    const sz = blk.actualLen;
+    exactKeys.add(`${blk.bIdx}:${blk.sk}:${st}:${sz}`);
+    sideKeys.add(`${blk.bIdx}:${blk.sk}:${sz}`);
+    boatKeys.add(`${blk.bIdx}:${sz}`);
+    sigParts.push(`${blk.bIdx}:${blk.sk}:${st}:${sz}`);
+  });
+  return {
+    sig: sigParts.sort().join("|"),
+    exactKeys,
+    sideKeys,
+    boatKeys
+  };
+}
+
 // 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン（人数が多い順＋分断ゼロの全組組み合わせ探索）
-function computeMultiShopPlacementOnSlot(targetSlot) {
+function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
+  const avoidPatterns = Array.isArray(options.avoidPatterns) ? options.avoidPatterns : [];
+  const avoidExactSigs = options.avoidExactSigs instanceof Set ? options.avoidExactSigs : new Set();
+
   clearAutoPlacedShopBlocksInSlot(targetSlot);
   purgeBrokenManualShopBlocksInSlot(targetSlot);
 
@@ -4503,7 +4531,7 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
   });
 
   if (sizesToPlace.length === 0) {
-    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [] };
+    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [], cycledReset: false };
   }
 
   const singleItem = frameSummary.find(item => item.size === 1);
@@ -4529,12 +4557,17 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     return true;
   };
 
-  // 空き区間がぴったりハマる（余分な1席の虫食いを残さない）ほど高評価にする候補生成
-  const getOrderedCandidatesForSize = (boatsArr, sz) => {
+  // 空き区間がぴったりハマる＋船ごとの均等バランス＋別パターン優先で候補生成
+  const getOrderedCandidatesForSize = (boatsArr, sz, useAvoidPenalty = true) => {
     const candidates = [];
     boatsArr.forEach((b, bIdx) => {
       const rank = getBoatPriorityRank(b.name);
       const easyBoat = isEasyBoardingBoat(b.name);
+      const boatTotal = (b.leftSeats ? b.leftSeats.length : 0) + (b.rightSeats ? b.rightSeats.length : 0);
+      const boatUsed = (b.leftSeats ? b.leftSeats.filter(c => c !== null).length : 0)
+        + (b.rightSeats ? b.rightSeats.filter(c => c !== null).length : 0);
+      const boatOccRatio = boatTotal > 0 ? (boatUsed / boatTotal) : 1;
+
       ["leftSeats", "rightSeats"].forEach(sk => {
         const arr = b[sk];
         const len = arr.length;
@@ -4563,8 +4596,18 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
           if (touchesOodomo) score += 80000;
           score += rank * 12000;
           if (easyBoat) score += 1500;
-          score += occRatio * 800;
+          score += boatOccRatio * 6000;
+          score += occRatio * 2200;
           score += touchesMiyoshi ? 0 : (st * 15);
+
+          if (useAvoidPenalty && avoidPatterns.length > 0) {
+            avoidPatterns.forEach((pat, pIdx) => {
+              const isLatest = pIdx === avoidPatterns.length - 1;
+              if (pat.exactKeys.has(`${bIdx}:${sk}:${st}:${sz}`)) score += isLatest ? 4800 : 2200;
+              else if (pat.sideKeys.has(`${bIdx}:${sk}:${sz}`)) score += isLatest ? 3000 : 1200;
+              else if (pat.boatKeys.has(`${bIdx}:${sz}`)) score += isLatest ? 1600 : 600;
+            });
+          }
 
           candidates.push({ bIdx, sk, st, sz, score });
         }
@@ -4585,8 +4628,10 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     return empty;
   };
 
+  const makePlanSig = (plan) => plan.map(c => `${c.bIdx}:${c.sk}:${c.st}:${c.sz}`).sort().join("|");
+
   // 人数が多い順のリスト（groupSizes）全員を、1組も分断せずに連続席へ収められるか探索
-  const solveAllContinuous = (boatsBase, groupSizes, enforceSingleReserve) => {
+  const solveAllContinuous = (boatsBase, groupSizes, enforceSingleReserve, enforceAvoidSigs) => {
     const workBoats = JSON.parse(JSON.stringify(boatsBase));
     const chosenPlan = [];
     let nodesVisited = 0;
@@ -4597,22 +4642,17 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
         if (enforceSingleReserve && effectiveSingleReserve > 0) {
           if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
         }
+        if (enforceAvoidSigs && avoidExactSigs.size > 0) {
+          if (avoidExactSigs.has(makePlanSig(chosenPlan))) return false;
+        }
         return true;
       }
       if (++nodesVisited > MAX_NODES) return false;
 
       const sz = groupSizes[idx];
-      const cands = getOrderedCandidatesForSize(workBoats, sz);
-
-      // 同じサイズの連続探索では、前の組より後ろ（または別舷）の候補のみ試して重複計算を防ぐ
-      const prev = (idx > 0 && groupSizes[idx - 1] === sz) ? chosenPlan[idx - 1] : null;
+      const cands = getOrderedCandidatesForSize(workBoats, sz, enforceAvoidSigs);
 
       for (const c of cands) {
-        if (prev) {
-          if (c.bIdx < prev.bIdx) continue;
-          if (c.bIdx === prev.bIdx && c.sk < prev.sk) continue;
-          if (c.bIdx === prev.bIdx && c.sk === prev.sk && c.st <= prev.st) continue;
-        }
         if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
           if (countEmptyOn3132(workBoats) - sz < effectiveSingleReserve) continue;
         }
@@ -4632,10 +4672,18 @@ function computeMultiShopPlacementOnSlot(targetSlot) {
     return null;
   };
 
-  // ① 全組を分断ゼロ＋1名様用31/32号船余白ありで探索 → ② ダメなら31/32号船余白制限を外して全組分断ゼロ探索
-  let fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, true);
+  // ① 別パターン優先＋1名様余白あり → ② 別パターン優先＋余白制限なし → ③ 全案一周時は履歴リセットして再探索
+  let cycledReset = false;
+  let fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, true, true);
   if (!fullPlan) {
-    fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, false);
+    fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, false, true);
+  }
+  if (!fullPlan && avoidExactSigs.size > 0) {
+    cycledReset = true;
+    fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, true, false);
+    if (!fullPlan) {
+      fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, false, false);
+    }
   }
 
   if (fullPlan) {
@@ -6034,21 +6082,39 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     );
     return;
   }
+  const nextAvoidPatterns = isRecalc ? [..._autoPlaceHistory] : [];
+  if (isRecalc) {
+    const curPat = captureAutoPlacedPattern(curSlot);
+    if (curPat && !nextAvoidPatterns.some(p => p.sig === curPat.sig)) {
+      nextAvoidPatterns.push(curPat);
+      if (nextAvoidPatterns.length > 8) nextAvoidPatterns.shift();
+    }
+  }
+  const avoidOptions = {
+    avoidPatterns: nextAvoidPatterns,
+    avoidExactSigs: new Set(nextAvoidPatterns.map(p => p.sig))
+  };
+
   // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
   const previewSim = JSON.parse(JSON.stringify(simSlot));
-  const previewRes = computeMultiShopPlacementOnSlot(previewSim);
+  const previewRes = computeMultiShopPlacementOnSlot(previewSim, avoidOptions);
   const splitWarningText = previewRes.splitNotices.length > 0
     ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
     : "";
 
   const confirmMsg = isRecalc
-    ? `自動配置した枠をリセットし、最新の空き状況で再度割り振りしますか？${splitWarningText}`
+    ? `現在とは別の配置パターンで再度割り振りしますか？${splitWarningText}`
     : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
 
  showCustomConfirm(confirmMsg, () => {
-    pushUndo(isRecalc ? "複数枠の再度割り振り" : `複数枠（${sizesToPlace.length}組）の自動配置`);
+    pushUndo(isRecalc ? "複数枠の別パターン再配置" : `複数枠（${sizesToPlace.length}組）の自動配置`);
 
-    const res = computeMultiShopPlacementOnSlot(curSlot);
+    const res = computeMultiShopPlacementOnSlot(curSlot, avoidOptions);
+    if (isRecalc) {
+      _autoPlaceHistory = res.cycledReset ? [] : nextAvoidPatterns;
+    } else {
+      _autoPlaceHistory = [];
+    }
 
     resetShopModeState();
     save();
@@ -6058,9 +6124,11 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
       toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
     } else if (res.splitNotices.length > 0) {
       toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
+    } else if (isRecalc && res.cycledReset) {
+      toast(`別パターンを一周したため最初の配置に戻しました（${res.placedCount}組）`);
     } else {
       toast(isRecalc
-        ? `複数枠 ${res.placedCount}組を再度割り振りしました`
+        ? `別パターンに再配置しました（${res.placedCount}組）`
         : `複数枠 ${res.placedCount}組を自動配置しました`);
     }
   });
@@ -6075,6 +6143,7 @@ function clearAutoPlacedShopBlocks() {
   showCustomConfirm(`自動配置した枠（${existingAutoCount}枠）をすべて解除しますか？`, () => {
     pushUndo(`自動配置枠（${existingAutoCount}枠）の解除`);
     clearAutoPlacedShopBlocksInSlot(curSlot);
+    _autoPlaceHistory = [];
     state.shopSlotSize = null;
     state.activeShopDraftBlockId = null;
     state.selShopBlockId = null;
