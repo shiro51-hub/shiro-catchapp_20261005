@@ -766,18 +766,18 @@ function selectGuestFromModal(id) {
     render();
     if (state.selId && gObj) {
       window.scrollTo({ top: 0, behavior: "smooth" });
-      toast(`${gObj.name}様(${gObj.count}名)を選択：○の空席をタップしてください`);
     }
     return;
   }
 
   state.selShopBlockId = null;
+  state.selBagTarget = null;
   state.shopSlotSize = null;
   state.activeShopDraftBlockId = null;
   if (String(state.selId) === targetId && !state.markMode) { state.selId = null; state.customSplitMode = false; }
   else {
     state.selId = targetId;
-    const g = getActiveGuests(cur).find(x => String(x.id) === targetId);
+    const g = getActiveGuests(cur).find(x => String(x.id) === String(targetId));
     const curAssigned = g ? countAssignedSeatsForGuest(g.id) : 0;
     const curShop = g ? countShopSeatsForGuest(g.id) : 0;
     if (state.markMode === "SHOP") {
@@ -789,11 +789,6 @@ function selectGuestFromModal(id) {
   closeModal("guestListModal"); render();
   if (state.selId) {
     window.scrollTo({ top: 0, behavior: "smooth" });
-    const g = getActiveGuests(cur).find(x => String(x.id) === String(state.selId));
-    if (g) {
-      if (state.markMode) toast(`${state.markMode === "BAG" ? "■ 荷物" : "● SEAT"}（${g.name}様 ${g.count}名）を付ける席をタップしてください`);
-      else toast(`${g.name}様(${g.count}名)を選択：空席または「配置済みの人数枠」をタップしてください`);
-    }
   }
 }
 
