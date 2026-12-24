@@ -480,8 +480,8 @@ function ShareImageModal({ record, onClose, setToastMessage }) {
 
 // 船長メモモーダル（31・27・25・智丸 4隻入力対応 ＆ 記録あり左寄せ・開閉ボタン拡大版）
 function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempMemo, onAutoSave, targetFish }) {
-    const textareaRef = React.useRef(null);    const fileInputRef = React.useRef(null);
-    const [history, setHistory] = React.useState([tempMemo || '']);
+    const textareaRef = React.useRef(null);
+    const fileInputRef = React.useRef(null);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadProgress, setUploadProgress] = React.useState('');
     const [uploadError, setUploadError] = React.useState('');
@@ -512,14 +512,8 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
     const [pointLogText, setPointLogText] = React.useState(() => parsePointLog(tempMemo));
     const [isPointLogOpen, setIsPointLogOpen] = React.useState(false);
 
-    const updateTextAndSave = (nextText, recordHistory = true) => {
+    const updateTextAndSave = (nextText) => {
         setTempMemo(nextText);
-        if (recordHistory) {
-            setHistory(prev => {
-                const next = [...prev, nextText];
-                return next.slice(-20);
-            });
-        }
         if (typeof onAutoSave === 'function') {
             onAutoSave(nextText);
         }
@@ -838,7 +832,7 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
                                                 type="text"
                                                 list="companion-boat-numbers"
                                                 autoComplete="new-password"
-                                                name={`companion_boat_no_${idx}_${Date.now()}`}
+                                                name={`companion_boat_no_${idx}`}
                                                 placeholder="船"
                                                 value={b.boatNo}
                                                 onChange={(e) => handleBoatFieldChange(idx, 'boatNo', e.target.value)}
@@ -854,7 +848,7 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
                                                 type="text"
                                                 inputMode="numeric"
                                                 autoComplete="new-password"
-                                                name={`companion_min_${idx}_${Date.now()}`}
+                                                name={`companion_min_${idx}`}
                                                 placeholder="スソ"
                                                 value={b.min}
                                                 onChange={(e) => handleBoatFieldChange(idx, 'min', e.target.value)}
@@ -865,7 +859,7 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
                                                 type="text"
                                                 inputMode="numeric"
                                                 autoComplete="new-password"
-                                                name={`companion_max_${idx}_${Date.now()}`}
+                                                name={`companion_max_${idx}`}
                                                 placeholder="トップ"
                                                 value={b.max}
                                                 onChange={(e) => handleBoatFieldChange(idx, 'max', e.target.value)}
@@ -881,7 +875,7 @@ function MemoModalWithTags({ showMemoModal, setShowMemoModal, tempMemo, setTempM
                                                 autoComplete="new-password"
                                                 autoCorrect="off"
                                                 spellCheck={false}
-                                                name={`companion_top_angler_${idx}_${Date.now()}`}
+                                                name={`companion_top_angler_${idx}`}
                                                 placeholder="名前"
                                                 value={b.top}
                                                 onChange={(e) => handleBoatFieldChange(idx, 'top', e.target.value)}
@@ -1234,7 +1228,6 @@ function App() {
     const [portSeats, setPortSeats] = React.useState(() => getInitialSeats(portSeatCount));
     const [starboardSeats, setStarboardSeats] = React.useState(() => getInitialSeats(starboardSeatCount));
 
-    const [historyPeriod, setHistoryPeriod] = React.useState('3m');
     const [selectedPeriods, setSelectedPeriods] = React.useState(['3m']);
     const [isPeriodModalOpen, setIsPeriodModalOpen] = React.useState(false);
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -2430,7 +2423,6 @@ function App() {
                 setUserApiKey={setUserApiKey}
                 selectedAiModel={selectedAiModel}
                 setSelectedAiModel={setSelectedAiModel}
-                aiModelList={window.AI_MODEL_LIST || []}
                 gasBackupUrl={gasBackupUrl}
                 setGasBackupUrl={setGasBackupUrl}
                 onRestoreComplete={() => {
