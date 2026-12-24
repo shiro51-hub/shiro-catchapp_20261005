@@ -1297,7 +1297,7 @@ let _pendingScrollTarget = null;
         border-radius: 10px !important;
         background: #1e293b !important;
         color: #f8fafc !important;
-        border: 1.5px solid rgba(241, 245, 249, 0.85) !important;
+        border: 1.5px solid #64748b !important;
         text-align: center !important;
         white-space: nowrap !important;
         cursor: pointer !important;

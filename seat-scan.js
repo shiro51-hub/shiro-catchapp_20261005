@@ -1054,24 +1054,25 @@ function ensureGuestCardGradientStyles() {
     }
     #guestListModalBody .placed-accordion-trigger {
       width: 100% !important;
+      min-height: 54px !important;
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
-      gap: 8px !important;
-      padding: 10px 12px !important;
+      gap: 10px !important;
+      padding: 13px 13px !important;
       background: transparent !important;
       border: none !important;
       color: #94a3b8 !important;
-      font-size: 16.5px !important;
+      font-size: 18.5px !important;
       font-weight: 400 !important;
       text-align: left !important;
       cursor: pointer !important;
     }
     #guestListModalBody .placed-accordion-badge {
       flex-shrink: 0 !important;
-      padding: 3px 10px !important;
+      padding: 6px 14px !important;
       border-radius: 999px !important;
-      font-size: 13.5px !important;
+      font-size: 15.5px !important;
       font-weight: 400 !important;
       color: #cbd5e1 !important;
       background: rgba(51, 65, 85, 0.65) !important;
