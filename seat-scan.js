@@ -1269,12 +1269,22 @@ function ensureGuestCardGradientStyles() {
       color: #cbd5e1 !important;
     }
 
-    /* タイトル行＋2段目キャンセル表示 */
+    /* タイトル行（左：人数＆cancel、右：コンパクトな2段並べ替えボタン） */
     #guestListModalBody .gs-head {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: flex-start !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+    #guestListModalBody .gs-head-left {
       display: flex !important;
       flex-direction: column !important;
       align-items: flex-start !important;
       gap: 2px !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
     }
     #guestListModalBody .gs-title {
       white-space: nowrap !important;
@@ -1288,19 +1298,48 @@ function ensureGuestCardGradientStyles() {
       line-height: 1.2 !important;
       white-space: nowrap !important;
     }
+    #guestListModalBody .gs-head .ym-sort-tri-btn {
+      flex: 0 0 auto !important;
+      width: 44px !important;
+      min-width: 44px !important;
+      max-width: 44px !important;
+      height: 36px !important;
+      min-height: 36px !important;
+      padding: 2px 0 !important;
+      border-radius: 8px !important;
+      display: inline-flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 2px !important;
+      line-height: 1 !important;
+    }
+    #guestListModalBody .gs-head .ym-sort-ico {
+      font-size: 11px !important;
+      line-height: 1 !important;
+    }
+    #guestListModalBody .gs-head .ym-sort-lbl {
+      font-size: 10px !important;
+      font-weight: 400 !important;
+      line-height: 1 !important;
+      color: #cbd5e1 !important;
+      letter-spacing: 0.02em !important;
+    }
 
-    /* 4ボタン横並び＆角丸四角の SEAT ボタン（文字ギリギリ幅） */
+    /* 下段3ボタン均等（SEAT・追加・編集を1:1:1） */
     #guestListModalBody .gs-action-row {
       display: flex !important;
       align-items: stretch !important;
       gap: 6px !important;
     }
-    #guestListModalBody .gs-action-row .ym-seat-hold-btn {
-      flex: 0 0 auto !important;
+    #guestListModalBody .gs-action-row > button {
+      flex: 1 1 0 !important;
       width: auto !important;
       min-width: 0 !important;
+    }
+    #guestListModalBody .gs-action-row .ym-seat-hold-btn {
       height: auto !important;
-      padding: 0 9px !important;
+      padding: 0 6px !important;
       border-radius: 10px !important;
       display: inline-flex !important;
       align-items: center !important;
@@ -1434,7 +1473,7 @@ function renderGuestListModal() {
     ? `<button type="button" class="ym-seat-hold-btn ${isNamedShopOn ? "is-on" : ""} ${isSeatDisabled ? "is-disabled" : ""}" aria-pressed="${isNamedShopOn}" aria-disabled="${isSeatDisabled}" onclick="toggleNamedSeatHoldMode()"><span class="ym-seat-dot" aria-hidden="true"></span><span>SEAT</span></button>`
     : "";
 
-  const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()">${isAsc ? "▼" : "▲"}</button>`;
+  const sortBtnHtml = `<button type="button" class="gs-uniform-btn ym-sort-tri-btn" aria-label="${isAsc ? '少ない順（現在▼）' : '多い順（現在▲）'}" onclick="toggleSortOrder()"><span class="ym-sort-ico">${isAsc ? "▼" : "▲"}</span><span class="ym-sort-lbl">並び</span></button>`;
   const addBtnHtml = `<button type="button" class="gs-uniform-btn" onclick="openAddModalForFish('${cur.fish}')">＋ 追加</button>`;
   const editToggleBtnHtml = `<button type="button" class="gs-uniform-btn ${state.guestEditMode ? 'is-active-edit' : ''}" onclick="toggleGuestEditMode()">${state.guestEditMode ? "✎ 編集中" : "✎ 編集"}</button>`;
   const actionRowCls = "gs-action-row";
@@ -1444,7 +1483,7 @@ function renderGuestListModal() {
 
   const cancelCnt = cancelledGuests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
   const cancelSubHtml = cancelledGuests.length > 0 ? `<div class="gs-cancel-sub">cancel ${cancelCnt}名</div>` : "";
-  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名</div>${cancelSubHtml}</div><div class="${actionRowCls}">${sortBtnHtml}${seatHoldBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}`;
+  body.innerHTML = `<div class="gs-top-action"><div class="gs-head"><div class="gs-head-left"><div class="gs-title" style="font-weight:400;">未配置 ${unpCnt}名/${unplaced.length}組 ・ 計${totCnt}名</div>${cancelSubHtml}</div>${sortBtnHtml}</div><div class="${actionRowCls}">${seatHoldBtnHtml}${addBtnHtml}${editToggleBtnHtml}</div></div>${editGuideHtml}${listHtml}${buildParsedSheetAccordionHtml()}`;
 }
 
 function renderFishTabsBar() {
