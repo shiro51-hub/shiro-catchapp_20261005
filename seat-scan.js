@@ -1300,26 +1300,26 @@ function ensureGuestCardGradientStyles() {
     }
     #guestListModalBody .gs-head .ym-sort-tri-btn {
       flex: 0 0 auto !important;
-      width: 44px !important;
-      min-width: 44px !important;
-      max-width: 44px !important;
-      height: 36px !important;
-      min-height: 36px !important;
-      padding: 2px 0 !important;
-      border-radius: 8px !important;
+      width: 52px !important;
+      min-width: 52px !important;
+      max-width: 52px !important;
+      height: 42px !important;
+      min-height: 42px !important;
+      padding: 3px 0 !important;
+      border-radius: 9px !important;
       display: inline-flex !important;
       flex-direction: column !important;
       align-items: center !important;
       justify-content: center !important;
-      gap: 2px !important;
+      gap: 3px !important;
       line-height: 1 !important;
     }
     #guestListModalBody .gs-head .ym-sort-ico {
-      font-size: 11px !important;
+      font-size: 13px !important;
       line-height: 1 !important;
     }
     #guestListModalBody .gs-head .ym-sort-lbl {
-      font-size: 10px !important;
+      font-size: 12px !important;
       font-weight: 400 !important;
       line-height: 1 !important;
       color: #cbd5e1 !important;
