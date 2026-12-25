@@ -2486,6 +2486,7 @@ let _pendingScrollTarget = null;
         z-index: 2 !important;
         margin-bottom: -2px !important;
         padding-bottom: 8px !important;
+        font-size: 18px !important;
         background: #0f172a !important;
         color: #ffffff !important;
         border-color: rgba(148, 163, 184, 0.45) !important;
