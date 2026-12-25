@@ -1355,6 +1355,16 @@ function ensureGuestCardGradientStyles() {
       gap: 5px !important;
       white-space: nowrap !important;
     }
+    #guestListModalBody .gs-action-row .ym-seat-hold-btn.is-on {
+      border-color: #facc15 !important;
+      color: #fef08a !important;
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.55), inset 0 0 6px rgba(250, 204, 21, 0.18) !important;
+    }
+    #guestListModalBody .gs-action-row .ym-seat-hold-btn.is-on .ym-seat-dot {
+      background: #facc15 !important;
+      border-color: #facc15 !important;
+      box-shadow: 0 0 6px rgba(250, 204, 21, 0.85) !important;
+    }
     #guestListModalBody .gs-action-row .ym-seat-hold-btn.is-disabled {
       opacity: 0.4 !important;
       filter: grayscale(0.6) !important;
