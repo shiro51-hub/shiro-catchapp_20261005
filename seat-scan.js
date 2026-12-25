@@ -404,6 +404,14 @@ function togglePlacedGuestsAccordion() {
   state.placedGuestsOpen = !state.placedGuestsOpen;
   if (document.getElementById("guestListModal").classList.contains("open")) {
     renderGuestListModal();
+    if (state.placedGuestsOpen) {
+      requestAnimationFrame(() => {
+        const sec = document.getElementById("placedGuestsSection");
+        if (sec && typeof sec.scrollIntoView === "function") {
+          sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }
   }
 }
 function toggleGuestListModal() {
@@ -1072,7 +1080,7 @@ function ensureGuestCardGradientStyles() {
       padding: 13px 13px !important;
       background: transparent !important;
       border: none !important;
-      color: #94a3b8 !important;
+      color: #bae6fd !important;
       font-size: 18.5px !important;
       font-weight: 400 !important;
       text-align: left !important;
@@ -1099,7 +1107,7 @@ function ensureGuestCardGradientStyles() {
       border-color: rgba(71, 85, 105, 0.65) !important;
     }
     #guestListModalBody .placed-accordion-body .g-card-2col.done .g-name-txt {
-      color: #94a3b8 !important;
+      color: #cbd5e1 !important;
     }
     #guestListModalBody .placed-accordion-edit-wrap {
       margin-bottom: 8px !important;
@@ -1455,7 +1463,7 @@ function renderGuestListModal() {
       const placedInnerHtml = isPlacedOpen
         ? `<div class="placed-accordion-body">${placedEditBtnHtml}${placedEditGuideHtml}<div class="g-count-groups-wrap">${buildCountGroupedHtml(sortedPlaced)}</div></div>`
         : "";
-      placedAccordionHtml = `<div class="placed-guests-accordion"><button type="button" class="placed-accordion-trigger" onclick="togglePlacedGuestsAccordion()"><span>座席確定済（${placedList.length}組・${placedPeopleTotal}名）</span><span class="placed-accordion-badge">${placedArrow}</span></button>${placedInnerHtml}</div>`;
+      placedAccordionHtml = `<div class="placed-guests-accordion" id="placedGuestsSection"><button type="button" class="placed-accordion-trigger" onclick="togglePlacedGuestsAccordion()"><span>座席確定済（${placedList.length}組・${placedPeopleTotal}名）</span><span class="placed-accordion-badge">${placedArrow}</span></button>${placedInnerHtml}</div>`;
     }
 
     let cancelledBlockHtml = "";
