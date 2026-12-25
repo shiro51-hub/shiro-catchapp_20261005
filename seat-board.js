@@ -455,41 +455,46 @@ let _pendingScrollTarget = null;
       }
       .sel-fixed-row {
         display: flex !important;
-        align-items: center !important;
-        justify-content: space-between !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
         gap: 8px !important;
+        width: 100% !important;
       }
       .sel-fixed-info {
+        width: 100% !important;
         min-width: 0 !important;
-        flex: 1 1 auto !important;
       }
       .sel-fixed-title {
         font-size: 17.5px !important;
         font-weight: 400 !important;
         color: #ffffff !important;
-        line-height: 1.25 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
+        line-height: 1.3 !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        word-break: break-word !important;
       }
       .sel-fixed-sub {
-        font-size: 12.5px !important;
+        font-size: 13.5px !important;
         color: #dbeafe !important;
-        line-height: 1.25 !important;
+        line-height: 1.35 !important;
         margin-top: 2px !important;
       }
       .sel-fixed-btns {
         display: flex !important;
-        align-items: center !important;
+        align-items: stretch !important;
         gap: 6px !important;
-        flex-shrink: 0 !important;
+        width: 100% !important;
       }
       .sel-fixed-btn {
-        padding: 7px 11px !important;
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 8px 6px !important;
         border-radius: 9px !important;
         font-size: 14.5px !important;
         font-weight: 400 !important;
         white-space: nowrap !important;
+        text-align: center !important;
         background: rgba(15, 23, 42, 0.72) !important;
         color: #ffffff !important;
         border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
