@@ -2452,56 +2452,75 @@ let _pendingScrollTarget = null;
       body.has-bottom-bar #fishTabs {
         display: none !important;
       }
+      .mid-status-wrap {
+        margin: 0 0 10px !important;
+      }
+      .mid-fish-tabs-row {
+        display: flex !important;
+        align-items: flex-end !important;
+        gap: 5px !important;
+        position: relative !important;
+        z-index: 2 !important;
+        margin-bottom: -1.5px !important;
+      }
+      .mid-fish-tab {
+        min-width: 108px !important;
+        padding: 7px 16px 6px !important;
+        border-radius: 11px 11px 0 0 !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        background: rgba(15, 23, 42, 0.52) !important;
+        color: #94a3b8 !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+        border-bottom: none !important;
+        cursor: pointer !important;
+        box-shadow: none !important;
+      }
+      .mid-fish-tab.is-single {
+        cursor: default !important;
+      }
+      .mid-fish-tab.active {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        border-color: rgba(148, 163, 184, 0.45) !important;
+        border-bottom: 2px solid #0f172a !important;
+        padding-bottom: 7px !important;
+      }
       .mid-status-card {
+        position: relative !important;
+        z-index: 1 !important;
         display: flex !important;
         flex-direction: column !important;
-        gap: 8px !important;
-        margin: 0 0 10px !important;
+        gap: 6px !important;
+        margin: 0 !important;
         padding: 10px 12px !important;
-        border-radius: 13px !important;
-        background: rgba(15, 23, 42, 0.92) !important;
+        border-radius: 0 13px 13px 13px !important;
+        background: #0f172a !important;
         border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
         box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45) !important;
       }
-      .mid-status-card.is-short {
-        background: rgba(127, 29, 29, 0.48) !important;
+      .mid-status-wrap.is-short .mid-fish-tab.active {
+        background: #45141a !important;
         border-color: #f87171 !important;
+        border-bottom-color: #45141a !important;
+      }
+      .mid-status-card.is-short {
+        background: #45141a !important;
+        border-color: #f87171 !important;
+      }
+      .mid-status-wrap.is-exact .mid-fish-tab.active {
+        border-color: rgba(52, 211, 153, 0.6) !important;
       }
       .mid-status-card.is-exact {
         border-color: rgba(52, 211, 153, 0.6) !important;
       }
-      .mid-status-top {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 8px !important;
-        flex-wrap: wrap !important;
-      }
-      .mid-fish-pills {
-        display: flex !important;
-        align-items: center !important;
-        gap: 6px !important;
-        flex-wrap: wrap !important;
-      }
-      .mid-fish-pill {
-        padding: 4px 11px !important;
-        border-radius: 999px !important;
-        font-size: 16.5px !important;
-        font-weight: 400 !important;
-        background: #1e293b !important;
-        color: #cbd5e1 !important;
-        border: 1px solid #475569 !important;
-        cursor: pointer !important;
-      }
-      .mid-fish-pill.active {
-        background: #1d4ed8 !important;
-        color: #ffffff !important;
-        border-color: #93c5fd !important;
-      }
-      .mid-boats-sub {
-        font-size: 14px !important;
-        color: #94a3b8 !important;
-        white-space: nowrap !important;
+      .mid-status-wrap.is-all-done .mid-fish-tab.active {
+        background: #064e3b !important;
+        border: 2px solid #34d399 !important;
+        border-bottom: 2px solid #064e3b !important;
       }
       .mid-status-bottom {
         display: flex !important;
@@ -2509,8 +2528,8 @@ let _pendingScrollTarget = null;
         justify-content: center !important;
         flex-wrap: wrap !important;
         gap: 6px !important;
-        padding-top: 6px !important;
-        border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+        padding-top: 0 !important;
+        border-top: none !important;
         font-size: 14.5px !important;
         font-weight: 400 !important;
         color: #cbd5e1 !important;
@@ -9320,23 +9339,25 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   let midStatusCardHtml = "";
   if (!state.menuCollapsed) {
-    const fishPillsHtml = state.fishList.length > 1
-      ? state.fishList.map(f => {
-          const isAct = f === state.activeFish;
-          return `<button type="button" class="mid-fish-pill ${isAct ? "active" : ""}" onclick="switchFish('${f}')">${f}</button>`;
-        }).join("")
-      : `<span style="font-size:18px;font-weight:400;color:#ffffff;">${cur.fish}</span>`;
+    const isSingleFish = state.fishList.length <= 1;
+    const fishTabsHtml = state.fishList.map(f => {
+      const isAct = f === state.activeFish;
+      if (isSingleFish) {
+        return `<span class="mid-fish-tab active is-single">${f}</span>`;
+      }
+      return `<button type="button" class="mid-fish-tab ${isAct ? "active" : ""}" onclick="switchFish('${f}')">${f}</button>`;
+    }).join("");
 
     midStatusCardHtml = `
-      <div class="mid-status-card ${meterCls}">
-        <div class="mid-status-top">
-          <div class="mid-fish-pills">${fishPillsHtml}</div>
+      <div class="mid-status-wrap ${meterCls}">
+        <div class="mid-fish-tabs-row">${fishTabsHtml}</div>
+        <div class="mid-status-card ${meterCls}">
+          <div class="mid-status-bottom">
+            <span>予約<span class="mid-status-num">${deficitInfo.totalGuests}</span>名<span class="mid-status-sep">／</span>設定<span class="mid-status-num">${deficitInfo.totalSeats}</span>席<span class="mid-status-sep">／</span>${adjInlineText}</span>
+          </div>
+          <div class="mid-empty-detail-bar">${emptyDetailText}</div>
+          ${topAutoActionBarHtml}
         </div>
-        <div class="mid-status-bottom">
-          <span>予約<span class="mid-status-num">${deficitInfo.totalGuests}</span>名<span class="mid-status-sep">／</span>設定<span class="mid-status-num">${deficitInfo.totalSeats}</span>席<span class="mid-status-sep">／</span>${adjInlineText}</span>
-        </div>
-        <div class="mid-empty-detail-bar">${emptyDetailText}</div>
-        ${topAutoActionBarHtml}
       </div>
     `;
   }
