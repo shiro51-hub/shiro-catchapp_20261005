@@ -2459,11 +2459,11 @@ let _pendingScrollTarget = null;
         display: flex !important;
         align-items: flex-end !important;
         gap: 5px !important;
-        position: relative !important;
-        z-index: 2 !important;
-        margin-bottom: -1.5px !important;
+        margin-bottom: 0 !important;
       }
       .mid-fish-tab {
+        position: relative !important;
+        z-index: 0 !important;
         min-width: 108px !important;
         padding: 7px 16px 6px !important;
         border-radius: 11px 11px 0 0 !important;
@@ -2483,11 +2483,13 @@ let _pendingScrollTarget = null;
         cursor: default !important;
       }
       .mid-fish-tab.active {
+        z-index: 2 !important;
+        margin-bottom: -2px !important;
+        padding-bottom: 8px !important;
         background: #0f172a !important;
         color: #ffffff !important;
         border-color: rgba(148, 163, 184, 0.45) !important;
-        border-bottom: 2px solid #0f172a !important;
-        padding-bottom: 7px !important;
+        border-bottom: none !important;
       }
       .mid-status-card {
         position: relative !important;
@@ -2505,7 +2507,7 @@ let _pendingScrollTarget = null;
       .mid-status-wrap.is-short .mid-fish-tab.active {
         background: #45141a !important;
         border-color: #f87171 !important;
-        border-bottom-color: #45141a !important;
+        border-bottom: none !important;
       }
       .mid-status-card.is-short {
         background: #45141a !important;
@@ -2513,6 +2515,7 @@ let _pendingScrollTarget = null;
       }
       .mid-status-wrap.is-exact .mid-fish-tab.active {
         border-color: rgba(52, 211, 153, 0.6) !important;
+        border-bottom: none !important;
       }
       .mid-status-card.is-exact {
         border-color: rgba(52, 211, 153, 0.6) !important;
@@ -2520,7 +2523,7 @@ let _pendingScrollTarget = null;
       .mid-status-wrap.is-all-done .mid-fish-tab.active {
         background: #064e3b !important;
         border: 2px solid #34d399 !important;
-        border-bottom: 2px solid #064e3b !important;
+        border-bottom: none !important;
       }
       .mid-status-bottom {
         display: flex !important;
