@@ -2505,37 +2505,64 @@ let _pendingScrollTarget = null;
       }
       .mid-status-bottom {
         display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
+        align-items: baseline !important;
+        justify-content: center !important;
+        flex-wrap: wrap !important;
         gap: 6px !important;
         padding-top: 6px !important;
         border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
-        font-size: 16px !important;
+        font-size: 14.5px !important;
         font-weight: 400 !important;
-        color: #f8fafc !important;
+        color: #cbd5e1 !important;
+        text-align: center !important;
         white-space: nowrap !important;
       }
+      .mid-status-num {
+        font-size: 21px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+        font-variant-numeric: tabular-nums !important;
+        margin: 0 1px 0 3px !important;
+      }
+      .mid-status-num.is-short-num {
+        color: #fecaca !important;
+      }
+      .mid-status-sep {
+        color: #64748b !important;
+        margin: 0 2px !important;
+      }
       .mid-empty-detail-bar {
-        padding: 6px 11px !important;
+        padding: 2px 4px !important;
         border-radius: 10px !important;
         font-size: 15px !important;
         font-weight: 400 !important;
         line-height: 1.4 !important;
         text-align: center !important;
-        background: rgba(56, 189, 248, 0.16) !important;
-        color: #7dd3fc !important;
-        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+        background: transparent !important;
+        color: #cbd5e1 !important;
+        border: none !important;
         word-break: break-word !important;
       }
+      .mid-empty-num {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        color: #ffffff !important;
+        font-variant-numeric: tabular-nums !important;
+        margin: 0 1px 0 3px !important;
+      }
       .mid-status-card.is-short .mid-empty-detail-bar {
+        padding: 6px 11px !important;
         background: rgba(239, 68, 68, 0.26) !important;
         color: #fecaca !important;
-        border-color: rgba(248, 113, 113, 0.72) !important;
+        border: 1px solid rgba(248, 113, 113, 0.72) !important;
       }
-.mid-status-card.is-exact .mid-empty-detail-bar {
-        background: rgba(16, 185, 129, 0.18) !important;
-        color: #6ee7b7 !important;
-        border-color: rgba(52, 211, 153, 0.5) !important;
+      .mid-status-card.is-short .mid-empty-num {
+        color: #fecaca !important;
+      }
+      .mid-status-card.is-exact .mid-empty-detail-bar {
+        background: transparent !important;
+        color: #cbd5e1 !important;
+        border: none !important;
       }
       .mid-status-card.is-all-done {
         background: linear-gradient(180deg, rgba(6, 78, 59, 0.92) 0%, rgba(6, 54, 44, 0.96) 100%) !important;
@@ -2543,6 +2570,7 @@ let _pendingScrollTarget = null;
         box-shadow: 0 0 14px rgba(52, 211, 153, 0.32) !important;
       }
       .mid-status-card.is-all-done .mid-empty-detail-bar {
+        padding: 6px 11px !important;
         background: rgba(16, 185, 129, 0.28) !important;
         color: #ecfdf5 !important;
         border: 1.5px solid #6ee7b7 !important;
@@ -9222,17 +9250,20 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     ? "is-short"
     : (isAllConfirmedReady ? "is-all-done" : (deficitInfo.adjSeats === 0 ? "is-exact" : ""));
   const adjInlineText = deficitInfo.isShort
-    ? `<span style="color:#fecaca;">⚠ 不足 ${deficitInfo.shortSeats}席</span>`
-    : (deficitInfo.adjSeats === 0 ? "調整用 0席" : `調整用 +${deficitInfo.adjSeats}席`);
+    ? `<span style="color:#fecaca;">⚠ 不足<span class="mid-status-num is-short-num">${deficitInfo.shortSeats}</span>席</span>`
+    : (deficitInfo.adjSeats === 0
+      ? `調整用<span class="mid-status-num">0</span>席`
+      : `調整用<span class="mid-status-num">+${deficitInfo.adjSeats}</span>席`);
 
   const topFrameSummary = getShopFrameSummary(cur);
   const unheldItems = topFrameSummary
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
 
+  const emptyCntHtml = `<span class="mid-empty-num">${meterCapBreakdown.emptySeats}</span>`;
   let emptyDetailText = "";
   if (deficitInfo.isShort) {
-    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（先に「座席 ＋ / −」で席を増やしてください）`;
+    emptyDetailText = `空席${emptyCntHtml}席（先に「座席 ＋ / −」で席を増やしてください）`;
   } else if (isAllConfirmedReady) {
     emptyDetailText = meterCapBreakdown.emptySeats > 0
       ? `✓ 全員確定済み（出船OK） ／ 調整用空席 ${meterCapBreakdown.emptySeats}席`
@@ -9241,15 +9272,15 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const hasMultiUnheld = unheldItems.some(item => item.size >= 2);
     if (hasMultiUnheld) {
       const breakdownStr = unheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
-      emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（未確保：${breakdownStr}）`;
+      emptyDetailText = `空席${emptyCntHtml}席（未確保：${breakdownStr}）`;
     } else {
       const singleRemCnt = unheldItems[0].remGroups;
-      emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（未配置 1名様 ${singleRemCnt}名）`;
+      emptyDetailText = `空席${emptyCntHtml}席（未配置 1名様 ${singleRemCnt}名）`;
     }
   } else if (meterCapBreakdown.emptySeats > 0) {
-    emptyDetailText = `空席合計：${meterCapBreakdown.emptySeats}席（すべて調整用）`;
+    emptyDetailText = `空席${emptyCntHtml}席（すべて調整用）`;
   } else {
-    emptyDetailText = `空席合計：0席（すべて確定・仮置き済）`;
+    emptyDetailText = `空席<span class="mid-empty-num">0</span>席（すべて確定・仮置き済）`;
   }
 
   let topAutoActionBarHtml = "";
@@ -9289,7 +9320,6 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   let midStatusCardHtml = "";
   if (!state.menuCollapsed) {
-    const boatNamesSummary = cur.boats.map(b => b.name.replace("船", "")).join("・");
     const fishPillsHtml = state.fishList.length > 1
       ? state.fishList.map(f => {
           const isAct = f === state.activeFish;
@@ -9301,10 +9331,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       <div class="mid-status-card ${meterCls}">
         <div class="mid-status-top">
           <div class="mid-fish-pills">${fishPillsHtml}</div>
-          <span class="mid-boats-sub">${boatNamesSummary}</span>
         </div>
         <div class="mid-status-bottom">
-          <span>予約 ${deficitInfo.totalGuests}名 ／ 設定 ${deficitInfo.totalSeats}席 ／ ${adjInlineText}</span>
+          <span>予約<span class="mid-status-num">${deficitInfo.totalGuests}</span>名<span class="mid-status-sep">／</span>設定<span class="mid-status-num">${deficitInfo.totalSeats}</span>席<span class="mid-status-sep">／</span>${adjInlineText}</span>
         </div>
         <div class="mid-empty-detail-bar">${emptyDetailText}</div>
         ${topAutoActionBarHtml}
