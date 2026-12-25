@@ -78,12 +78,13 @@ let _pendingScrollTarget = null;
         white-space: nowrap !important;
         box-sizing: border-box !important;
       }
-      /* 「設定」ボタン：右半分（SEATの真上）に配置し、縁・背景なしでアイコンと文字を一回り拡大 */
+      /* 「設定」ボタン：右半分（SEATの真上）に配置し、縁・背景なしで右寄せ（カレンダーの下あたり）＋文字拡大 */
       #staffHeaderBtns button[onclick*="setupModal"] {
         flex: 2 1 0 !important;
+        justify-content: flex-end !important;
         width: auto !important;
         min-width: 0 !important;
-        padding: 6px 8px !important;
+        padding: 6px 10px 6px 8px !important;
         font-size: 19px !important;
         background: transparent !important;
         color: #f1f5f9 !important;
