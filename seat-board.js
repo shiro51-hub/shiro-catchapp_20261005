@@ -7409,13 +7409,15 @@ function clearSel() {
   state.swapSource = null;
   state.detailToolsOpen = false;
   render();
-}function setView(v) {
+}
+function setView(v) {
   const cur = getCur();
   cur.view = v;
   state.detailToolsOpen = false;
   state.seatEditMode = false;
   state.seatSwapMode = false;
   state.swapSource = null;
+  _pendingScrollTarget = "boatTabs";
   render();
 }function insertSeatAt(bIdx, sk, index) {
   const cur = getCur(), b = cur.boats[bIdx];
@@ -9462,8 +9464,11 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   } else if (scrollTarget === "boatTabs") {
     const tabsEl = main.querySelector(".seats-integrated-boat-tabs");
     if (tabsEl) {
+      const headerEl = document.querySelector("header");
+      const headerOffset = headerEl ? (headerEl.offsetHeight + 6) : 6;
       const bannerEl = document.getElementById("bagFixedTopBanner");
-      const offsetTop = bannerEl ? (bannerEl.offsetHeight + 12) : 6;
+      const bannerOffset = bannerEl ? (bannerEl.offsetHeight + 12) : 0;
+      const offsetTop = Math.max(headerOffset, bannerOffset);
       const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - offsetTop);
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
