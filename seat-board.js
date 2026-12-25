@@ -2540,7 +2540,7 @@ let _pendingScrollTarget = null;
         white-space: nowrap !important;
       }
       .mid-status-num {
-        font-size: 21px !important;
+        font-size: 19px !important;
         font-weight: 400 !important;
         color: #ffffff !important;
         font-variant-numeric: tabular-nums !important;
