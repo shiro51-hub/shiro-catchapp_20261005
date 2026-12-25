@@ -9103,7 +9103,7 @@ function render() {
 let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'active' : ''}" onclick="setView('overview')"><span class="tab-ship-label">全体</span><span class="tab-emp-label">${cur.boats.length}隻</span></button>`;
   cur.boats.forEach(b => {
     const emp = b.leftSeats.filter(x => !x).length + b.rightSeats.filter(x => !x).length, code = getBoatCode(b.name);
-    tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${b.name}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空${emp}</span></button>`;
+    tabsHtml += `<button type="button" class="tab ${code ? `t-${code}` : ""} ${cur.view === b.name ? 'active' : ''}" onclick="setView('${b.name}')"><span class="tab-ship-label">${b.name}</span><span class="tab-emp-label">空席 ${emp}</span></button>`;
   });
   const oldTopBoatTabs = document.getElementById("boatTabs");
   if (oldTopBoatTabs) oldTopBoatTabs.innerHTML = "";
