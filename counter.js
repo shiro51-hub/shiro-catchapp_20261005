@@ -307,75 +307,92 @@ const CounterKeypadCard = ({ side, seat, index, onSeatChange, totalSeats }) => {
         </div>
     );
 };
-// 毎日の月齢（0.0〜29.5日）に合わせて満月ベースを自動で欠けさせるコンポーネント
-const DynamicMoon = ({ age, size = 46 }) => {
+// 毎日の月齢（0.0〜29.5日）に合わせて moon.png にリアルな影を重ねるコンポーネント
+const DynamicMoon = ({ age, size = 54 }) => {
     const a = Math.max(0, Math.min(29.53, Number(age) || 0));
-    const phase = a / 29.53; // 0.0 〜 1.0
+    const phase = a / 29.53; // 0.0(新月) 〜 0.5(満月) 〜 1.0(新月)
+    const r = 46;
+
+    // 球体の満ち欠けを正確に再現するコサイン計算
+    const rX = r * Math.abs(Math.cos(phase * 2 * Math.PI));
+    const isNew = phase < 0.02 || phase > 0.98;
+    const isFull = Math.abs(phase - 0.5) < 0.02;
 
     let pathD = "";
-    if (phase === 0 || phase >= 0.98) {
-        pathD = "M 50 4 A 46 46 0 1 1 50 96 A 46 46 0 1 1 50 4 Z";
+    if (isFull) {
+        pathD = `M 50 ${50 - r} A ${r} ${r} 0 1 1 50 ${50 + r} A ${r} ${r} 0 1 1 50 ${50 - r} Z`;
     } else if (phase < 0.5) {
-        const rX = 46 * Math.abs(1 - 4 * phase);
+        // 新月→満月（右側が光る）
         const sweep = phase < 0.25 ? 0 : 1;
-        pathD = `M 50 4 A 46 46 0 0 1 50 96 A ${rX} 46 0 0 ${sweep} 50 4 Z`;
+        pathD = `M 50 ${50 - r} A ${r} ${r} 0 0 1 50 ${50 + r} A ${rX} ${r} 0 0 ${sweep} 50 ${50 - r} Z`;
     } else {
-        const rX = 46 * Math.abs(1 - 4 * (phase - 0.5));
+        // 満月→新月（左側が光る）
         const sweep = phase < 0.75 ? 1 : 0;
-        pathD = `M 50 4 A ${rX} 46 0 0 ${sweep} 50 96 A 46 46 0 0 1 50 4 Z`;
+        pathD = `M 50 ${50 - r} A ${rX} ${r} 0 0 ${sweep} 50 ${50 + r} A ${r} ${r} 0 0 1 50 ${50 - r} Z`;
     }
 
-    const isNew = phase < 0.03 || phase > 0.97;
-
     return (
-        <svg width={size} height={size} viewBox="0 0 100 100" className="inline-block align-middle select-none drop-shadow-[0_1px_3px_rgba(245,158,11,0.3)] shrink-0">
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 100 100"
+            className="inline-block align-middle select-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.28)] shrink-0"
+        >
             <defs>
+                {/* 月をきれいな正円に切り抜くクリップ */}
+                <clipPath id="moon-circle-clip">
+                    <circle cx="50" cy="50" r={r} />
+                </clipPath>
+
+                {/* 境界をわずかにぼかして自然な影にするマスク */}
+                <filter id="moon-edge-blur" x="-10%" y="-10%" width="120%" height="120%">
+                    <feGaussianBlur stdDeviation="1.4" />
+                </filter>
                 <mask id="moon-light-mask">
                     <rect x="0" y="0" width="100" height="100" fill="#000" />
-                    <path d={pathD} fill="#fff" />
+                    <path d={pathD} fill="#fff" filter="url(#moon-edge-blur)" />
                 </mask>
-                <radialGradient id="moon-glow" cx="50%" cy="50%" r="50%" fx="40%" fy="40%">
-                    <stop offset="0%" stopColor="#fffcee" />
-                    <stop offset="35%" stopColor="#fdf1a9" />
-                    <stop offset="70%" stopColor="#f7cd55" />
-                    <stop offset="92%" stopColor="#e2a129" />
-                    <stop offset="100%" stopColor="#c57c15" />
-                </radialGradient>
-                <filter id="moon-texture" x="0%" y="0%" width="100%" height="100%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
-                    <feDiffuseLighting in="noise" lightingColor="#f7cd55" surfaceScale="2" result="light">
-                        <feDistantLight azimuth="45" elevation="60" />
-                    </feDiffuseLighting>
-                    <feBlend mode="multiply" in="SourceGraphic" in2="light" />
-                </filter>
             </defs>
 
-            {/* 暗い影の部分 */}
-            <circle cx="50" cy="50" r="46" fill="#1e293b" stroke="#334155" strokeWidth="1" opacity="0.4" />
+            {/* 1. 影のベース（暗い夜空色＋うっすら見える地球照の月模様） */}
+            <g clipPath="url(#moon-circle-clip)">
+                <circle cx="50" cy="50" r={r} fill="#0f172a" />
+                <image
+                    href="moon.png"
+                    x="-6"
+                    y="-6"
+                    width="112"
+                    height="112"
+                    preserveAspectRatio="xMidYMid slice"
+                    opacity="0.18"
+                />
+            </g>
 
-            {/* 光っている部分（満月ベースを月齢で切り抜き） */}
+            {/* 2. 光っている部分（moon.png を月齢のカーブで切り抜き） */}
             {!isNew && (
-                <g mask="url(#moon-light-mask)">
-                    <circle cx="50" cy="50" r="46" fill="url(#moon-glow)" />
-                    <path d="M 32 30 Q 25 38 28 48 Q 32 55 42 50 Q 52 42 45 32 Z" fill="#b07d1a" opacity="0.22" />
-                    <path d="M 52 24 Q 65 26 62 38 Q 55 45 48 38 Z" fill="#b07d1a" opacity="0.25" />
-                    <path d="M 38 52 Q 28 62 36 72 Q 52 75 48 60 Z" fill="#b07d1a" opacity="0.22" />
-                    <path d="M 55 50 Q 68 55 62 68 Q 48 72 52 58 Z" fill="#b07d1a" opacity="0.20" />
-                    <path d="M 35 18 Q 42 16 48 22 Q 40 28 35 22 Z" fill="#b07d1a" opacity="0.18" />
-                    <circle cx="50" cy="78" r="3.5" fill="#fffef0" opacity="0.85" />
-                    <circle cx="50" cy="78" r="1.2" fill="#d9941a" opacity="0.6" />
-                    <circle cx="34" cy="45" r="2.5" fill="#fffdf0" opacity="0.6" />
-                    <circle cx="65" cy="42" r="2.2" fill="#fffdf0" opacity="0.6" />
-                    <circle cx="42" cy="28" r="1.8" fill="#fffdf0" opacity="0.5" />
-                    <circle cx="58" cy="65" r="2.0" fill="#fffdf0" opacity="0.6" />
-                    <circle cx="50" cy="50" r="46" fill="#fff" opacity="0.05" filter="url(#moon-texture)" />
-                    <circle cx="50" cy="50" r="46" stroke="#fff9d0" strokeWidth="1.5" fill="none" opacity="0.6" />
+                <g clipPath="url(#moon-circle-clip)">
+                    <image
+                        href="moon.png"
+                        x="-6"
+                        y="-6"
+                        width="112"
+                        height="112"
+                        preserveAspectRatio="xMidYMid slice"
+                        mask={isFull ? undefined : "url(#moon-light-mask)"}
+                    />
                 </g>
             )}
 
-            {isNew && (
-                <circle cx="50" cy="50" r="46" stroke="#fef08a" strokeWidth="1" strokeDasharray="3,3" fill="none" opacity="0.3" />
-            )}
+            {/* 3. うっすら輪郭線（ライトモードでも新月・欠け側が見失われないように） */}
+            <circle
+                cx="50"
+                cy="50"
+                r={r}
+                fill="none"
+                stroke="#94a3b8"
+                strokeWidth="0.8"
+                opacity={isNew ? "0.45" : "0.25"}
+            />
         </svg>
     );
 };
