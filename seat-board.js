@@ -4570,6 +4570,24 @@ function captureAutoPlacedPattern(slot) {
   };
 }
 
+// 人数配列（[3, 3, 2] や ["3名組", "3名組"]）を「3人組 × 2・2人組」形式にまとめる
+function formatGroupSizeSummary(items) {
+  if (!Array.isArray(items) || items.length === 0) return "";
+  const counts = new Map();
+  items.forEach(item => {
+    const m = String(item).match(/\d+/);
+    const sz = m ? Number(m[0]) : 0;
+    if (sz > 0) counts.set(sz, (counts.get(sz) || 0) + 1);
+  });
+  return Array.from(counts.entries())
+    .sort((a, b) => b[0] - a[0])
+    .map(([sz, cnt]) => {
+      const label = sz === 1 ? "1名様" : `${sz}人組`;
+      return cnt > 1 ? `${label} × ${cnt}` : label;
+    })
+    .join("・");
+}
+
 // 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン
 // 原則：確定客・名前付きSEAT・手動SEAT・荷物は絶対に上書き・消去せず、純粋な空席（null）のみを使用する
 function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
@@ -6158,8 +6176,9 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   const splitWarningText = previewRes.splitNotices.length > 0
     ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
     : "";
-  const bagAssumedText = (previewRes.bagAssumedSizes && previewRes.bagAssumedSizes.length > 0)
-    ? `\n※連続した荷物に「${previewRes.bagAssumedSizes.join("・")}」が含まれる前提で、残りを純粋な空席へ配置します（荷物の席は上書きしません）\n`
+  const bagAssumedLabel = formatGroupSizeSummary(previewRes.bagAssumedSizes);
+  const bagAssumedText = bagAssumedLabel
+    ? `\n※連続した荷物に「${bagAssumedLabel}」が含まれる前提で、残りを純粋な空席へ配置します（荷物の席は上書きしません）\n`
     : "";
 
   const confirmMsg = isRecalc
@@ -6183,9 +6202,9 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     if (res.safetyAborted) {
       toast("安全チェックにより自動配置を中止しました（既存の座席・荷物は保護されています）", "alert");
     } else if (!res.ok) {
-      toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`, "alert");
+      toast(`${res.placedCount}組を配置しました（未配置：${formatGroupSizeSummary(res.unplacedSizes)}）`, "alert");
     } else if (res.bagAssumedSizes && res.bagAssumedSizes.length > 0) {
-      toast(`連続荷物に「${res.bagAssumedSizes.join("・")}」を見込み、残り ${res.placedCount}組を純粋な空席へ配置しました`);
+      toast(`連続荷物に「${formatGroupSizeSummary(res.bagAssumedSizes)}」を見込み、残り ${res.placedCount}組を純粋な空席へ配置しました`);
     } else if (res.splitNotices.length > 0) {
       toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
     } else if (isRecalc && res.cycledReset) {
@@ -9295,28 +9314,28 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   const unheldItems = topFrameSummary
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
+  const multiUnheldItems = unheldItems.filter(item => item.size >= 2);
+  const singleUnheldItem = unheldItems.find(item => item.size === 1);
+  const singleUnheldCount = singleUnheldItem ? singleUnheldItem.remGroups : 0;
 
   const emptyCntHtml = `<span class="mid-empty-num">${meterCapBreakdown.emptySeats}</span>`;
   let emptyDetailText = "";
   if (deficitInfo.isShort) {
-    emptyDetailText = `空席${emptyCntHtml}席（先に「座席 ＋ / −」で席を増やしてください）`;
+    emptyDetailText = `フリー席${emptyCntHtml}席（先に「座席 ＋ / −」で席を増やしてください）`;
   } else if (isAllConfirmedReady) {
     emptyDetailText = meterCapBreakdown.emptySeats > 0
       ? `✓ 全員確定済み（出船OK） ／ 調整用空席 ${meterCapBreakdown.emptySeats}席`
       : `✓ 全員確定済み（出船OK）`;
-  } else if (unheldItems.length > 0) {
-    const hasMultiUnheld = unheldItems.some(item => item.size >= 2);
-    if (hasMultiUnheld) {
-      const breakdownStr = unheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
-      emptyDetailText = `空席${emptyCntHtml}席（未確保：${breakdownStr}）`;
-    } else {
-      const singleRemCnt = unheldItems[0].remGroups;
-      emptyDetailText = `空席${emptyCntHtml}席（未配置 1名様 ${singleRemCnt}名）`;
-    }
+  } else if (multiUnheldItems.length > 0) {
+    const singleNote = singleUnheldCount > 0 ? `（未配置 1名様 ${singleUnheldCount}名）` : "";
+    const multiText = multiUnheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
+    emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>`;
+  } else if (singleUnheldCount > 0) {
+    emptyDetailText = `1名様用空席${emptyCntHtml}席（未配置 1名様 ${singleUnheldCount}名）`;
   } else if (meterCapBreakdown.emptySeats > 0) {
-    emptyDetailText = `空席${emptyCntHtml}席（すべて調整用）`;
+    emptyDetailText = `フリー席${emptyCntHtml}席（すべて調整用）`;
   } else {
-    emptyDetailText = `空席<span class="mid-empty-num">0</span>席（すべて確定・仮置き済）`;
+    emptyDetailText = `フリー席<span class="mid-empty-num">0</span>席（すべて確定・仮置き済）`;
   }
 
   let topAutoActionBarHtml = "";
