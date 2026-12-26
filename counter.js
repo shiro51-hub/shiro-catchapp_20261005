@@ -307,9 +307,81 @@ const CounterKeypadCard = ({ side, seat, index, onSeatChange, totalSeats }) => {
         </div>
     );
 };
+// 毎日の月齢（0.0〜29.5日）に合わせて満月ベースを自動で欠けさせるコンポーネント
+const DynamicMoon = ({ age, size = 46 }) => {
+    const a = Math.max(0, Math.min(29.53, Number(age) || 0));
+    const phase = a / 29.53; // 0.0 〜 1.0
+
+    let pathD = "";
+    if (phase === 0 || phase >= 0.98) {
+        pathD = "M 50 4 A 46 46 0 1 1 50 96 A 46 46 0 1 1 50 4 Z";
+    } else if (phase < 0.5) {
+        const rX = 46 * Math.abs(1 - 4 * phase);
+        const sweep = phase < 0.25 ? 0 : 1;
+        pathD = `M 50 4 A 46 46 0 0 1 50 96 A ${rX} 46 0 0 ${sweep} 50 4 Z`;
+    } else {
+        const rX = 46 * Math.abs(1 - 4 * (phase - 0.5));
+        const sweep = phase < 0.75 ? 1 : 0;
+        pathD = `M 50 4 A ${rX} 46 0 0 ${sweep} 50 96 A 46 46 0 0 1 50 4 Z`;
+    }
+
+    const isNew = phase < 0.03 || phase > 0.97;
+
+    return (
+        <svg width={size} height={size} viewBox="0 0 100 100" className="inline-block align-middle select-none drop-shadow-[0_1px_3px_rgba(245,158,11,0.3)] shrink-0">
+            <defs>
+                <mask id="moon-light-mask">
+                    <rect x="0" y="0" width="100" height="100" fill="#000" />
+                    <path d={pathD} fill="#fff" />
+                </mask>
+                <radialGradient id="moon-glow" cx="50%" cy="50%" r="50%" fx="40%" fy="40%">
+                    <stop offset="0%" stopColor="#fffcee" />
+                    <stop offset="35%" stopColor="#fdf1a9" />
+                    <stop offset="70%" stopColor="#f7cd55" />
+                    <stop offset="92%" stopColor="#e2a129" />
+                    <stop offset="100%" stopColor="#c57c15" />
+                </radialGradient>
+                <filter id="moon-texture" x="0%" y="0%" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+                    <feDiffuseLighting in="noise" lightingColor="#f7cd55" surfaceScale="2" result="light">
+                        <feDistantLight azimuth="45" elevation="60" />
+                    </feDiffuseLighting>
+                    <feBlend mode="multiply" in="SourceGraphic" in2="light" />
+                </filter>
+            </defs>
+
+            {/* 暗い影の部分 */}
+            <circle cx="50" cy="50" r="46" fill="#1e293b" stroke="#334155" strokeWidth="1" opacity="0.4" />
+
+            {/* 光っている部分（満月ベースを月齢で切り抜き） */}
+            {!isNew && (
+                <g mask="url(#moon-light-mask)">
+                    <circle cx="50" cy="50" r="46" fill="url(#moon-glow)" />
+                    <path d="M 32 30 Q 25 38 28 48 Q 32 55 42 50 Q 52 42 45 32 Z" fill="#b07d1a" opacity="0.22" />
+                    <path d="M 52 24 Q 65 26 62 38 Q 55 45 48 38 Z" fill="#b07d1a" opacity="0.25" />
+                    <path d="M 38 52 Q 28 62 36 72 Q 52 75 48 60 Z" fill="#b07d1a" opacity="0.22" />
+                    <path d="M 55 50 Q 68 55 62 68 Q 48 72 52 58 Z" fill="#b07d1a" opacity="0.20" />
+                    <path d="M 35 18 Q 42 16 48 22 Q 40 28 35 22 Z" fill="#b07d1a" opacity="0.18" />
+                    <circle cx="50" cy="78" r="3.5" fill="#fffef0" opacity="0.85" />
+                    <circle cx="50" cy="78" r="1.2" fill="#d9941a" opacity="0.6" />
+                    <circle cx="34" cy="45" r="2.5" fill="#fffdf0" opacity="0.6" />
+                    <circle cx="65" cy="42" r="2.2" fill="#fffdf0" opacity="0.6" />
+                    <circle cx="42" cy="28" r="1.8" fill="#fffdf0" opacity="0.5" />
+                    <circle cx="58" cy="65" r="2.0" fill="#fffdf0" opacity="0.6" />
+                    <circle cx="50" cy="50" r="46" fill="#fff" opacity="0.05" filter="url(#moon-texture)" />
+                    <circle cx="50" cy="50" r="46" stroke="#fff9d0" strokeWidth="1.5" fill="none" opacity="0.6" />
+                </g>
+            )}
+
+            {isNew && (
+                <circle cx="50" cy="50" r="46" stroke="#fef08a" strokeWidth="1" strokeDasharray="3,3" fill="none" opacity="0.3" />
+            )}
+        </svg>
+    );
+};
+
 const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTide1, lowTide2 }) => {
     const [now, setNow] = React.useState(new Date());
-
     React.useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 10000);
         return () => clearInterval(timer);
@@ -457,10 +529,8 @@ const TideAlertBanner = ({ date, tideState, moonAge, highTide1, highTide2, lowTi
             {moonInfo && (
                 <div className="flex flex-col items-center justify-between self-stretch shrink-0 min-w-[68px] pl-2 ml-1 border-l border-sky-300/60 dark:border-slate-700/80 select-none">
                     {/* 上部：マスいっぱいの二回り大きい月イラスト */}
-                    <div className="flex-1 flex items-center justify-center">
-                        <span className="text-4xl sm:text-5xl leading-none filter drop-shadow-xs">
-                            {moonInfo.icon}
-                        </span>
+                    <div className="flex-1 flex items-center justify-center py-0.5">
+                        <DynamicMoon age={moonAge} size={46} />
                     </div>
 
                     {/* 最下部スレスレ：和名 ＋ 月齢（1行まとめ） */}
