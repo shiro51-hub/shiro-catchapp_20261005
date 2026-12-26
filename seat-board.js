@@ -4570,13 +4570,53 @@ function captureAutoPlacedPattern(slot) {
   };
 }
 
-// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン（人数が多い順＋分断ゼロの全組組み合わせ探索）
+// 任意の slot クローン上で複数枠（2名以上）を自動再計算する共通エンジン
+// 原則：確定客・名前付きSEAT・手動SEAT・荷物は絶対に上書き・消去せず、純粋な空席（null）のみを使用する
 function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
   const avoidPatterns = Array.isArray(options.avoidPatterns) ? options.avoidPatterns : [];
   const avoidExactSigs = options.avoidExactSigs instanceof Set ? options.avoidExactSigs : new Set();
 
   clearAutoPlacedShopBlocksInSlot(targetSlot);
-  purgeBrokenManualShopBlocksInSlot(targetSlot);
+
+  // 保護対象（確定客・名前付きSEAT・手動SEAT・荷物）の事前スナップショット（最終検問用）
+  const baseBoatsSnapshot = JSON.parse(JSON.stringify(targetSlot.boats || []));
+  const protectedCellsBefore = [];
+  baseBoatsSnapshot.forEach((b, bIdx) => {
+    ["leftSeats", "rightSeats"].forEach(sk => {
+      (b[sk] || []).forEach((c, idx) => {
+        if (c !== null) {
+          protectedCellsBefore.push({ bIdx, sk, idx, json: JSON.stringify(c) });
+        }
+      });
+    });
+  });
+
+  // 反映直前の最終検問（安全ゲート）：保護対象の改変・二重配置・枠数超過を100%ブロック
+  const verifyAndCommitBoats = (candidateBoats, expectedMaxBlocks) => {
+    for (const p of protectedCellsBefore) {
+      const afterCell = candidateBoats[p.bIdx] && candidateBoats[p.bIdx][p.sk]
+        ? candidateBoats[p.bIdx][p.sk][p.idx]
+        : undefined;
+      if (!afterCell || JSON.stringify(afterCell) !== p.json) {
+        return false;
+      }
+    }
+    const autoBlockIds = new Set();
+    candidateBoats.forEach(b => {
+      ["leftSeats", "rightSeats"].forEach(sk => {
+        (b[sk] || []).forEach(c => {
+          if (isShopSeat(c) && c.autoPlaced && !c.holderId && c.blockId) {
+            autoBlockIds.add(String(c.blockId));
+          }
+        });
+      });
+    });
+    if (typeof expectedMaxBlocks === "number" && autoBlockIds.size > expectedMaxBlocks) {
+      return false;
+    }
+    targetSlot.boats = candidateBoats;
+    return true;
+  };
 
   const frameSummary = getShopFrameSummary(targetSlot);
   const multiFrames = frameSummary
@@ -4589,7 +4629,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
   });
 
   if (sizesToPlace.length === 0) {
-    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [], cycledReset: false };
+    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: false };
   }
 
   const singleItem = frameSummary.find(item => item.size === 1);
@@ -4604,6 +4644,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
   };
   const isEasyBoardingBoat = (name) => name.includes("31") || name.includes("32");
 
+  // 純粋な空席（null）のみ配置可能
   const canPlaceInBoats = (boatsArr, bIdx, sk, start, size) => {
     const b = boatsArr[bIdx];
     if (!b || !b[sk]) return false;
@@ -4637,7 +4678,6 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         for (let st = 0; st <= len - sz; st++) {
           if (!canPlaceInBoats(boatsArr, bIdx, sk, st, sz)) continue;
 
-          // この配置によって前後に生まれる「連続空き区間」の長さを計算（1席だけの端数空きを嫌う）
           let beforeRun = 0;
           for (let k = st - 1; k >= 0 && arr[k] === null; k--) beforeRun++;
           let afterRun = 0;
@@ -4667,11 +4707,12 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
             });
           }
 
-          candidates.push({ bIdx, sk, st, sz, score });
+          const posKey = bIdx * 10000 + (sk === "leftSeats" ? 0 : 1000) + st;
+          candidates.push({ bIdx, sk, st, sz, score, posKey });
         }
       });
     });
-    candidates.sort((a, b) => a.score - b.score);
+    candidates.sort((a, b) => (a.score - b.score) || (a.posKey - b.posKey));
     return candidates;
   };
 
@@ -4688,14 +4729,15 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
 
   const makePlanSig = (plan) => plan.map(c => `${c.bIdx}:${c.sk}:${c.st}:${c.sz}`).sort().join("|");
 
-  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せずに連続席へ収められるか探索
+  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せず純粋な空席へ収める探索（同人数の重複パターンを排除）
   const solveAllContinuous = (boatsBase, groupSizes, enforceSingleReserve, enforceAvoidSigs) => {
+    if (groupSizes.length === 0) return [];
     const workBoats = JSON.parse(JSON.stringify(boatsBase));
     const chosenPlan = [];
     let nodesVisited = 0;
-    const MAX_NODES = 6000;
+    const MAX_NODES = 25000;
 
-    const dfs = (idx) => {
+    const dfs = (idx, prevSameSizePosKey) => {
       if (idx >= groupSizes.length) {
         if (enforceSingleReserve && effectiveSingleReserve > 0) {
           if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
@@ -4708,9 +4750,11 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       if (++nodesVisited > MAX_NODES) return false;
 
       const sz = groupSizes[idx];
+      const isSameSizeAsPrev = idx > 0 && groupSizes[idx] === groupSizes[idx - 1];
       const cands = getOrderedCandidatesForSize(workBoats, sz, enforceAvoidSigs);
 
       for (const c of cands) {
+        if (isSameSizeAsPrev && c.posKey <= prevSameSizePosKey) continue;
         if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
           if (countEmptyOn3132(workBoats) - sz < effectiveSingleReserve) continue;
         }
@@ -4718,7 +4762,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = { type: "TMP" };
         chosenPlan.push(c);
 
-        if (dfs(idx + 1)) return true;
+        if (dfs(idx + 1, c.posKey)) return true;
 
         chosenPlan.pop();
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = null;
@@ -4726,29 +4770,33 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       return false;
     };
 
-    if (dfs(0)) return chosenPlan;
+    if (dfs(0, -1)) return chosenPlan;
     return null;
   };
 
-  // ① 別パターン優先＋1名様余白あり → ② 別パターン優先＋余白制限なし → ③ 全案一周時は履歴リセットして再探索
-  let cycledReset = false;
-  let fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, true, true);
-  if (!fullPlan) {
-    fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, false, true);
-  }
-  if (!fullPlan && avoidExactSigs.size > 0) {
-    cycledReset = true;
-    fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, true, false);
-    if (!fullPlan) {
-      fullPlan = solveAllContinuous(targetSlot.boats, sizesToPlace, false, false);
+  const runContinuousSearch = (groupSizes) => {
+    let resetFlag = false;
+    let plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, true);
+    if (!plan) {
+      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, true);
     }
-  }
+    if (!plan && avoidExactSigs.size > 0) {
+      resetFlag = true;
+      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, false);
+      if (!plan) {
+        plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, false);
+      }
+    }
+    return { plan, cycledReset: resetFlag };
+  };
 
-  if (fullPlan) {
-    fullPlan.forEach(c => {
+  const applyPlanToFreshBoats = (plan) => {
+    const nextBoats = JSON.parse(JSON.stringify(baseBoatsSnapshot));
+    for (const c of plan) {
       const newBlockId = makeUniqueId("sblk");
-      const targetArr = targetSlot.boats[c.bIdx][c.sk];
+      const targetArr = nextBoats[c.bIdx][c.sk];
       for (let i = c.st; i < c.st + c.sz; i++) {
+        if (targetArr[i] !== null) return null;
         targetArr[i] = {
           type: "SHOP",
           blockId: newBlockId,
@@ -4760,128 +4808,62 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
           holderCount: 0
         };
       }
-    });
-    return {
-      ok: true,
-      placedCount: fullPlan.length,
-      unplacedSizes: [],
-      splitNotices: []
-    };
-  }
-
-// ③ 純粋な空席だけでは並ばない場合、「荷物（1人分・未消費の複数人分）」＋「隣り合う空席」の連続ゾーンに当てはめる（パターン1〜5対応）
-  const solveWithBagPlusEmptyZones = (boatsBase, groupSizes) => {
-    const workBoats = JSON.parse(JSON.stringify(boatsBase));
-    const usedBagKeys = new Set();
-    const planSteps = [];
-    const remainingSizes = [];
-
-    const getHybridCandidates = (sz) => {
-      const cands = [];
-      workBoats.forEach((b, bIdx) => {
-        const rank = getBoatPriorityRank(b.name);
-        const easyBoat = isEasyBoardingBoat(b.name);
-        ["leftSeats", "rightSeats"].forEach(sk => {
-          const arr = b[sk];
-          const len = arr.length;
-          if (sz > len) return;
-          for (let st = 0; st <= len - sz; st++) {
-            let emptyCnt = 0;
-            let bagCnt = 0;
-            let valid = true;
-            for (let i = st; i < st + sz; i++) {
-              const cell = arr[i];
-              if (!cell) {
-                emptyCnt++;
-              } else if (cell.type === "BAG" && !usedBagKeys.has(`${bIdx}-${sk}-${i}`)) {
-                bagCnt++;
-              } else {
-                valid = false;
-                break;
-              }
-            }
-           if (!valid || (emptyCnt + bagCnt) !== sz) continue;
-            let score = 0;
-            if (bagCnt === 0) score += 5000;
-            score -= bagCnt * 1500;
-            if (st + sz === len) score += 80000;
-            score += rank * 12000;
-            if (easyBoat) score += 1500;
-            score += st * 15;
-            cands.push({ bIdx, sk, st, sz, emptyCnt, bagCnt, score });
-          }
-        });
-      });
-      cands.sort((a, b) => a.score - b.score);
-      return cands;
-    };
-
-    // 荷物を隣り合う空席と合算する必要がある組を優先して先に確保（パターン4対応）
-    for (const sz of groupSizes) {
-      const hybridOnly = getHybridCandidates(sz).filter(c => c.bagCnt >= 1);
-      if (hybridOnly.length > 0) {
-        const chosen = hybridOnly[0];
-        for (let i = chosen.st; i < chosen.st + sz; i++) {
-          if (!workBoats[chosen.bIdx][chosen.sk][i]) {
-            workBoats[chosen.bIdx][chosen.sk][i] = { type: "TMP" };
-          } else {
-            usedBagKeys.add(`${chosen.bIdx}-${chosen.sk}-${i}`);
-          }
-        }
-        planSteps.push(chosen);
-      } else {
-        remainingSizes.push(sz);
-      }
     }
-
-    // 残りの組を純粋な空席へ配置
-    for (const sz of remainingSizes) {
-      const pureCands = getOrderedCandidatesForSize(workBoats, sz);
-      if (pureCands.length > 0) {
-        const chosen = pureCands[0];
-        for (let i = chosen.st; i < chosen.st + sz; i++) {
-          workBoats[chosen.bIdx][chosen.sk][i] = { type: "TMP" };
-        }
-        planSteps.push(chosen);
-      } else {
-        return null;
-      }
-    }
-
-    return planSteps;
+    return nextBoats;
   };
 
-  if (countSingleBagSeatsInSlot(targetSlot) > 0) {
-    const hybridPlan = solveWithBagPlusEmptyZones(targetSlot.boats, sizesToPlace);
-    if (hybridPlan) {
-      hybridPlan.forEach(c => {
-        const newBlockId = makeUniqueId("sblk");
-        const targetArr = targetSlot.boats[c.bIdx][c.sk];
-        for (let i = c.st; i < c.st + c.sz; i++) {
-          const prevBag = (targetArr[i] && targetArr[i].type === "BAG") ? { ...targetArr[i] } : null;
-          targetArr[i] = {
-            type: "SHOP",
-            blockId: newBlockId,
-            blockSize: c.sz,
-            blockPos: i - c.st + 1,
-            autoPlaced: true,
-            holderId: "",
-            holderName: "",
-            holderCount: 0,
-            ...(prevBag ? { restoredBag: prevBag } : {})
-          };
-        }
-      });
+  // 【第1段階】純粋な空席だけで全員を収める（最優先・安全側）
+  const stage1 = runContinuousSearch(sizesToPlace);
+  if (stage1.plan) {
+    const nextBoats = applyPlanToFreshBoats(stage1.plan);
+    if (nextBoats && verifyAndCommitBoats(nextBoats, stage1.plan.length)) {
       return {
         ok: true,
-        placedCount: hybridPlan.length,
+        placedCount: stage1.plan.length,
         unplacedSizes: [],
-        splitNotices: []
+        splitNotices: [],
+        bagAssumedSizes: [],
+        cycledReset: stage1.cycledReset,
+        safetyAborted: false
       };
+    }
+    return { ok: false, placedCount: 0, unplacedSizes: sizesToPlace.map(s => `${s}名枠`), splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: true };
+  }
+
+  // 【第2段階】純粋な空席だけで収まらない場合のみ、連続した1人分荷物に複数組が含まれるとみなして差し引き、残りを純粋な空席へ配置（荷物は絶対に上書きしない）
+  const bagRuns = getContiguousSingleBagRuns(targetSlot);
+  if (bagRuns.length > 0) {
+    const maxMatched = matchSingleBagRunsToUnheldMultiGroups(sizesToPlace, bagRuns);
+    if (maxMatched.length > 0) {
+      const remaining = [...sizesToPlace];
+      const assumed = [];
+      for (const mSz of maxMatched) {
+        const pos = remaining.indexOf(mSz);
+        if (pos >= 0) {
+          remaining.splice(pos, 1);
+          assumed.push(mSz);
+          const stage2 = runContinuousSearch(remaining);
+          if (stage2.plan) {
+            const nextBoats = applyPlanToFreshBoats(stage2.plan);
+            if (nextBoats && verifyAndCommitBoats(nextBoats, stage2.plan.length)) {
+              return {
+                ok: true,
+                placedCount: stage2.plan.length,
+                unplacedSizes: [],
+                splitNotices: [],
+                bagAssumedSizes: assumed.map(s => `${s}名組`),
+                cycledReset: stage2.cycledReset,
+                safetyAborted: false
+              };
+            }
+          }
+        }
+      }
     }
   }
 
- // ④ どうしても全員を連続席に収められない場合のみ、多い順に確定し、入りきらない組だけ最小限の半分分割を行う（2名以下は1名ずつに分断しない）
+  // 【第3段階】どうしても全員を連続席に収められない場合のみ、純粋な空席の範囲で多い順に配置し、3名以上だけ最小限の半分分割を行う
+  const fallbackBoats = JSON.parse(JSON.stringify(baseBoatsSnapshot));
   const tryPlaceHalfSplitGroup = (boatsArr, totalSz) => {
     if (Number(totalSz) <= 2) return false;
     const halfA = Math.ceil(totalSz / 2);
@@ -4993,14 +4975,15 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
   };
 
   let placedCount = 0;
+  let createdBlocks = 0;
   const unplacedSizes = [];
   const splitNotices = [];
 
   for (const sz of sizesToPlace) {
-    const best = getOrderedCandidatesForSize(targetSlot.boats, sz)[0];
+    const best = getOrderedCandidatesForSize(fallbackBoats, sz)[0];
     if (best) {
       const newBlockId = makeUniqueId("sblk");
-      const targetArr = targetSlot.boats[best.bIdx][best.sk];
+      const targetArr = fallbackBoats[best.bIdx][best.sk];
       for (let i = best.st; i < best.st + sz; i++) {
         targetArr[i] = {
           type: "SHOP",
@@ -5014,10 +4997,12 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         };
       }
       placedCount++;
+      createdBlocks++;
     } else {
-      const splitRes = tryPlaceHalfSplitGroup(targetSlot.boats, sz);
+      const splitRes = tryPlaceHalfSplitGroup(fallbackBoats, sz);
       if (splitRes) {
         placedCount++;
+        createdBlocks += 2;
         splitNotices.push(`${sz}名様 → ${splitRes.partA}名＋${splitRes.partB}名（${splitRes.boatName}）`);
       } else {
         unplacedSizes.push(`${sz}名枠`);
@@ -5025,14 +5010,28 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     }
   }
 
+  if (!verifyAndCommitBoats(fallbackBoats, createdBlocks)) {
+    return {
+      ok: false,
+      placedCount: 0,
+      unplacedSizes: sizesToPlace.map(s => `${s}名枠`),
+      splitNotices: [],
+      bagAssumedSizes: [],
+      cycledReset: false,
+      safetyAborted: true
+    };
+  }
+
   return {
     ok: unplacedSizes.length === 0,
     placedCount,
     unplacedSizes,
-    splitNotices
+    splitNotices,
+    bagAssumedSizes: [],
+    cycledReset: false,
+    safetyAborted: false
   };
-}
-// 船全体の「総座席数」「確定済」「荷物」「手動店取り」「純粋な空き席」を正確に集計するヘルパー
+}// 船全体の「総座席数」「確定済」「荷物」「手動店取り」「純粋な空き席」を正確に集計するヘルパー
 function getSlotCapacityBreakdown(slot) {
   const s = slot || getCur();
   let totalSeats = 0;
@@ -6130,12 +6129,12 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
   });
   const totalMultiSlotsNeeded = sizesToPlace.reduce((a, b) => a + b, 0);
-  const singleBagSeats = countSingleBagSeatsInSlot(simSlot);
-  const effectiveAvailableSeats = cap.emptySeats + singleBagSeats;
+  const bagRuns = getContiguousSingleBagRuns(simSlot);
+  const bagCoveredMaxSeats = matchSingleBagRunsToUnheldMultiGroups(sizesToPlace, bagRuns).reduce((a, b) => a + b, 0);
 
-  if (effectiveAvailableSeats < totalMultiSlotsNeeded) {
+  if (cap.emptySeats + bagCoveredMaxSeats < totalMultiSlotsNeeded) {
     toast(
-      `空き席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - effectiveAvailableSeats}席 不足しています\n手動の仮席取りや確定配置を見直してください`,
+      `純粋な空席（${cap.emptySeats}席）が複数枠の必要席数（${totalMultiSlotsNeeded}席）より ${totalMultiSlotsNeeded - (cap.emptySeats + bagCoveredMaxSeats)}席 不足しています\n手動の仮席取り・荷物・確定配置を見直してください`,
       "alert"
     );
     return;
@@ -6153,16 +6152,19 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     avoidExactSigs: new Set(nextAvoidPatterns.map(p => p.sig))
   };
 
-  // 事前シミュレーションで片舷超えの半分分割が発生するか確認し、確認ダイアログに明記する
+  // 事前シミュレーションで分割や連続荷物への見込みが発生するか確認し、確認ダイアログに明記する
   const previewSim = JSON.parse(JSON.stringify(simSlot));
   const previewRes = computeMultiShopPlacementOnSlot(previewSim, avoidOptions);
   const splitWarningText = previewRes.splitNotices.length > 0
     ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
     : "";
+  const bagAssumedText = (previewRes.bagAssumedSizes && previewRes.bagAssumedSizes.length > 0)
+    ? `\n※連続した荷物に「${previewRes.bagAssumedSizes.join("・")}」が含まれる前提で、残りを純粋な空席へ配置します（荷物の席は上書きしません）\n`
+    : "";
 
   const confirmMsg = isRecalc
-    ? `現在とは別の配置パターンで再度割り振りしますか？${splitWarningText}`
-    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${splitWarningText}`;
+    ? `現在とは別の配置パターンで再度割り振りしますか？${bagAssumedText}${splitWarningText}`
+    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${bagAssumedText}${splitWarningText}`;
 
  showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の別パターン再配置" : `複数枠（${sizesToPlace.length}組）の自動配置`);
@@ -6178,8 +6180,12 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
     save();
     render();
 
-    if (!res.ok) {
-      toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`);
+    if (res.safetyAborted) {
+      toast("安全チェックにより自動配置を中止しました（既存の座席・荷物は保護されています）", "alert");
+    } else if (!res.ok) {
+      toast(`${res.placedCount}組を配置しました（未配置：${res.unplacedSizes.join("・")}）`, "alert");
+    } else if (res.bagAssumedSizes && res.bagAssumedSizes.length > 0) {
+      toast(`連続荷物に「${res.bagAssumedSizes.join("・")}」を見込み、残り ${res.placedCount}組を純粋な空席へ配置しました`);
     } else if (res.splitNotices.length > 0) {
       toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
     } else if (isRecalc && res.cycledReset) {
