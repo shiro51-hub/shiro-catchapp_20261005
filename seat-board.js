@@ -9311,6 +9311,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       : `調整用<span class="mid-status-num">+${deficitInfo.adjSeats}</span>席`);
 
   const topFrameSummary = getShopFrameSummary(cur);
+  const hasAnyMultiGroups = topFrameSummary.some(item => item.size >= 2 && item.totalGroups > 0);
   const unheldItems = topFrameSummary
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
@@ -9331,7 +9332,10 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const multiText = multiUnheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
     emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>`;
   } else if (singleUnheldCount > 0) {
-    emptyDetailText = `1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）`;
+    const multiDoneLine = hasAnyMultiGroups
+      ? `<div style="color:#7dd3fc; margin-top:2px;">複数枠：全て配置完了！</div>`
+      : "";
+    emptyDetailText = `<div>1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）</div>${multiDoneLine}`;
   } else if (meterCapBreakdown.emptySeats > 0) {
     emptyDetailText = `フリー席${emptyCntHtml}席（すべて調整用）`;
   } else {
