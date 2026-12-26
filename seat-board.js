@@ -9327,11 +9327,11 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       ? `✓ 全員確定済み（出船OK） ／ 調整用空席 ${meterCapBreakdown.emptySeats}席`
       : `✓ 全員確定済み（出船OK）`;
   } else if (multiUnheldItems.length > 0) {
-    const singleNote = singleUnheldCount > 0 ? `（未配置 1名様 ${singleUnheldCount}名）` : "";
+    const singleNote = singleUnheldCount > 0 ? `（未配置 1名×${singleUnheldCount}）` : "";
     const multiText = multiUnheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
     emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>`;
   } else if (singleUnheldCount > 0) {
-    emptyDetailText = `1名様用空席${emptyCntHtml}席（未配置 1名様 ${singleUnheldCount}名）`;
+    emptyDetailText = `1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）`;
   } else if (meterCapBreakdown.emptySeats > 0) {
     emptyDetailText = `フリー席${emptyCntHtml}席（すべて調整用）`;
   } else {
