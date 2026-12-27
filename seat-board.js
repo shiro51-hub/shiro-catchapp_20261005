@@ -9921,8 +9921,52 @@ function backupBeforeResetAllNewDay() {
   }
 }
 
+function syncHistSearchClearBtn() {
+  const inp = document.getElementById("histSearchInput");
+  const btn = document.getElementById("histSearchClearBtn");
+  if (!btn) return;
+  const hasVal = Boolean(inp && String(inp.value || "").trim().length > 0);
+  btn.style.display = hasVal ? "inline-flex" : "none";
+}
+
+function clearSeatHistorySearch() {
+  const inp = document.getElementById("histSearchInput");
+  if (inp) inp.value = "";
+  syncHistSearchClearBtn();
+  renderFilteredHistDateList();
+}
+
+function initHistSearchControls() {
+  const inp = document.getElementById("histSearchInput");
+  if (!inp) return;
+  if (!inp.dataset.ymClearHooked) {
+    inp.dataset.ymClearHooked = "1";
+    inp.addEventListener("input", () => {
+      syncHistSearchClearBtn();
+      if (!String(inp.value || "").trim()) {
+        renderFilteredHistDateList();
+      }
+    });
+  }
+  if (!document.getElementById("histSearchClearBtn")) {
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.id = "histSearchClearBtn";
+    clearBtn.textContent = "✕";
+    clearBtn.title = "検索をクリア";
+    clearBtn.style.cssText = "display:none; align-items:center; justify-content:center; padding:9px 12px; background:#1e293b; border:1px solid #64748b; color:#e2e8f0;";
+    clearBtn.onclick = () => clearSeatHistorySearch();
+    inp.insertAdjacentElement("afterend", clearBtn);
+  }
+  syncHistSearchClearBtn();
+}
+
 function onOpenHistoryTab() {
   updateHistLastSavedUi();
+  initHistSearchControls();
+  const inp = document.getElementById("histSearchInput");
+  if (inp) inp.value = "";
+  syncHistSearchClearBtn();
   const area = document.getElementById("histResultArea");
   if (!getGasHistoryUrl()) {
     if (area) {
@@ -9997,12 +10041,17 @@ function renderFilteredHistDateList() {
 function onHistMonthChange() {
   const inp = document.getElementById("histSearchInput");
   if (inp) inp.value = "";
+  syncHistSearchClearBtn();
   renderFilteredHistDateList();
 }
 
 async function loadSeatHistoryDateList(forceReload) {
   const url = getGasHistoryUrl();
   const area = document.getElementById("histResultArea");
+  initHistSearchControls();
+  const inp = document.getElementById("histSearchInput");
+  if (inp) inp.value = "";
+  syncHistSearchClearBtn();
   if (!url) {
     toast("先に「AI」タブでGASのURLを保存してください", "alert");
     return;
@@ -10029,8 +10078,9 @@ async function searchSeatHistoryByName() {
   const url = getGasHistoryUrl();
   const inp = document.getElementById("histSearchInput");
   const area = document.getElementById("histResultArea");
-  const q = String((inp && inp.value) || "").trim();
-  if (!url) {
+  initHistSearchControls();
+  syncHistSearchClearBtn();
+  const q = String((inp && inp.value) || "").trim();  if (!url) {
     toast("先に「AI」タブでGASのURLを保存してください", "alert");
     return;
   }
