@@ -9471,15 +9471,15 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   } else if (multiUnheldItems.length > 0) {
     const singleNote = singleUnheldCount > 0 ? `（未配置 1名×${singleUnheldCount}）` : "";
     const multiText = multiUnheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
-    emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>${bagLineHtml}`;
+    emptyDetailText = `<div style="color:#fde047; font-size:1.18em; font-weight:normal; margin-bottom:3px;">未確保の複数枠：${multiText}</div><div>フリー席${emptyCntHtml}席${singleNote}</div>${bagLineHtml}`;
   } else if (singleUnheldCount > 0) {
     const multiDoneLine = hasAnyMultiGroups
-      ? `<div style="color:#7dd3fc; margin-top:2px;">複数枠：全て配置完了！</div>`
+      ? `<div style="color:#7dd3fc; font-size:1.18em; font-weight:normal; margin-bottom:3px;">複数枠：全て配置完了！</div>`
       : "";
     const singleLineHtml = singleBagSeats > 0
       ? `1名用：空${meterCapBreakdown.emptySeats}＋荷${singleBagSeats}＝<span class="mid-empty-num">${meterCapBreakdown.emptySeats + singleBagSeats}</span>席（未配置 ${singleUnheldCount}名）`
       : `1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）`;
-    emptyDetailText = `<div>${singleLineHtml}</div>${multiDoneLine}${bagLineHtml}`;
+    emptyDetailText = `${multiDoneLine}<div>${singleLineHtml}</div>${bagLineHtml}`;
   } else if (meterCapBreakdown.emptySeats > 0) {
     emptyDetailText = `<div>フリー席${emptyCntHtml}席（すべて調整用）</div>${bagLineHtml}`;
   } else {
