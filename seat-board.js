@@ -9435,18 +9435,28 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     .sort((a, b) => b[0] - a[0])
     .map(([size, remGroups]) => ({ size, remGroups }));
 
+  // 荷物に含まれる複数組の席数と、残りの「1名分の荷物席数」を算出（1行目と3行目で共通利用）
+  const bagIncludedSizes = [...explicitBagSizes, ...assumedBySingleBagSizes];
+  const bagMultiSeats = bagIncludedSizes.reduce((a, b) => a + b, 0);
+  const singleBagSeats = Math.max(0, meterCapBreakdown.bagSeats - bagMultiSeats);
+
   // 3行目：荷物行（荷物が1席以上あるときのみ表示）
   let bagLineHtml = "";
   if (meterCapBreakdown.bagSeats > 0) {
     const bagIncludedMap = new Map();
-    [...explicitBagSizes, ...assumedBySingleBagSizes].forEach(sz => {
+    bagIncludedSizes.forEach(sz => {
       bagIncludedMap.set(sz, (bagIncludedMap.get(sz) || 0) + 1);
     });
     const bagIncludedText = Array.from(bagIncludedMap.entries())
       .sort((a, b) => b[0] - a[0])
       .map(([sz, cnt]) => `${sz}名×${cnt}`)
       .join("・");
-    const bagIncludedNote = bagIncludedText ? `（${bagIncludedText} 含む）` : "";
+    let bagIncludedNote = "";
+    if (bagIncludedText) {
+      bagIncludedNote = singleBagSeats > 0
+        ? `（${bagIncludedText} 含む・1名分 ${singleBagSeats}席）`
+        : `（${bagIncludedText} 含む）`;
+    }
     bagLineHtml = `<div style="color:#bae6fd; margin-top:2px;">■ 荷物 ${meterCapBreakdown.bagSeats}席${bagIncludedNote}</div>`;
   }
 
@@ -9466,7 +9476,10 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const multiDoneLine = hasAnyMultiGroups
       ? `<div style="color:#7dd3fc; margin-top:2px;">複数枠：全て配置完了！</div>`
       : "";
-    emptyDetailText = `<div>1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）</div>${multiDoneLine}${bagLineHtml}`;
+    const singleLineHtml = singleBagSeats > 0
+      ? `1名用：空${meterCapBreakdown.emptySeats}＋荷${singleBagSeats}＝<span class="mid-empty-num">${meterCapBreakdown.emptySeats + singleBagSeats}</span>席（未配置 ${singleUnheldCount}名）`
+      : `1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）`;
+    emptyDetailText = `<div>${singleLineHtml}</div>${multiDoneLine}${bagLineHtml}`;
   } else if (meterCapBreakdown.emptySeats > 0) {
     emptyDetailText = `<div>フリー席${emptyCntHtml}席（すべて調整用）</div>${bagLineHtml}`;
   } else {
