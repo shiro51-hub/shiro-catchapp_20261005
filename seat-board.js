@@ -4460,7 +4460,8 @@ function getShopFrameSummary(slot) {
     };
   });
 }
-// 予約人数に対して不要（余分）になった店取り枠（手動の●枠・自動の○枠とも）をすべて自動解除する
+// 予約人数に対して不要（余分）になった「自動配置の○枠だけ」を自動解除する
+// 原則：確定客・名前付き●SEAT・手動●SEAT・■荷物は絶対に自動消去しない
 function cleanupExcessShopBlocksInSlot(slot) {
   const s = slot || getCur();
   if (!s) return [];
@@ -4476,30 +4477,27 @@ function cleanupExcessShopBlocksInSlot(slot) {
       const targetSize = Number(item.size);
       const rawBlocks = getPlacedShopBlocks(s);
       const seenSplitGroups = new Set();
-      const matchingBlocks = [];
+      const autoOnlyCandidates = [];
 
       rawBlocks.forEach(blk => {
+        if (!blk || !blk.autoPlaced) return;
         if (blk.splitGroupId && Number(blk.splitTotalSize) === targetSize) {
           const sgid = String(blk.splitGroupId);
           if (!seenSplitGroups.has(sgid)) {
             seenSplitGroups.add(sgid);
-            matchingBlocks.push(findShopBlockById(blk.blockId, s));
+            const fullBlk = findShopBlockById(blk.blockId, s);
+            if (fullBlk && fullBlk.autoPlaced) autoOnlyCandidates.push(fullBlk);
           }
         } else if (!blk.splitGroupId && blk.size === targetSize) {
-          matchingBlocks.push(blk);
+          autoOnlyCandidates.push(blk);
         }
       });
 
-      if (matchingBlocks.length === 0) return;
+      if (autoOnlyCandidates.length === 0) return;
 
-      // 自動配置枠（autoPlaced）を優先的に先に解除し、次に後から置かれた手動枠を解除する
-      const sortedCandidates = [
-        ...matchingBlocks.filter(b => b && b.autoPlaced),
-        ...matchingBlocks.filter(b => b && !b.autoPlaced)
-      ];
-      const toRemove = sortedCandidates.slice(-item.excessBlocks);
+      const toRemove = autoOnlyCandidates.slice(-item.excessBlocks);
       toRemove.forEach(blk => {
-        if (!blk) return;
+        if (!blk || !blk.autoPlaced) return;
         removeShopBlockById(s, blk.blockId);
         removedLabels.push(`${blk.size}名枠`);
         removedInThisPass = true;
@@ -4511,7 +4509,6 @@ function cleanupExcessShopBlocksInSlot(slot) {
 
   return removedLabels;
 }
-
 function removeExcessShopBlocksBySize(size) {
   const curSlot = getCur();
   const targetSize = Number(size);
@@ -9315,9 +9312,53 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   const unheldItems = topFrameSummary
     .filter(item => item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
-  const multiUnheldItems = unheldItems.filter(item => item.size >= 2);
+  const rawMultiUnheldItems = unheldItems.filter(item => item.size >= 2);
   const singleUnheldItem = unheldItems.find(item => item.size === 1);
   const singleUnheldCount = singleUnheldItem ? singleUnheldItem.remGroups : 0;
+
+  // 荷物に含まれる複数組（明示的な複数人分荷物 ＋ 連続した1人分荷物から見込んだ分）を集計
+  const explicitBagSizes = getPlacedBagGroups(cur)
+    .filter(bg => bg.count >= 2 && bg.size >= 2)
+    .map(bg => bg.size);
+
+  const rawMultiUnheldSizes = [];
+  rawMultiUnheldItems.forEach(item => {
+    for (let k = 0; k < item.remGroups; k++) rawMultiUnheldSizes.push(item.size);
+  });
+  const totalRawMultiNeedSeats = rawMultiUnheldSizes.reduce((a, b) => a + b, 0);
+  const shouldAssumeSingleBags = rawMultiUnheldSizes.length > 0 && (
+    countAutoPlacedShopBlocks(cur) > 0 || meterCapBreakdown.emptySeats < totalRawMultiNeedSeats
+  );
+  const assumedBySingleBagSizes = shouldAssumeSingleBags
+    ? matchSingleBagRunsToUnheldMultiGroups(rawMultiUnheldSizes, getContiguousSingleBagRuns(cur))
+    : [];
+
+  // 連続荷物で見込んだ分を差し引いた「本当の未確保複数枠」を算出
+  const remainingMultiSizes = [...rawMultiUnheldSizes];
+  assumedBySingleBagSizes.forEach(sz => {
+    const pos = remainingMultiSizes.indexOf(sz);
+    if (pos >= 0) remainingMultiSizes.splice(pos, 1);
+  });
+  const remainingMultiMap = new Map();
+  remainingMultiSizes.forEach(sz => remainingMultiMap.set(sz, (remainingMultiMap.get(sz) || 0) + 1));
+  const multiUnheldItems = Array.from(remainingMultiMap.entries())
+    .sort((a, b) => b[0] - a[0])
+    .map(([size, remGroups]) => ({ size, remGroups }));
+
+  // 3行目：荷物行（荷物が1席以上あるときのみ表示）
+  let bagLineHtml = "";
+  if (meterCapBreakdown.bagSeats > 0) {
+    const bagIncludedMap = new Map();
+    [...explicitBagSizes, ...assumedBySingleBagSizes].forEach(sz => {
+      bagIncludedMap.set(sz, (bagIncludedMap.get(sz) || 0) + 1);
+    });
+    const bagIncludedText = Array.from(bagIncludedMap.entries())
+      .sort((a, b) => b[0] - a[0])
+      .map(([sz, cnt]) => `${sz}名×${cnt}`)
+      .join("・");
+    const bagIncludedNote = bagIncludedText ? `（${bagIncludedText} 含む）` : "";
+    bagLineHtml = `<div style="color:#bae6fd; margin-top:2px;">■ 荷物 ${meterCapBreakdown.bagSeats}席${bagIncludedNote}</div>`;
+  }
 
   const emptyCntHtml = `<span class="mid-empty-num">${meterCapBreakdown.emptySeats}</span>`;
   let emptyDetailText = "";
@@ -9330,16 +9371,16 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   } else if (multiUnheldItems.length > 0) {
     const singleNote = singleUnheldCount > 0 ? `（未配置 1名×${singleUnheldCount}）` : "";
     const multiText = multiUnheldItems.map(item => `${item.size}名×${item.remGroups}`).join("・");
-    emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>`;
+    emptyDetailText = `<div>フリー席${emptyCntHtml}席${singleNote}</div><div style="color:#fde047; margin-top:2px;">未確保の複数枠：${multiText}</div>${bagLineHtml}`;
   } else if (singleUnheldCount > 0) {
     const multiDoneLine = hasAnyMultiGroups
       ? `<div style="color:#7dd3fc; margin-top:2px;">複数枠：全て配置完了！</div>`
       : "";
-    emptyDetailText = `<div>1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）</div>${multiDoneLine}`;
+    emptyDetailText = `<div>1名用空席${emptyCntHtml}席（未配置 ${singleUnheldCount}名）</div>${multiDoneLine}${bagLineHtml}`;
   } else if (meterCapBreakdown.emptySeats > 0) {
-    emptyDetailText = `フリー席${emptyCntHtml}席（すべて調整用）`;
+    emptyDetailText = `<div>フリー席${emptyCntHtml}席（すべて調整用）</div>${bagLineHtml}`;
   } else {
-    emptyDetailText = `フリー席<span class="mid-empty-num">0</span>席（すべて確定・仮置き済）`;
+    emptyDetailText = `<div>フリー席<span class="mid-empty-num">0</span>席（すべて確定・仮置き済）</div>${bagLineHtml}`;
   }
 
   let topAutoActionBarHtml = "";
