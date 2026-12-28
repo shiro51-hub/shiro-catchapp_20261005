@@ -4810,15 +4810,16 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
 
   const makePlanSig = (plan) => plan.map(c => `${c.bIdx}:${c.sk}:${c.st}:${c.sz}`).sort().join("|");
 
-  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せず純粋な空席へ収める探索（同人数の重複パターンを排除）
+  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せず純粋な空席へ収める探索（スコア順を維持しつつ重複盤面を排除）
   const solveAllContinuous = (boatsBase, groupSizes, enforceSingleReserve, enforceAvoidSigs) => {
     if (groupSizes.length === 0) return [];
     const workBoats = JSON.parse(JSON.stringify(boatsBase));
     const chosenPlan = [];
+    const visitedStates = new Set();
     let nodesVisited = 0;
     const MAX_NODES = 25000;
 
-    const dfs = (idx, prevSameSizePosKey) => {
+    const dfs = (idx) => {
       if (idx >= groupSizes.length) {
         if (enforceSingleReserve && effectiveSingleReserve > 0) {
           if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
@@ -4831,27 +4832,32 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       if (++nodesVisited > MAX_NODES) return false;
 
       const sz = groupSizes[idx];
-      const isSameSizeAsPrev = idx > 0 && groupSizes[idx] === groupSizes[idx - 1];
       const cands = getOrderedCandidatesForSize(workBoats, sz, enforceAvoidSigs);
 
       for (const c of cands) {
-        if (isSameSizeAsPrev && c.posKey <= prevSameSizePosKey) continue;
         if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
           if (countEmptyOn3132(workBoats) - sz < effectiveSingleReserve) continue;
         }
 
-        for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = { type: "TMP" };
         chosenPlan.push(c);
+        const stateKey = `${idx + 1}|${makePlanSig(chosenPlan)}`;
+        if (visitedStates.has(stateKey)) {
+          chosenPlan.pop();
+          continue;
+        }
+        visitedStates.add(stateKey);
 
-        if (dfs(idx + 1, c.posKey)) return true;
+        for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = { type: "TMP" };
 
-        chosenPlan.pop();
+        if (dfs(idx + 1)) return true;
+
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = null;
+        chosenPlan.pop();
       }
       return false;
     };
 
-    if (dfs(0, -1)) return chosenPlan;
+    if (dfs(0)) return chosenPlan;
     return null;
   };
 
@@ -7605,7 +7611,11 @@ function evalPlace(bIdx, sk, start, guest) {
   }
   const clone = JSON.parse(JSON.stringify(cur.boats));
   clone.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
-    boat[s] = boat[s].map(c => (c && c.type === "ASSIGNED" && String(c.guestId) === String(guest.id)) ? null : c);
+    boat[s] = boat[s].map(c => {
+      if (c && c.type === "ASSIGNED" && String(c.guestId) === String(guest.id)) return null;
+      if (isAutoPlacedShopSeat(c)) return null;
+      return c;
+    });
   }));
   for (let i = st; i < st + cnt; i++) clone[bIdx][sk][i] = { type: "ASSIGNED", guestId: String(guest.id) };
 
@@ -7838,6 +7848,7 @@ function handleSeatClick(bIdx, sk, idx) {
           save();
           render();
           toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
+          promptExcessManualShopBlocksIfAny(curSlot);
           return;
         }
       }
@@ -8463,6 +8474,7 @@ function handleSeatClick(bIdx, sk, idx) {
             save();
             render();
             toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ本席確定しました`);
+            promptExcessManualShopBlocksIfAny(curSlot);
             return;
           }
         }
@@ -8483,6 +8495,7 @@ function handleSeatClick(bIdx, sk, idx) {
             selectGuestForSeatAssignment(null);
             save(); render();
             toast(`${g.name}様(${cnt}名)を本席確定しました`);
+            promptExcessManualShopBlocksIfAny(curSlot);
           };
           if (blk.autoPlaced) {
             execConfirmExactShopBlock();
@@ -9488,8 +9501,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
 
   let topAutoActionBarHtml = "";
   if (!state.menuCollapsed) {
-    const remMultiTop = topFrameSummary
-      .filter(item => item.size >= 2 && item.remGroups > 0)
+    const remMultiTop = multiUnheldItems
       .reduce((acc, item) => acc + item.remGroups, 0);
     const existingAutoTop = countAutoPlacedShopBlocks(cur);
 
