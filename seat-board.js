@@ -10092,7 +10092,8 @@ async function searchSeatHistoryByName() {
   const area = document.getElementById("histResultArea");
   initHistSearchControls();
   syncHistSearchClearBtn();
-  const q = String((inp && inp.value) || "").trim();  if (!url) {
+  const q = String((inp && inp.value) || "").trim(); 
+   if (!url) {
     toast("先に「AI」タブでGASのURLを保存してください", "alert");
     return;
   }
