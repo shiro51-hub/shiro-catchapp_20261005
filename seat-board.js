@@ -1314,6 +1314,12 @@ let _pendingScrollTarget = null;
         font-size: 15px !important;
         letter-spacing: 0.04em !important;
       }
+      #guestListModalBody .gs-action-row button[onclick*="toggleGuestEditMode"]:not(.is-active-edit),
+      #guestListModalBody .gs-uniform-btn[onclick*="toggleGuestEditMode"]:not(.is-active-edit) {
+        background: #475569 !important;
+        color: #ffffff !important;
+        border: 1.5px solid #94a3b8 !important;
+      }
       #guestListModalBody .gs-action-row button.is-active-edit,
       #guestListModalBody .gs-uniform-btn.is-active-edit {
         background: #1e3a8a !important;
