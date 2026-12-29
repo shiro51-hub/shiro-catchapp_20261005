@@ -2483,9 +2483,9 @@ let _pendingScrollTarget = null;
         line-height: 1.2 !important;
         text-align: center !important;
         white-space: nowrap !important;
-        background: rgba(15, 23, 42, 0.72) !important;
-        color: #cbd5e1 !important;
-        border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
+        background: rgba(15, 23, 42, 0.55) !important;
+        color: #94a3b8 !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.35) !important;
         border-bottom: none !important;
         cursor: pointer !important;
         box-shadow: none !important;
@@ -2498,11 +2498,11 @@ let _pendingScrollTarget = null;
         margin-bottom: -2px !important;
         padding: 9px 18px 9px !important;
         font-size: 20px !important;
-        background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+        background: #1e293b !important;
         color: #ffffff !important;
-        border: 1.5px solid #7dd3fc !important;
+        border: 1.5px solid #e2e8f0 !important;
         border-bottom: none !important;
-        box-shadow: 0 -2px 10px rgba(56, 189, 248, 0.28) !important;
+        box-shadow: none !important;
       }
       .mid-status-card {
         position: relative !important;
@@ -2514,7 +2514,7 @@ let _pendingScrollTarget = null;
         padding: 10px 12px !important;
         border-radius: 0 13px 13px 13px !important;
         background: #0f172a !important;
-        border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
+        border: 1.5px solid #e2e8f0 !important;
         box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45) !important;
       }
       .mid-status-wrap.is-short .mid-fish-tab.active {
