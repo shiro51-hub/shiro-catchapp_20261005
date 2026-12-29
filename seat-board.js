@@ -4612,7 +4612,7 @@ function promptAdjustExcessManualShopBlocks(slot, options = {}, onDone = null) {
         const targetBlk = shrinkCandidates[shrinkCandidates.length - 1];
         const cutCount = oldSize - newSize;
         showCustomConfirm(
-          `予約人数が ${oldSize}名 → ${newSize}名 に変更されたため、手動で確保した「● ${oldSize}名枠（${targetBlk.boatSummary}）」が余分になっています。\nこの手動枠を「● ${newSize}名枠」に縮めて ${cutCount}席 空けますか？`,
+          `予約が ${oldSize}名 → ${newSize}名 に変更されました。\n${targetBlk.boatSummary}の「● ${oldSize}名枠」を「● ${newSize}名枠」に変更して、${cutCount}席 空けますか？`,
           () => {
             pushUndo(`手動 ● ${oldSize}名枠を ${newSize}名枠へ縮小`);
             const sortedLocs = [...targetBlk.locs].sort((a, b) => a.index - b.index);
