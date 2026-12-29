@@ -2526,13 +2526,6 @@ let _pendingScrollTarget = null;
         background: #45141a !important;
         border-color: #f87171 !important;
       }
-      .mid-status-wrap.is-exact .mid-fish-tab.active {
-        border-color: rgba(52, 211, 153, 0.6) !important;
-        border-bottom: none !important;
-      }
-      .mid-status-card.is-exact {
-        border-color: rgba(52, 211, 153, 0.6) !important;
-      }
       .mid-status-wrap.is-all-done .mid-fish-tab.active {
         background: #064e3b !important;
         border: 2px solid #34d399 !important;
