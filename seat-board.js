@@ -2526,6 +2526,13 @@ let _pendingScrollTarget = null;
         background: #45141a !important;
         border-color: #f87171 !important;
       }
+      .mid-status-wrap.is-multi-done .mid-fish-tab.active {
+        border-color: #34d399 !important;
+        border-bottom: none !important;
+      }
+      .mid-status-card.is-multi-done {
+        border-color: #34d399 !important;
+      }
       .mid-status-wrap.is-all-done .mid-fish-tab.active {
         background: #064e3b !important;
         border: 2px solid #34d399 !important;
@@ -9562,9 +9569,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     && unplacedPeopleCnt === 0
     && !hasUnconfirmedInSlot
     && meterCapBreakdown.bagSeats === 0;
-  const meterCls = deficitInfo.isShort
+  let meterCls = deficitInfo.isShort
     ? "is-short"
-    : (isAllConfirmedReady ? "is-all-done" : (deficitInfo.adjSeats === 0 ? "is-exact" : ""));
+    : (isAllConfirmedReady ? "is-all-done" : "");
   const adjInlineText = deficitInfo.isShort
     ? `<span style="color:#fecaca;">⚠ 不足<span class="mid-status-num is-short-num">${deficitInfo.shortSeats}</span>席</span>`
     : (deficitInfo.adjSeats === 0
@@ -9603,6 +9610,9 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     const pos = remainingMultiSizes.indexOf(sz);
     if (pos >= 0) remainingMultiSizes.splice(pos, 1);
   });
+  if (!deficitInfo.isShort && !isAllConfirmedReady && remainingMultiSizes.length === 0) {
+    meterCls = "is-multi-done";
+  }
   const remainingMultiMap = new Map();
   remainingMultiSizes.forEach(sz => remainingMultiMap.set(sz, (remainingMultiMap.get(sz) || 0) + 1));
   const multiUnheldItems = Array.from(remainingMultiMap.entries())
