@@ -2475,17 +2475,17 @@ let _pendingScrollTarget = null;
       .mid-fish-tab {
         position: relative !important;
         z-index: 0 !important;
-        min-width: 108px !important;
-        padding: 7px 16px 6px !important;
+        min-width: 112px !important;
+        padding: 8px 16px 7px !important;
         border-radius: 11px 11px 0 0 !important;
-        font-size: 16.5px !important;
+        font-size: 17.5px !important;
         font-weight: 400 !important;
         line-height: 1.2 !important;
         text-align: center !important;
         white-space: nowrap !important;
-        background: rgba(15, 23, 42, 0.52) !important;
-        color: #94a3b8 !important;
-        border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+        background: rgba(15, 23, 42, 0.72) !important;
+        color: #cbd5e1 !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
         border-bottom: none !important;
         cursor: pointer !important;
         box-shadow: none !important;
@@ -2496,12 +2496,13 @@ let _pendingScrollTarget = null;
       .mid-fish-tab.active {
         z-index: 2 !important;
         margin-bottom: -2px !important;
-        padding-bottom: 8px !important;
-        font-size: 18px !important;
-        background: #0f172a !important;
+        padding: 9px 18px 9px !important;
+        font-size: 20px !important;
+        background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
         color: #ffffff !important;
-        border-color: rgba(148, 163, 184, 0.45) !important;
+        border: 1.5px solid #7dd3fc !important;
         border-bottom: none !important;
+        box-shadow: 0 -2px 10px rgba(56, 189, 248, 0.28) !important;
       }
       .mid-status-card {
         position: relative !important;
