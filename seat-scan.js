@@ -533,19 +533,29 @@ function removeVerifyGuest(id) {
   found.slot.guests = found.slot.guests.filter(g => String(g.id) !== String(id));
   if (found.slot.step === "seats") {
     cleanupExcessShopBlocksInSlot(found.slot);
-    if (hadAutoBefore) {
-      computeMultiShopPlacementOnSlot(found.slot);
-    }
   }
   const tabClosed = cleanupEmptyFishSlot(found.fish, null);
   if (String(state.selId) === String(id)) state.selId = null;
   const anyGuests = state.fishList.some(f => state.fishData[f] && state.fishData[f].guests.length > 0);
   if (!anyGuests) state.ocrLoaded = false;
   save(); render();
-  if (tabClosed) {
-    toast(`リストから削除し、空になった「${found.fish}」のタブと配船を閉じました`);
-  } else if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
-    toast("リストから削除しました");
+
+  const finishAfterRemove = () => {
+    if (!tabClosed && found.slot.step === "seats" && hadAutoBefore) {
+      computeMultiShopPlacementOnSlot(found.slot);
+      save(); render();
+    }
+    if (tabClosed) {
+      toast(`リストから削除し、空になった「${found.fish}」のタブと配船を閉じました`);
+    } else if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
+      toast("リストから削除しました");
+    }
+  };
+
+  if (!tabClosed && found.slot.step === "seats") {
+    promptAdjustExcessManualShopBlocks(found.slot, {}, finishAfterRemove);
+  } else {
+    finishAfterRemove();
   }
 }
 function confirmVerifiedGuests() {
@@ -1662,12 +1672,8 @@ function toggleCancelGuest() {
       if (String(state.selId) === String(id)) { state.selId = null; state.customSplitMode = false; }
 
       let autoCleaned = [];
-      let rebalRes = null;
       if (found.slot.step === "seats") {
         autoCleaned = cleanupExcessShopBlocksInSlot(found.slot);
-        if (hadAutoBefore) {
-          rebalRes = computeMultiShopPlacementOnSlot(found.slot);
-        }
       }
 
       state.guestEditMode = false;
@@ -1675,13 +1681,27 @@ function toggleCancelGuest() {
       if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
       closeModal("editModal");
 
-      if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
-        const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-        if (rebalRes && rebalRes.placedCount > 0) {
-          toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}`);
-        } else {
-          toast(`${displayName} 様に「×」をつけました${cleanedNote}`);
+      const finishAfterCancel = () => {
+        let rebalRes = null;
+        if (found.slot.step === "seats" && hadAutoBefore) {
+          rebalRes = computeMultiShopPlacementOnSlot(found.slot);
+          save(); render();
+          if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
         }
+        if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
+          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+          if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}`);
+          } else {
+            toast(`${displayName} 様に「×」をつけました${cleanedNote}`);
+          }
+        }
+      };
+
+      if (found.slot.step === "seats") {
+        promptAdjustExcessManualShopBlocks(found.slot, {}, finishAfterCancel);
+      } else {
+        finishAfterCancel();
       }
     });
     return;
@@ -1833,16 +1853,15 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
       loc.cell.holderCount = count;
     });
 
-    if (found.slot.step === "seats") {
+   if (found.slot.step === "seats") {
       cleanupExcessShopBlocksInSlot(found.slot);
       if (wasActive && oldCnt > 0 && count > oldCnt) {
         expandGuestInfo = { slot: found.slot, guestId: targetId, oldCount: oldCnt, newCount: count };
-      } else if (hadAutoBefore) {
-        computeMultiShopPlacementOnSlot(found.slot);
-      }
-      if (wasActive && oldCnt > count) {
+      } else if (wasActive && oldCnt > count) {
         reducedSlotToPrompt = found.slot;
         reducedCountToPrompt = oldCnt - count;
+      } else if (hadAutoBefore) {
+        computeMultiShopPlacementOnSlot(found.slot);
       }
     }
   } else {
@@ -1912,13 +1931,21 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
       } else {
         toast("変更を保存しました");
       }
-    } else {
-      const reduceOpened = (reducedSlotToPrompt && reducedCountToPrompt > 0)
-        ? promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore)
-        : false;
-      if (!reduceOpened && found.fish === nextFish) {
-        toast("変更を保存しました");
-      }
+    } else if (reducedSlotToPrompt && reducedCountToPrompt > 0) {
+      const adjustOpts = (found.fish === nextFish) ? { oldSize: oldCnt, newSize: count } : {};
+      promptAdjustExcessManualShopBlocks(reducedSlotToPrompt, adjustOpts, () => {
+        if (hadAutoBefore) {
+          computeMultiShopPlacementOnSlot(reducedSlotToPrompt);
+          save(); render();
+          if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
+        }
+        const reduceOpened = promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore);
+        if (!reduceOpened && found.fish === nextFish) {
+          toast("変更を保存しました");
+        }
+      });
+    } else if (found.fish === nextFish) {
+      toast("変更を保存しました");
     }
   }
 }

@@ -3391,7 +3391,7 @@ function syncBagFixedTopBanner() {
 window.enhanceGuestListModalLayout = enhanceGuestListModalLayout;
 
 // 見出しなし・黒めの濃紺・大きめの細字カスタム確認ダイアログ
-function showCustomConfirm(message, onOk) {
+function showCustomConfirm(message, onOk, onCancel) {
   let backdrop = document.getElementById("ymConfirmBackdrop");
   if (!backdrop) {
     backdrop = document.createElement("div");
@@ -3421,16 +3421,21 @@ function showCustomConfirm(message, onOk) {
     backdrop.onclick = null;
   };
 
-  cancelBtn.onclick = () => closeDialog();
+  cancelBtn.onclick = () => {
+    closeDialog();
+    if (typeof onCancel === "function") onCancel();
+  };
   backdrop.onclick = (e) => {
-    if (e.target === backdrop) closeDialog();
+    if (e.target === backdrop) {
+      closeDialog();
+      if (typeof onCancel === "function") onCancel();
+    }
   };
   okBtn.onclick = () => {
     closeDialog();
     if (typeof onOk === "function") onOk();
   };
 }
-
 function getSharedApiKey() {
   return (localStorage.getItem("fishing_api_key") || localStorage.getItem("gemini_api_key") || "").trim();
 }
@@ -4575,6 +4580,124 @@ function promptExcessManualShopBlocksIfAny(slot) {
   return true;
 }
 
+// 人数減少・キャンセル・再配置前に、余分が確定した手動 ● SEAT の縮小または解除をダイアログで確認する
+function promptAdjustExcessManualShopBlocks(slot, options = {}, onDone = null) {
+  const s = slot || getCur();
+  const done = (adjusted) => {
+    if (typeof onDone === "function") onDone(Boolean(adjusted));
+  };
+  if (!s || s.step !== "seats") {
+    done(false);
+    return false;
+  }
+
+  const excessItems = getShopFrameSummary(s).filter(item => item.excessBlocks > 0);
+  if (excessItems.length === 0) {
+    done(false);
+    return false;
+  }
+
+  const rawBlocks = getPlacedShopBlocks(s);
+  const oldSize = Number(options.oldSize) || 0;
+  const newSize = Number(options.newSize) || 0;
+
+  // ケース1：人数減少（例：6名 → 5名）で元の人数の手動枠が余分になった場合 → 後ろ側を空けて縮小を提案
+  if (oldSize >= 2 && newSize >= 2 && newSize < oldSize) {
+    const excessOld = excessItems.find(item => Number(item.size) === oldSize);
+    if (excessOld && excessOld.excessBlocks > 0) {
+      const shrinkCandidates = rawBlocks.filter(blk =>
+        blk && !blk.autoPlaced && !blk.splitGroupId && blk.size === oldSize && blk.actualLen >= oldSize
+      );
+      if (shrinkCandidates.length > 0) {
+        const targetBlk = shrinkCandidates[shrinkCandidates.length - 1];
+        const cutCount = oldSize - newSize;
+        showCustomConfirm(
+          `予約人数が ${oldSize}名 → ${newSize}名 に変更されたため、手動で確保した「● ${oldSize}名枠（${targetBlk.boatSummary}）」が余分になっています。\nこの手動枠を「● ${newSize}名枠」に縮めて ${cutCount}席 空けますか？`,
+          () => {
+            pushUndo(`手動 ● ${oldSize}名枠を ${newSize}名枠へ縮小`);
+            const sortedLocs = [...targetBlk.locs].sort((a, b) => a.index - b.index);
+            const keepLocs = sortedLocs.slice(0, newSize);
+            const dropLocs = sortedLocs.slice(newSize);
+            dropLocs.forEach(loc => {
+              const b = s.boats[loc.bIdx];
+              if (b && b[loc.sk]) b[loc.sk][loc.index] = null;
+            });
+            keepLocs.forEach((loc, idx) => {
+              const b = s.boats[loc.bIdx];
+              const cell = b && b[loc.sk] ? b[loc.sk][loc.index] : null;
+              if (cell && isShopSeat(cell)) {
+                cell.blockSize = newSize;
+                cell.blockPos = idx + 1;
+              }
+            });
+            if (state.selShopBlockId && String(state.selShopBlockId) === String(targetBlk.blockId)) {
+              state.selShopBlockId = null;
+            }
+            save();
+            render();
+            done(true);
+          },
+          () => done(false)
+        );
+        return true;
+      }
+    }
+  }
+
+  // ケース2：キャンセル・削除・1名へ減少などで余分な手動枠が残った場合 → 解除を提案
+  const targets = [];
+  const labelCounts = new Map();
+  excessItems.forEach(item => {
+    const targetSize = Number(item.size);
+    const seenSplitGroups = new Set();
+    const manualCandidates = [];
+    rawBlocks.forEach(blk => {
+      if (!blk || blk.autoPlaced) return;
+      if (blk.splitGroupId && Number(blk.splitTotalSize) === targetSize) {
+        const sgid = String(blk.splitGroupId);
+        if (!seenSplitGroups.has(sgid)) {
+          seenSplitGroups.add(sgid);
+          const fullBlk = findShopBlockById(blk.blockId, s);
+          if (fullBlk && !fullBlk.autoPlaced) manualCandidates.push(fullBlk);
+        }
+      } else if (!blk.splitGroupId && blk.size === targetSize) {
+        manualCandidates.push(blk);
+      }
+    });
+    if (manualCandidates.length === 0) return;
+    manualCandidates.slice(-item.excessBlocks).forEach(blk => {
+      targets.push(blk);
+      labelCounts.set(targetSize, (labelCounts.get(targetSize) || 0) + 1);
+    });
+  });
+
+  if (targets.length === 0) {
+    done(false);
+    return false;
+  }
+
+  const summaryText = Array.from(labelCounts.entries())
+    .sort((a, b) => b[0] - a[0])
+    .map(([sz, cnt]) => `${sz}名枠 × ${cnt}`)
+    .join("・");
+
+  showCustomConfirm(
+    `予約に対して、手動で確保した「${summaryText}」が余分になっています。\nこの手動枠を解除して空席に戻しますか？`,
+    () => {
+      pushUndo(`余分な手動 ● SEAT（${summaryText}）の解除`);
+      targets.forEach(blk => removeShopBlockById(s, blk.blockId));
+      if (state.selShopBlockId && targets.some(blk => isShopCellInSelectedBlock({ type: "SHOP", blockId: state.selShopBlockId, splitGroupId: blk.splitGroupId }, blk.blockId, s))) {
+        state.selShopBlockId = null;
+      }
+      save();
+      render();
+      done(true);
+    },
+    () => done(false)
+  );
+  return true;
+}
+
 function removeExcessShopBlocksBySize(size) {
   const curSlot = getCur();
   const targetSize = Number(size);
@@ -4656,9 +4779,9 @@ function formatGroupSizeSummary(items) {
 function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
   const avoidPatterns = Array.isArray(options.avoidPatterns) ? options.avoidPatterns : [];
   const avoidExactSigs = options.avoidExactSigs instanceof Set ? options.avoidExactSigs : new Set();
+  const allowHalfSplit = Boolean(options.allowHalfSplit);
 
   clearAutoPlacedShopBlocksInSlot(targetSlot);
-
   // 保護対象（確定客・名前付きSEAT・手動SEAT・荷物）の事前スナップショット（最終検問用）
   const baseBoatsSnapshot = JSON.parse(JSON.stringify(targetSlot.boats || []));
   const protectedCellsBefore = [];
@@ -4704,13 +4827,43 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     .filter(item => item.size >= 2 && item.remGroups > 0)
     .sort((a, b) => b.size - a.size);
 
-  const sizesToPlace = [];
+  const rawSizesToPlace = [];
   multiFrames.forEach(item => {
-    for (let k = 0; k < item.remGroups; k++) sizesToPlace.push(item.size);
+    for (let k = 0; k < item.remGroups; k++) rawSizesToPlace.push(item.size);
+  });
+
+  if (rawSizesToPlace.length === 0) {
+    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: false };
+  }
+
+  // 予約人数オーバー防止ガード：未到着人数 − 既存の手動枠席数 を超える二重確保を絶対に防ぐ
+  const capBeforeAuto = getSlotCapacityBreakdown(targetSlot);
+  const unarrivedPeople = getActiveGuests(targetSlot).reduce((acc, g) => {
+    const cnt = getBoardGuestCount(g) || 0;
+    return acc + Math.max(0, cnt - countAssignedSeatsForGuestInSlot(targetSlot, g.id));
+  }, 0);
+  let remainingAutoSeatBudget = Math.max(0, unarrivedPeople - capBeforeAuto.manualShopSeats);
+  const sizesToPlace = [];
+  const overflowBlockedSizes = [];
+  rawSizesToPlace.forEach(sz => {
+    if (sz <= remainingAutoSeatBudget) {
+      sizesToPlace.push(sz);
+      remainingAutoSeatBudget -= sz;
+    } else {
+      overflowBlockedSizes.push(`${sz}名枠`);
+    }
   });
 
   if (sizesToPlace.length === 0) {
-    return { ok: true, placedCount: 0, unplacedSizes: [], splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: false };
+    return {
+      ok: overflowBlockedSizes.length === 0,
+      placedCount: 0,
+      unplacedSizes: overflowBlockedSizes,
+      splitNotices: [],
+      bagAssumedSizes: [],
+      cycledReset: false,
+      safetyAborted: false
+    };
   }
 
   const singleItem = frameSummary.find(item => item.size === 1);
@@ -5086,7 +5239,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       placedCount++;
       createdBlocks++;
     } else {
-      const splitRes = tryPlaceHalfSplitGroup(fallbackBoats, sz);
+      const splitRes = allowHalfSplit ? tryPlaceHalfSplitGroup(fallbackBoats, sz) : false;
       if (splitRes) {
         placedCount++;
         createdBlocks += 2;
@@ -6180,8 +6333,15 @@ function findSameSurnameOnBoat(slot, bIdx, guest) {
 }
 
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
-function runAutoPlaceMultiShopBlocks(isRecalc) {
+function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
   const curSlot = getCur();
+  if (!skipExcessManualCheck) {
+    const prompted = promptAdjustExcessManualShopBlocks(curSlot, {}, () => {
+      runAutoPlaceMultiShopBlocks(isRecalc, true);
+    });
+    if (prompted) return;
+  }
+
   const existingAutoCount = countAutoPlacedShopBlocks(curSlot);
 
   if (isRecalc && existingAutoCount === 0) {
@@ -6236,7 +6396,8 @@ function runAutoPlaceMultiShopBlocks(isRecalc) {
   }
   const avoidOptions = {
     avoidPatterns: nextAvoidPatterns,
-    avoidExactSigs: new Set(nextAvoidPatterns.map(p => p.sig))
+    avoidExactSigs: new Set(nextAvoidPatterns.map(p => p.sig)),
+    allowHalfSplit: true
   };
 
   // 事前シミュレーションで分割や連続荷物への見込みが発生するか確認し、確認ダイアログに明記する
