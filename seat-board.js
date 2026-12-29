@@ -2483,7 +2483,7 @@ let _pendingScrollTarget = null;
         line-height: 1.2 !important;
         text-align: center !important;
         white-space: nowrap !important;
-        background: rgba(15, 23, 42, 0.55) !important;
+        background: #233044 !important;
         color: #94a3b8 !important;
         border: 1.5px solid rgba(148, 163, 184, 0.35) !important;
         border-bottom: none !important;
