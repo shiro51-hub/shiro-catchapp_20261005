@@ -2493,14 +2493,14 @@ let _pendingScrollTarget = null;
       .mid-fish-tab.is-single {
         cursor: default !important;
       }
-      .mid-fish-tab.active {
+     .mid-fish-tab.active {
         z-index: 2 !important;
         margin-bottom: -2px !important;
         padding: 9px 18px 9px !important;
         font-size: 20px !important;
         background: #3b4a62 !important;
         color: #ffffff !important;
-        border: 1.5px solid #e2e8f0 !important;
+        border: 1.5px solid #fcd34d !important;
         border-bottom: none !important;
         box-shadow: none !important;
       }
@@ -2514,24 +2514,24 @@ let _pendingScrollTarget = null;
         padding: 10px 12px !important;
         border-radius: 0 13px 13px 13px !important;
         background: #0f172a !important;
-        border: 1.5px solid #e2e8f0 !important;
+        border: 1.5px solid #fcd34d !important;
         box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45) !important;
       }
       .mid-status-wrap.is-short .mid-fish-tab.active {
         background: #45141a !important;
-        border-color: #f87171 !important;
+        border: 2px solid #f87171 !important;
         border-bottom: none !important;
       }
       .mid-status-card.is-short {
         background: #45141a !important;
-        border-color: #f87171 !important;
+        border: 2px solid #f87171 !important;
       }
       .mid-status-wrap.is-multi-done .mid-fish-tab.active {
-        border-color: #34d399 !important;
+        border-color: #e2e8f0 !important;
         border-bottom: none !important;
       }
       .mid-status-card.is-multi-done {
-        border-color: #34d399 !important;
+        border-color: #e2e8f0 !important;
       }
       .mid-status-wrap.is-all-done .mid-fish-tab.active {
         background: #064e3b !important;
