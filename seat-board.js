@@ -2498,7 +2498,7 @@ let _pendingScrollTarget = null;
         margin-bottom: -2px !important;
         padding: 9px 18px 9px !important;
         font-size: 20px !important;
-        background: #1e293b !important;
+        background: #3b4a62 !important;
         color: #ffffff !important;
         border: 1.5px solid #e2e8f0 !important;
         border-bottom: none !important;
