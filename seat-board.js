@@ -8824,7 +8824,12 @@ function handleSeatClick(bIdx, sk, idx) {
           } else {
             toast(`${g.name}様（全${g.count}名）の自由分割配置が完了しました${cleanedNote}`);
           }
-          promptExcessManualShopBlocksIfAny(curSlot);
+          const bagWarnAfterCustom = checkBagExceedsUnarrivedGuests(curSlot);
+          if (bagWarnAfterCustom) {
+            toast(`未到着の予約人数（残り${bagWarnAfterCustom.unarrivedGuests}名）より荷物（計${bagWarnAfterCustom.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
+          } else {
+            promptExcessManualShopBlocksIfAny(curSlot);
+          }
         } else {
           save();
           render();
