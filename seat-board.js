@@ -3260,9 +3260,55 @@ function cancelPendingBagGroup(keepBagMode = false, resetCountToOne = true) {
   if (resetCountToOne) resetBagCountToDefault();
 }
 
+// 未到着の予約に存在し、まだ複数人荷物で埋まっていない人数リスト（昇順・1人分は常に許可）を取得
+function getAllowedBagTargetCounts(slot) {
+  const s = slot || getCur();
+  const unarrivedBySize = new Map();
+  getActiveGuests(s).forEach(g => {
+    const cnt = getBoardGuestCount(g);
+    if (!cnt || cnt < 2) return;
+    const assigned = countAssignedSeatsForGuestInSlot(s, g.id);
+    if (assigned < cnt) {
+      unarrivedBySize.set(cnt, (unarrivedBySize.get(cnt) || 0) + 1);
+    }
+  });
+
+  const pendingId = pendingBagGroup ? String(pendingBagGroup.groupId) : null;
+  const placedBagBySize = new Map();
+  getPlacedBagGroups(s).forEach(bg => {
+    if (pendingId && String(bg.groupId) === pendingId) return;
+    if (bg.count >= 2 && bg.size >= 2) {
+      placedBagBySize.set(bg.size, (placedBagBySize.get(bg.size) || 0) + 1);
+    }
+  });
+
+  const allowedMulti = [];
+  unarrivedBySize.forEach((needCnt, sz) => {
+    const usedBagCnt = placedBagBySize.get(sz) || 0;
+    if (needCnt > usedBagCnt) allowedMulti.push(sz);
+  });
+  allowedMulti.sort((a, b) => a - b);
+  return [1, ...allowedMulti];
+}
+
 function applyBagTargetCountChange(nextCount) {
-  const count = setBagTargetCount(nextCount);
   const curSlot = getCur();
+  const requested = Math.min(30, Math.max(1, parseInt(nextCount, 10) || 1));
+  const allowedCounts = getAllowedBagTargetCounts(curSlot);
+
+  if (requested >= 2 && !allowedCounts.includes(requested)) {
+    const multiOnly = allowedCounts.filter(n => n >= 2);
+    const fallback = allowedCounts.includes(getBagTargetCount()) ? getBagTargetCount() : 1;
+    setBagTargetCount(fallback);
+    const availText = multiOnly.length > 0
+      ? `（未到着の複数人予約：${multiOnly.map(n => `${n}名`).join("・")}）`
+      : "（未到着の複数人予約がないため、1人分のみ配置できます）";
+    toast(`未到着の予約に「${requested}名組」がないため、${requested}人分の荷物は配置できません。${availText}`, "alert");
+    syncBagFixedTopBanner();
+    return;
+  }
+
+  const count = setBagTargetCount(requested);
 
   state.markMode = "BAG";
   state.selShopBlockId = null;
@@ -3303,11 +3349,30 @@ function applyBagTargetCountChange(nextCount) {
 }
 
 function adjustBagBannerCount(delta) {
-  const next = Math.min(30, Math.max(1, getBagTargetCount() + delta));
-  if (next === getBagTargetCount()) return;
+  const curSlot = getCur();
+  const allowedCounts = getAllowedBagTargetCounts(curSlot);
+  const current = getBagTargetCount();
+
+  let next = current;
+  if (delta > 0) {
+    const higher = allowedCounts.find(n => n > current);
+    if (higher === undefined) {
+      const multiOnly = allowedCounts.filter(n => n >= 2);
+      if (multiOnly.length === 0) {
+        toast("未到着の複数人予約がないため、1人分のみ配置できます", "alert");
+      }
+      return;
+    }
+    next = higher;
+  } else if (delta < 0) {
+    const lowerList = allowedCounts.filter(n => n < current);
+    if (lowerList.length === 0) return;
+    next = lowerList[lowerList.length - 1];
+  }
+
+  if (next === current) return;
   applyBagTargetCountChange(next);
 }
-
 function onBagBannerCountFocus(inputEl) {
   if (!inputEl) return;
   inputEl.value = "";
@@ -3436,8 +3501,10 @@ function syncBagFixedTopBanner() {
       line2.textContent = "ここをタップでオフ";
     }
   }
+ const allowedBagCounts = getAllowedBagTargetCounts(cur);
+  const maxAllowedBagCount = allowedBagCounts[allowedBagCounts.length - 1] || 1;
   if (minusBtn) minusBtn.disabled = count <= 1;
-  if (plusBtn) plusBtn.disabled = count >= 30;
+  if (plusBtn) plusBtn.disabled = count >= maxAllowedBagCount;
   if (countInp && document.activeElement !== countInp) {
     countInp.value = String(count);
   }
