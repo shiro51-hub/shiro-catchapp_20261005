@@ -8219,7 +8219,12 @@ function handleSeatClick(bIdx, sk, idx) {
           } else {
             toast(`${g.name}様（全${g.count}名）の座席を確定しました${cleanedNote}`);
           }
-          promptExcessManualShopBlocksIfAny(curSlot);
+         const bagWarnAfterCustom = checkBagExceedsUnarrivedGuests(curSlot);
+          if (bagWarnAfterCustom) {
+            toast(`未到着の予約人数（残り${bagWarnAfterCustom.unarrivedGuests}名）より荷物（計${bagWarnAfterCustom.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
+          } else {
+            promptExcessManualShopBlocksIfAny(curSlot);
+          }
         } else {
           save();
           render();
@@ -8941,6 +8946,60 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     }
 
+    // 2. 複数人分の荷物グループ（bagGroupId あり）をタップし、席数がお客さんの人数と一致する場合は一括で本席確定する
+    if (cur && cur.type === "BAG" && cur.bagGroupId && cnt >= 2) {
+      const targetBagGroupId = String(cur.bagGroupId);
+      const bagLocs = [];
+      (curSlot.boats || []).forEach((bObj, bi) => {
+        ["leftSeats", "rightSeats"].forEach(sKey => {
+          (bObj[sKey] || []).forEach((cell, si) => {
+            if (cell && cell.type === "BAG" && String(cell.bagGroupId) === targetBagGroupId) {
+              bagLocs.push({ bIdx: bi, boatName: bObj.name, sk: sKey, index: si });
+            }
+          });
+        });
+      });
+
+      if (bagLocs.length === cnt) {
+        const boatNamesSummary = [...new Set(bagLocs.map(x => x.boatName))].join("・");
+        const execConfirmExactBagGroup = () => {
+          pushUndo(`${g.name}様(${cnt}名)を ${cnt}人分の荷物へ一括本席確定`);
+          removeGuestFromSlot(curSlot, g.id);
+          bagLocs.forEach(loc => {
+            curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+              type: "ASSIGNED",
+              guestId: String(g.id),
+              name: g.name,
+              count: cnt,
+              note: g.note,
+              autoAssigned: false
+            };
+          });
+          const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+          let rebalRes = null;
+          if (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0) {
+            rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+          }
+          selectGuestForSeatAssignment(null);
+          save();
+          render();
+          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+          if (rebalRes && !rebalRes.ok) {
+            toast(`${g.name}様(${cnt}名)を荷物の全${cnt}席へ一括確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+          } else {
+            toast(`${g.name}様(${cnt}名)を ${boatNamesSummary} の荷物（全${cnt}席）へ一括確定しました${cleanedNote}`);
+          }
+          promptExcessManualShopBlocksIfAny(curSlot);
+        };
+
+        showCustomConfirm(
+          `${boatNamesSummary} の「■ 荷物（${cnt}人分・全${cnt}席）」に ${g.name}様（${cnt}名）をまとめて本席確定しますか？`,
+          execConfirmExactBagGroup
+        );
+        return;
+      }
+    }
+
     if (cnt > currentLen) {
       toast(`${g.name}様は${cnt}名のため片舷に入りきりません。「自由分割配置」に切り替えて左右に分けてください`); return;
     }
@@ -9066,7 +9125,15 @@ function handleSeatClick(bIdx, sk, idx) {
       decreasedSummaries.forEach(s => {
         checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
       });
-      promptExcessManualShopBlocksIfAny(curSlot);
+      const bagWarnAfterGroup = checkBagExceedsUnarrivedGuests(curSlot);
+      if (bagWarnAfterGroup) {
+        const bd = document.getElementById("ymConfirmBackdrop");
+        if (!bd || !bd.classList.contains("open")) {
+          toast(`未到着の予約人数（残り${bagWarnAfterGroup.unarrivedGuests}名）より荷物（計${bagWarnAfterGroup.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
+        }
+      } else {
+        promptExcessManualShopBlocksIfAny(curSlot);
+      }
     };
 
   if (hitManualBlocks.length > 0) {
