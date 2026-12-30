@@ -4968,21 +4968,59 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     return empty;
   };
 
+  const countAllEmpty = (boatsArr) => {
+    let empty = 0;
+    boatsArr.forEach(ob => {
+      ["leftSeats", "rightSeats"].forEach(osk => {
+        ob[osk].forEach(cell => { if (cell === null) empty++; });
+      });
+    });
+    return empty;
+  };
+
+  const getMaxEmptyRun = (boatsArr) => {
+    let maxRun = 0;
+    boatsArr.forEach(ob => {
+      ["leftSeats", "rightSeats"].forEach(osk => {
+        let run = 0;
+        ob[osk].forEach(cell => {
+          if (cell === null) {
+            run++;
+            if (run > maxRun) maxRun = run;
+          } else {
+            run = 0;
+          }
+        });
+      });
+    });
+    return maxRun;
+  };
+
   const makePlanSig = (plan) => plan.map(c => `${c.bIdx}:${c.sk}:${c.st}:${c.sz}`).sort().join("|");
 
-  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せず純粋な空席へ収める探索（スコア順を維持しつつ重複盤面を排除）
-  const solveAllContinuous = (boatsBase, groupSizes, enforceSingleReserve, enforceAvoidSigs) => {
-    if (groupSizes.length === 0) return [];
+  // 人数が多い順のリスト（groupSizes）全員を、1組も分断せず純粋な空席へ収める探索（枝刈り＋1名様最終検算必須）
+  const solveAllContinuous = (boatsBase, groupSizes, enforce3132Reserve, enforceAvoidSigs, reqSingleReserve) => {
+    if (groupSizes.length === 0) {
+      return countAllEmpty(boatsBase) >= reqSingleReserve ? [] : null;
+    }
     const workBoats = JSON.parse(JSON.stringify(boatsBase));
+    const suffixNeed = new Array(groupSizes.length + 1).fill(0);
+    for (let i = groupSizes.length - 1; i >= 0; i--) {
+      suffixNeed[i] = suffixNeed[i + 1] + groupSizes[i];
+    }
+    let curAllEmpty = countAllEmpty(workBoats);
+    if (curAllEmpty < suffixNeed[0] + reqSingleReserve) return null;
+
     const chosenPlan = [];
     const visitedStates = new Set();
     let nodesVisited = 0;
-    const MAX_NODES = 25000;
+    const MAX_NODES = 80000;
 
     const dfs = (idx) => {
       if (idx >= groupSizes.length) {
-        if (enforceSingleReserve && effectiveSingleReserve > 0) {
-          if (countEmptyOn3132(workBoats) < effectiveSingleReserve) return false;
+        if (curAllEmpty < reqSingleReserve) return false;
+        if (enforce3132Reserve && reqSingleReserve > 0) {
+          if (countEmptyOn3132(workBoats) < reqSingleReserve) return false;
         }
         if (enforceAvoidSigs && avoidExactSigs.size > 0) {
           if (avoidExactSigs.has(makePlanSig(chosenPlan))) return false;
@@ -4990,13 +5028,16 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         return true;
       }
       if (++nodesVisited > MAX_NODES) return false;
+      if (curAllEmpty < suffixNeed[idx] + reqSingleReserve) return false;
 
       const sz = groupSizes[idx];
+      if (getMaxEmptyRun(workBoats) < sz) return false;
+
       const cands = getOrderedCandidatesForSize(workBoats, sz, enforceAvoidSigs);
 
       for (const c of cands) {
-        if (enforceSingleReserve && effectiveSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
-          if (countEmptyOn3132(workBoats) - sz < effectiveSingleReserve) continue;
+        if (enforce3132Reserve && reqSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
+          if (countEmptyOn3132(workBoats) - sz < reqSingleReserve) continue;
         }
 
         chosenPlan.push(c);
@@ -5008,9 +5049,11 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         visitedStates.add(stateKey);
 
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = { type: "TMP" };
+        curAllEmpty -= sz;
 
         if (dfs(idx + 1)) return true;
 
+        curAllEmpty += sz;
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = null;
         chosenPlan.pop();
       }
@@ -5021,17 +5064,19 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     return null;
   };
 
-  const runContinuousSearch = (groupSizes) => {
+  const runContinuousSearch = (groupSizes, assumedBagSeats = 0) => {
+    const remSingleBags = Math.max(0, singleBags - assumedBagSeats);
+    const reqSingle = Math.max(0, rawSingleRem - remSingleBags);
     let resetFlag = false;
-    let plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, true);
+    let plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, true, reqSingle);
     if (!plan) {
-      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, true);
+      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, true, reqSingle);
     }
     if (!plan && avoidExactSigs.size > 0) {
       resetFlag = true;
-      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, false);
+      plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, true, false, reqSingle);
       if (!plan) {
-        plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, false);
+        plan = solveAllContinuous(baseBoatsSnapshot, groupSizes, false, false, reqSingle);
       }
     }
     return { plan, cycledReset: resetFlag };
@@ -5084,12 +5129,14 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     if (maxMatched.length > 0) {
       const remaining = [...sizesToPlace];
       const assumed = [];
+      let assumedSeats = 0;
       for (const mSz of maxMatched) {
         const pos = remaining.indexOf(mSz);
         if (pos >= 0) {
           remaining.splice(pos, 1);
           assumed.push(mSz);
-          const stage2 = runContinuousSearch(remaining);
+          assumedSeats += mSz;
+          const stage2 = runContinuousSearch(remaining, assumedSeats);
           if (stage2.plan) {
             const nextBoats = applyPlanToFreshBoats(stage2.plan);
             if (nextBoats && verifyAndCommitBoats(nextBoats, stage2.plan.length)) {
@@ -7733,45 +7780,78 @@ function deleteSeatAt(bIdx, sk, index) {
 }
 function canFitAll(boatsSnap, unplaced) {
   if (!unplaced || unplaced.length === 0) return true;
-  let markedSlots = 0; const blocks = [];
-  boatsSnap.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    let run = 0;
-    b[sk].forEach(c => { if (c === null) run++; else { if (isMarkSeat(c)) markedSlots++; if (run > 0) { blocks.push(run); run = 0; } } });
-    if (run > 0) blocks.push(run);
-  }));
-  const totalEmpty = blocks.reduce((a, b) => a + b, 0);
-  const totalUnplacedNeed = unplaced.reduce((a, g) => a + Number(g.count || 0), 0);
-  const netNeed = Math.max(0, totalUnplacedNeed - markedSlots);
-  if (totalEmpty < netNeed) return false;
-  if (netNeed === 0) return true;
 
-  const sorted = [...unplaced].sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
-  function tryAssign(idx, remBlocks, remMarks) {
-    if (idx === sorted.length) return true;
-    const need = Number(sorted[idx].count || 1);
+  // 純粋な空席の連続ブロックと、荷物・手動枠の連続ブロックを分けて集計（バラバラの席を複数人組として合算しない）
+  const contiguousBlocks = [];
+  let totalAvailSeats = 0;
+  boatsSnap.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+    let emptyRun = 0;
+    let markRun = 0;
+    const flushEmpty = () => {
+      if (emptyRun > 0) {
+        contiguousBlocks.push(emptyRun);
+        totalAvailSeats += emptyRun;
+        emptyRun = 0;
+      }
+    };
+    const flushMark = () => {
+      if (markRun > 0) {
+        contiguousBlocks.push(markRun);
+        totalAvailSeats += markRun;
+        markRun = 0;
+      }
+    };
+    b[sk].forEach(c => {
+      if (c === null) {
+        flushMark();
+        emptyRun++;
+      } else if (isMarkSeat(c)) {
+        flushEmpty();
+        markRun++;
+      } else {
+        flushEmpty();
+        flushMark();
+      }
+    });
+    flushEmpty();
+    flushMark();
+  }));
+
+  const multiNeeds = [];
+  let singleNeeds = 0;
+  unplaced.forEach(g => {
+    const cnt = Number(g.count || 1);
+    if (cnt >= 2) multiNeeds.push(cnt);
+    else if (cnt === 1) singleNeeds += 1;
+  });
+
+  const totalNeed = multiNeeds.reduce((a, b) => a + b, 0) + singleNeeds;
+  if (totalAvailSeats < totalNeed) return false;
+  if (multiNeeds.length === 0) return true;
+
+  multiNeeds.sort((a, b) => b - a);
+  contiguousBlocks.sort((a, b) => b - a);
+
+  let steps = 0;
+  const MAX_STEPS = 20000;
+  function tryAssignMulti(idx, remBlocks) {
+    if (idx === multiNeeds.length) return true;
+    if (++steps > MAX_STEPS) return false;
+    const need = multiNeeds[idx];
     const triedSizes = new Set();
     for (let k = 0; k < remBlocks.length; k++) {
       if (remBlocks[k] >= need && !triedSizes.has(remBlocks[k])) {
         triedSizes.add(remBlocks[k]);
-        const nextBlocks = [...remBlocks]; nextBlocks[k] -= need;
-        if (tryAssign(idx + 1, nextBlocks, remMarks)) return true;
-      }
-    }
-    const markCover = Math.min(need, remMarks), remAfterMark = need - markCover, availEmpty = remBlocks.reduce((a, b) => a + b, 0);
-    if (availEmpty >= remAfterMark) {
-      if (remAfterMark === 0) { if (tryAssign(idx + 1, remBlocks, remMarks - markCover)) return true; }
-      else {
-        const nextBlocks = [...remBlocks].sort((a, b) => b - a);
-        let leftToFill = remAfterMark;
-        for (let k = 0; k < nextBlocks.length && leftToFill > 0; k++) { const take = Math.min(nextBlocks[k], leftToFill); nextBlocks[k] -= take; leftToFill -= take; }
-        if (leftToFill === 0 && tryAssign(idx + 1, nextBlocks, remMarks - markCover)) return true;
+        const nextBlocks = [...remBlocks];
+        nextBlocks[k] -= need;
+        if (tryAssignMulti(idx + 1, nextBlocks)) return true;
       }
     }
     return false;
   }
-  return tryAssign(0, blocks, markedSlots);
-}
 
+  return tryAssignMulti(0, contiguousBlocks);
+}
 function evalPlace(bIdx, sk, start, guest) {
   const cur = getCur(), b = cur.boats[bIdx];
   if (!b || !b[sk]) return { valid: false };
