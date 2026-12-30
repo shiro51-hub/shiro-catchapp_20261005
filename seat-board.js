@@ -7781,40 +7781,40 @@ function deleteSeatAt(bIdx, sk, index) {
 function canFitAll(boatsSnap, unplaced) {
   if (!unplaced || unplaced.length === 0) return true;
 
-  // 純粋な空席の連続ブロックと、荷物・手動枠の連続ブロックを分けて集計（バラバラの席を複数人組として合算しない）
+  // 隣り合う「空席(null)」と「■ 荷物(BAG)」は1つの連続空間として繋げて数える（離れ離れの荷物同士は合算しない）
   const contiguousBlocks = [];
   let totalAvailSeats = 0;
   boatsSnap.forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
-    let emptyRun = 0;
-    let markRun = 0;
-    const flushEmpty = () => {
-      if (emptyRun > 0) {
-        contiguousBlocks.push(emptyRun);
-        totalAvailSeats += emptyRun;
-        emptyRun = 0;
+    let openOrBagRun = 0;
+    let shopRun = 0;
+    const flushOpenOrBag = () => {
+      if (openOrBagRun > 0) {
+        contiguousBlocks.push(openOrBagRun);
+        totalAvailSeats += openOrBagRun;
+        openOrBagRun = 0;
       }
     };
-    const flushMark = () => {
-      if (markRun > 0) {
-        contiguousBlocks.push(markRun);
-        totalAvailSeats += markRun;
-        markRun = 0;
+    const flushShop = () => {
+      if (shopRun > 0) {
+        contiguousBlocks.push(shopRun);
+        totalAvailSeats += shopRun;
+        shopRun = 0;
       }
     };
     b[sk].forEach(c => {
-      if (c === null) {
-        flushMark();
-        emptyRun++;
-      } else if (isMarkSeat(c)) {
-        flushEmpty();
-        markRun++;
+      if (c === null || (c && c.type === "BAG")) {
+        flushShop();
+        openOrBagRun++;
+      } else if (isShopSeat(c)) {
+        flushOpenOrBag();
+        shopRun++;
       } else {
-        flushEmpty();
-        flushMark();
+        flushOpenOrBag();
+        flushShop();
       }
     });
-    flushEmpty();
-    flushMark();
+    flushOpenOrBag();
+    flushShop();
   }));
 
   const multiNeeds = [];
@@ -7834,9 +7834,13 @@ function canFitAll(boatsSnap, unplaced) {
 
   let steps = 0;
   const MAX_STEPS = 20000;
+  let timedOut = false;
   function tryAssignMulti(idx, remBlocks) {
     if (idx === multiNeeds.length) return true;
-    if (++steps > MAX_STEPS) return false;
+    if (++steps > MAX_STEPS) {
+      timedOut = true;
+      return false;
+    }
     const need = multiNeeds[idx];
     const triedSizes = new Set();
     for (let k = 0; k < remBlocks.length; k++) {
@@ -7845,14 +7849,16 @@ function canFitAll(boatsSnap, unplaced) {
         const nextBlocks = [...remBlocks];
         nextBlocks[k] -= need;
         if (tryAssignMulti(idx + 1, nextBlocks)) return true;
+        if (timedOut) return false;
       }
     }
     return false;
   }
 
-  return tryAssignMulti(0, contiguousBlocks);
-}
-function evalPlace(bIdx, sk, start, guest) {
+  const ok = tryAssignMulti(0, contiguousBlocks);
+  // 荷物が多く組み合わせが膨大で判定しきれない場合は、誤報で案内を止めない
+  return ok || timedOut;
+}function evalPlace(bIdx, sk, start, guest) {
   const cur = getCur(), b = cur.boats[bIdx];
   if (!b || !b[sk]) return { valid: false };
   const arr = b[sk], st = Number(start), cnt = Number(guest.count) || 1;
@@ -7880,6 +7886,171 @@ function evalPlace(bIdx, sk, start, guest) {
   }).filter(Boolean);
 
   return { valid: true, fits: canFitAll(clone, unplaced) };
+}
+
+// 並び不可・再配置不可のときに「荷物を1席詰める」「手動枠を移す」「別の空き席へ案内する」ヒントを作成（提案のみで自動変更はしない）
+function buildSeatAdviceText(curSlot, bIdx, sk, st, guest, mode) {
+  if (!curSlot || !guest) return "";
+  const cnt = Number(guest.count) || 1;
+  const sideText = (sKey) => (sKey === "leftSeats" ? "左舷" : "右舷");
+  const hints = [];
+
+  // 今回のお客さんを仮配置した盤面を作成
+  const baseSlot = JSON.parse(JSON.stringify(curSlot));
+  removeGuestFromSlot(baseSlot, guest.id);
+  const baseArr = baseSlot.boats[bIdx] && baseSlot.boats[bIdx][sk];
+  if (!baseArr || st < 0 || st + cnt > baseArr.length) return "";
+  for (let i = st; i < st + cnt; i++) {
+    baseArr[i] = {
+      type: "ASSIGNED",
+      guestId: String(guest.id),
+      name: guest.name,
+      count: cnt,
+      note: guest.note,
+      autoAssigned: false
+    };
+  }
+  cleanupExcessShopBlocksInSlot(baseSlot);
+
+  const checkSolved = (testSlot) => {
+    if (mode === "rebalance") {
+      return computeMultiShopPlacementOnSlot(testSlot).ok;
+    }
+    const workBoats = JSON.parse(JSON.stringify(testSlot.boats));
+    workBoats.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
+      boat[s] = boat[s].map(c => (isAutoPlacedShopSeat(c) ? null : c));
+    }));
+    const unplaced = getActiveGuests(testSlot).map(g => {
+      let assigned = 0;
+      workBoats.forEach(boat => ["leftSeats", "rightSeats"].forEach(s => {
+        boat[s].forEach(c => { if (c && c.type === "ASSIGNED" && String(c.guestId) === String(g.id)) assigned++; });
+      }));
+      const rem = Math.max(0, (getBoardGuestCount(g) || 1) - assigned);
+      return rem > 0 ? { ...g, count: rem } : null;
+    }).filter(Boolean);
+    return canFitAll(workBoats, unplaced);
+  };
+
+  // 1. 荷物を隣の空席へ1席詰める提案（純粋な空席が繋がるケース）
+  let bagHint = "";
+  let bagTries = 0;
+  for (let bi = 0; bi < baseSlot.boats.length && !bagHint && bagTries < 16; bi++) {
+    const b = baseSlot.boats[bi];
+    for (const sKey of ["leftSeats", "rightSeats"]) {
+      const arr = b[sKey] || [];
+      for (let i = 0; i < arr.length && !bagHint && bagTries < 16; i++) {
+        const c = arr[i];
+        if (!c || c.type !== "BAG" || (c.bagGroupId && getBagGroupSize(c) > 1)) continue;
+        for (const adj of [i - 1, i + 1]) {
+          if (adj < 0 || adj >= arr.length || arr[adj] !== null) continue;
+          // 動かすことで反対側の空席や隣と繋がる可能性がある場合のみ試す
+          const opp = i + (i - adj);
+          const hasEmptyOpposite = (opp >= 0 && opp < arr.length && arr[opp] === null);
+          const adjNext = adj + (adj - i);
+          const movesTowardEdgeOrOccupied = (adjNext < 0 || adjNext >= arr.length || arr[adjNext] !== null);
+          if (!hasEmptyOpposite && !movesTowardEdgeOrOccupied) continue;
+
+          bagTries++;
+          const testSlot = JSON.parse(JSON.stringify(baseSlot));
+          testSlot.boats[bi][sKey][adj] = testSlot.boats[bi][sKey][i];
+          testSlot.boats[bi][sKey][i] = null;
+          if (checkSolved(testSlot)) {
+            bagHint = `💡 ヒント：${b.name} ${sideText(sKey)}${i + 1}番の「■ 荷物」を${adj + 1}番へ1席詰めると、後続も並んで座れます`;
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (bagHint) hints.push(bagHint);
+
+  // 2. 手動の ● SEAT（人数枠）を別の空き席へ移す提案
+  if (!bagHint) {
+    let shopHint = "";
+    const manualBlocks = getPlacedShopBlocks(baseSlot).filter(blk => !blk.autoPlaced && !blk.isSplit && blk.actualLen >= 2);
+    let shopTries = 0;
+    for (const blk of manualBlocks) {
+      if (shopHint || shopTries >= 12) break;
+      const sz = blk.actualLen;
+      const srcStart = Math.min(...blk.indices);
+      const srcEnd = Math.max(...blk.indices);
+      for (let bi = 0; bi < baseSlot.boats.length && !shopHint && shopTries < 12; bi++) {
+        const dstBoat = baseSlot.boats[bi];
+        for (const sKey of ["leftSeats", "rightSeats"]) {
+          const arr = dstBoat[sKey] || [];
+          for (let dstSt = 0; dstSt <= arr.length - sz && !shopHint && shopTries < 12; dstSt++) {
+            if (bi === blk.bIdx && sKey === blk.sk && dstSt === srcStart) continue;
+            let allEmpty = true;
+            for (let k = dstSt; k < dstSt + sz; k++) {
+              if (arr[k] !== null) { allEmpty = false; break; }
+            }
+            if (!allEmpty) continue;
+            shopTries++;
+            const testSlot = JSON.parse(JSON.stringify(baseSlot));
+            removeShopBlockById(testSlot, blk.blockId);
+            for (let k = dstSt; k < dstSt + sz; k++) {
+              testSlot.boats[bi][sKey][k] = {
+                type: "SHOP",
+                blockId: blk.blockId,
+                blockSize: blk.size,
+                blockPos: k - dstSt + 1,
+                autoPlaced: false,
+                holderId: "",
+                holderName: "",
+                holderCount: 0
+              };
+            }
+            if (checkSolved(testSlot)) {
+              shopHint = `💡 ヒント：${blk.boatName} ${sideText(blk.sk)}${srcStart + 1}〜${srcEnd + 1}番の「● ${blk.size}名枠」を ${dstBoat.name} ${sideText(sKey)}${dstSt + 1}〜${dstSt + sz}番へ移すと収まります`;
+              break;
+            }
+          }
+        }
+      }
+    }
+    if (shopHint) hints.push(shopHint);
+  }
+
+  // 3. 誰も動かさずにそのまま案内できる別の空き席を提案（最大1件）
+  let altSeatHint = "";
+  for (let bi = 0; bi < curSlot.boats.length && !altSeatHint; bi++) {
+    const ob = curSlot.boats[bi];
+    for (const sKey of ["leftSeats", "rightSeats"]) {
+      const arr = ob[sKey] || [];
+      for (let ost = 0; ost <= arr.length - cnt && !altSeatHint; ost++) {
+        if (bi === bIdx && sKey === sk && ost === st) continue;
+        let pureEmpty = true;
+        for (let k = ost; k < ost + cnt; k++) {
+          const cell = arr[k];
+          if (cell !== null && !isAutoPlacedShopSeat(cell)) { pureEmpty = false; break; }
+        }
+        if (!pureEmpty) continue;
+        const altEv = evalPlace(bi, sKey, ost, guest);
+        if (!altEv.valid || !altEv.fits) continue;
+        if (mode === "rebalance") {
+          const altSlot = JSON.parse(JSON.stringify(curSlot));
+          removeGuestFromSlot(altSlot, guest.id);
+          for (let k = ost; k < ost + cnt; k++) {
+            altSlot.boats[bi][sKey][k] = {
+              type: "ASSIGNED",
+              guestId: String(guest.id),
+              name: guest.name,
+              count: cnt,
+              note: guest.note,
+              autoAssigned: false
+            };
+          }
+          cleanupExcessShopBlocksInSlot(altSlot);
+          if (!computeMultiShopPlacementOnSlot(altSlot).ok) continue;
+        }
+        const rangeStr = cnt > 1 ? `${ost + 1}〜${ost + cnt}番` : `${ost + 1}番`;
+        altSeatHint = `💡 別の案内候補：${ob.name} ${sideText(sKey)}${rangeStr}（このまま並んで座れます）`;
+      }
+    }
+  }
+  if (altSeatHint) hints.push(altSeatHint);
+
+  return hints.length > 0 ? `\n\n${hints.join("\n")}` : "";
 }
 
 function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId, ignoreHolderId) {
@@ -8169,15 +8340,17 @@ function handleSeatClick(bIdx, sk, idx) {
     };
 
     if (simCheck.active && !simCheck.canRebalance) {
+      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
       showCustomConfirm(
-        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`,
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`,
         execAssignInPrivacyMode
       );
       return;
     }
 
     if (!ev.fits) {
-      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignInPrivacyMode);
+      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
+      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignInPrivacyMode);
       return;
     }
 
@@ -8915,15 +9088,17 @@ function handleSeatClick(bIdx, sk, idx) {
     }
 
     if (simCheck.active && !simCheck.canRebalance) {
+      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
       showCustomConfirm(
-        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？`,
+        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？${advice}`,
         execAssignGuestGroup
       );
       return;
     }
 
     if (!ev.fits) {
-      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？`, execAssignGuestGroup);
+      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
+      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignGuestGroup);
       return;
     }
 
