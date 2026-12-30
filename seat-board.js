@@ -8618,6 +8618,7 @@ function handleSeatClick(bIdx, sk, idx) {
       }
       execCustomGuestSeat(simCheck.active, simCheck.active ? simCheck : null);
       return;
+    }
 
     if (cur && cur.type === "ASSIGNED" && String(cur.guestId) === String(g.id)) {
       selectGuestForSeatAssignment(null);
