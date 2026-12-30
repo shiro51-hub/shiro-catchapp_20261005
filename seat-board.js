@@ -3260,9 +3260,12 @@ function cancelPendingBagGroup(keepBagMode = false, resetCountToOne = true) {
   if (resetCountToOne) resetBagCountToDefault();
 }
 
-// 未到着の予約に存在し、まだ複数人荷物で埋まっていない人数リスト（昇順・1人分は常に許可）を取得
-function getAllowedBagTargetCounts(slot) {
+// 未到着の複数人予約（まだ荷物で埋まっていない分）と照合し、確認メッセージが必要なら返す
+function getBagMismatchConfirmMessage(slot, targetCount) {
+  const count = Number(targetCount) || 1;
+  if (count < 2) return "";
   const s = slot || getCur();
+
   const unarrivedBySize = new Map();
   getActiveGuests(s).forEach(g => {
     const cnt = getBoardGuestCount(g);
@@ -3282,33 +3285,39 @@ function getAllowedBagTargetCounts(slot) {
     }
   });
 
-  const allowedMulti = [];
+  const remMultiEntries = [];
+  let hasExactMatch = false;
+  let hasLargerReserve = false;
+
   unarrivedBySize.forEach((needCnt, sz) => {
-    const usedBagCnt = placedBagBySize.get(sz) || 0;
-    if (needCnt > usedBagCnt) allowedMulti.push(sz);
+    const rem = Math.max(0, needCnt - (placedBagBySize.get(sz) || 0));
+    if (rem > 0) {
+      remMultiEntries.push([sz, rem]);
+      if (sz === count) hasExactMatch = true;
+      if (sz > count) hasLargerReserve = true;
+    }
   });
-  allowedMulti.sort((a, b) => a - b);
-  return [1, ...allowedMulti];
+
+  // 1. ぴったり同じ人数の未到着予約がある場合は確認なしで通す
+  if (hasExactMatch) return "";
+
+  remMultiEntries.sort((a, b) => b[0] - a[0]);
+  const summaryText = remMultiEntries.length > 0
+    ? `未到着の複数人予約：${remMultiEntries.map(([sz, c]) => `${sz}名×${c}`).join("・")}`
+    : "未到着の複数人予約はありません";
+
+  // 2. 予約にない人数だが、それより大きい予約がある場合（当日1名減など）
+  if (hasLargerReserve) {
+    return `未到着の予約に「${count}名組」はありません。\n（${summaryText}）\n\n当日人数減などの変更でしょうか？このまま「${count}人分の荷物」として配置しますか？`;
+  }
+
+  // 3. 予約の最大人数より大きい、または複数人予約がない場合
+  return `未到着の予約に「${count}名組」はありません。\n（${summaryText}）\n\n予約漏れや入力ミスの可能性がありますが、このまま「${count}人分の荷物」として配置しますか？`;
 }
 
 function applyBagTargetCountChange(nextCount) {
+  const count = setBagTargetCount(nextCount);
   const curSlot = getCur();
-  const requested = Math.min(30, Math.max(1, parseInt(nextCount, 10) || 1));
-  const allowedCounts = getAllowedBagTargetCounts(curSlot);
-
-  if (requested >= 2 && !allowedCounts.includes(requested)) {
-    const multiOnly = allowedCounts.filter(n => n >= 2);
-    const fallback = allowedCounts.includes(getBagTargetCount()) ? getBagTargetCount() : 1;
-    setBagTargetCount(fallback);
-    const availText = multiOnly.length > 0
-      ? `（未到着の複数人予約：${multiOnly.map(n => `${n}名`).join("・")}）`
-      : "（未到着の複数人予約がないため、1人分のみ配置できます）";
-    toast(`未到着の予約に「${requested}名組」がないため、${requested}人分の荷物は配置できません。${availText}`, "alert");
-    syncBagFixedTopBanner();
-    return;
-  }
-
-  const count = setBagTargetCount(requested);
 
   state.markMode = "BAG";
   state.selShopBlockId = null;
@@ -3328,6 +3337,7 @@ function applyBagTargetCountChange(nextCount) {
 
   if (pendingBagGroup && pendingBagGroup.selectedCoords.length < count) {
     pendingBagGroup.targetCount = count;
+    pendingBagGroup.confirmedMismatch = false;
     pendingBagGroup.selectedCoords.forEach(pt => {
       const b = curSlot && curSlot.boats[pt.bIdx];
       const cell = b && b[pt.sk] && b[pt.sk][pt.idx];
@@ -3342,38 +3352,18 @@ function applyBagTargetCountChange(nextCount) {
     pendingBagGroup = {
       groupId: makeUniqueId("baggrp"),
       targetCount: count,
-      selectedCoords: []
+      selectedCoords: [],
+      confirmedMismatch: false
     };
   }
   render();
 }
 
 function adjustBagBannerCount(delta) {
-  const curSlot = getCur();
-  const allowedCounts = getAllowedBagTargetCounts(curSlot);
-  const current = getBagTargetCount();
-
-  let next = current;
-  if (delta > 0) {
-    const higher = allowedCounts.find(n => n > current);
-    if (higher === undefined) {
-      const multiOnly = allowedCounts.filter(n => n >= 2);
-      if (multiOnly.length === 0) {
-        toast("未到着の複数人予約がないため、1人分のみ配置できます", "alert");
-      }
-      return;
-    }
-    next = higher;
-  } else if (delta < 0) {
-    const lowerList = allowedCounts.filter(n => n < current);
-    if (lowerList.length === 0) return;
-    next = lowerList[lowerList.length - 1];
-  }
-
-  if (next === current) return;
+  const next = Math.min(30, Math.max(1, getBagTargetCount() + delta));
+  if (next === getBagTargetCount()) return;
   applyBagTargetCountChange(next);
-}
-function onBagBannerCountFocus(inputEl) {
+}function onBagBannerCountFocus(inputEl) {
   if (!inputEl) return;
   inputEl.value = "";
 }
@@ -3501,10 +3491,8 @@ function syncBagFixedTopBanner() {
       line2.textContent = "ここをタップでオフ";
     }
   }
- const allowedBagCounts = getAllowedBagTargetCounts(cur);
-  const maxAllowedBagCount = allowedBagCounts[allowedBagCounts.length - 1] || 1;
-  if (minusBtn) minusBtn.disabled = count <= 1;
-  if (plusBtn) plusBtn.disabled = count >= maxAllowedBagCount;
+ if (minusBtn) minusBtn.disabled = count <= 1;
+  if (plusBtn) plusBtn.disabled = count >= 30;
   if (countInp && document.activeElement !== countInp) {
     countInp.value = String(count);
   }
@@ -8736,51 +8724,66 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
 
-      curSlot.boats[bIdx][sk][seatIdx] = {
-        type: "BAG",
-        holderId: "",
-        holderName: "",
-        holderCount: 0,
-        bagGroupId: pendingBagGroup.groupId,
-        bagGroupSize: pendingBagGroup.targetCount
-      };
-      pendingBagGroup.selectedCoords.push({ bIdx, sk, idx: seatIdx });
+      const execPickPendingBagSeat = () => {
+        if (!pendingBagGroup) return;
+        curSlot.boats[bIdx][sk][seatIdx] = {
+          type: "BAG",
+          holderId: "",
+          holderName: "",
+          holderCount: 0,
+          bagGroupId: pendingBagGroup.groupId,
+          bagGroupSize: pendingBagGroup.targetCount
+        };
+        pendingBagGroup.selectedCoords.push({ bIdx, sk, idx: seatIdx });
 
-      const picked = pendingBagGroup.selectedCoords.length;
-      const total = pendingBagGroup.targetCount;
-      if (picked >= total) {
-        const coordsCopy = pendingBagGroup.selectedCoords.map(pt => ({ ...pt }));
-        const savedGroupId = pendingBagGroup.groupId;
-        coordsCopy.forEach(pt => {
-          curSlot.boats[pt.bIdx][pt.sk][pt.idx] = null;
-        });
-        pushUndo(`■ 荷物（${total}人分）の配置`);
-        coordsCopy.forEach(pt => {
-          curSlot.boats[pt.bIdx][pt.sk][pt.idx] = {
-            type: "BAG",
-            holderId: "",
-            holderName: "",
-            holderCount: 0,
-            bagGroupId: savedGroupId,
-            bagGroupSize: total
-          };
-        });
-        pendingBagGroup = null;
-        resetBagCountToDefault();
-        save();
-        render();
-        const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
-        if (bagWarn) {
-          toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+        const picked = pendingBagGroup.selectedCoords.length;
+        const total = pendingBagGroup.targetCount;
+        if (picked >= total) {
+          const coordsCopy = pendingBagGroup.selectedCoords.map(pt => ({ ...pt }));
+          const savedGroupId = pendingBagGroup.groupId;
+          coordsCopy.forEach(pt => {
+            curSlot.boats[pt.bIdx][pt.sk][pt.idx] = null;
+          });
+          pushUndo(`■ 荷物（${total}人分）の配置`);
+          coordsCopy.forEach(pt => {
+            curSlot.boats[pt.bIdx][pt.sk][pt.idx] = {
+              type: "BAG",
+              holderId: "",
+              holderName: "",
+              holderCount: 0,
+              bagGroupId: savedGroupId,
+              bagGroupSize: total
+            };
+          });
+          pendingBagGroup = null;
+          resetBagCountToDefault();
+          save();
+          render();
+          const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
+          if (bagWarn) {
+            toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+          } else {
+            toast(`${total}人分の荷物を配置しました`);
+          }
         } else {
-          toast(`${total}人分の荷物を配置しました`);
+          render();
+          toast(`どの席を ${total} つ選びますか？（${picked}/${total}席）`);
         }
-      } else {
-        render();
-        toast(`どの席を ${total} つ選びますか？（${picked}/${total}席）`);
+      };
+
+      if (pendingBagGroup.selectedCoords.length === 0 && !pendingBagGroup.confirmedMismatch) {
+        const mismatchMsg = getBagMismatchConfirmMessage(curSlot, pendingBagGroup.targetCount);
+        if (mismatchMsg) {
+          showCustomConfirm(mismatchMsg, () => {
+            if (pendingBagGroup) pendingBagGroup.confirmedMismatch = true;
+            execPickPendingBagSeat();
+          });
+          return;
+        }
       }
+
+      execPickPendingBagSeat();
       return;
-    }
 
    if (cur && cur.type === "BAG") {
       toast("移動・解除は上の帯で荷物モードをオフにしてからタップしてください");
