@@ -3160,6 +3160,56 @@ let _pendingScrollTarget = null;
         border-radius: 8px !important;
         border: 1px solid #475569 !important;
       }
+
+      /* 自動配置・再配置 計算中スピナーオーバーレイ */
+      #ymCalcLoadingBackdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(2, 6, 23, 0.72) !important;
+        display: none !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 18px !important;
+        z-index: 100000 !important;
+      }
+      #ymCalcLoadingBackdrop.open {
+        display: flex !important;
+      }
+      .ym-calc-loading-box {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 14px !important;
+        min-width: 230px !important;
+        padding: 24px 28px !important;
+        border-radius: 18px !important;
+        background: #0c1e3e !important;
+        border: 2px solid #38bdf8 !important;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.78) !important;
+        color: #ffffff !important;
+      }
+      @keyframes ymCalcSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      .ym-calc-spinner {
+        width: 44px !important;
+        height: 44px !important;
+        border-radius: 50% !important;
+        border: 4px solid rgba(56, 189, 248, 0.25) !important;
+        border-top-color: #38bdf8 !important;
+        animation: ymCalcSpin 0.85s linear infinite !important;
+        box-sizing: border-box !important;
+      }
+      .ym-calc-loading-text {
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0.04em !important;
+        color: #f8fafc !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   };
@@ -5016,7 +5066,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     let nodesVisited = 0;
     const MAX_NODES = 80000;
 
-    const dfs = (idx) => {
+    const dfs = (idx, minPosKey) => {
       if (idx >= groupSizes.length) {
         if (curAllEmpty < reqSingleReserve) return false;
         if (enforce3132Reserve && reqSingleReserve > 0) {
@@ -5034,8 +5084,10 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       if (getMaxEmptyRun(workBoats) < sz) return false;
 
       const cands = getOrderedCandidatesForSize(workBoats, sz, enforceAvoidSigs);
+      const nextSameSize = (idx + 1 < groupSizes.length && groupSizes[idx + 1] === sz);
 
       for (const c of cands) {
+        if (minPosKey >= 0 && c.posKey <= minPosKey) continue;
         if (enforce3132Reserve && reqSingleReserve > 0 && isEasyBoardingBoat(workBoats[c.bIdx].name)) {
           if (countEmptyOn3132(workBoats) - sz < reqSingleReserve) continue;
         }
@@ -5051,7 +5103,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = { type: "TMP" };
         curAllEmpty -= sz;
 
-        if (dfs(idx + 1)) return true;
+        if (dfs(idx + 1, nextSameSize ? c.posKey : -1)) return true;
 
         curAllEmpty += sz;
         for (let i = c.st; i < c.st + sz; i++) workBoats[c.bIdx][c.sk][i] = null;
@@ -5060,7 +5112,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
       return false;
     };
 
-    if (dfs(0)) return chosenPlan;
+    if (dfs(0, -1)) return chosenPlan;
     return null;
   };
 
@@ -6386,8 +6438,36 @@ function findSameSurnameOnBoat(slot, bIdx, guest) {
   return foundNames.size > 0 ? { boatName: boat.name, names: [...foundNames] } : null;
 }
 
+let _isAutoPlaceComputing = false;
+
+function showCalcLoadingOverlay(message) {
+  if (typeof document === "undefined") return;
+  let bd = document.getElementById("ymCalcLoadingBackdrop");
+  if (!bd) {
+    bd = document.createElement("div");
+    bd.id = "ymCalcLoadingBackdrop";
+    bd.innerHTML = `
+      <div class="ym-calc-loading-box" role="status" aria-live="polite">
+        <div class="ym-calc-spinner" aria-hidden="true"></div>
+        <div id="ymCalcLoadingText" class="ym-calc-loading-text"></div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+  }
+  const textEl = document.getElementById("ymCalcLoadingText");
+  if (textEl) textEl.textContent = String(message || "配置を計算中…");
+  bd.classList.add("open");
+}
+
+function hideCalcLoadingOverlay() {
+  if (typeof document === "undefined") return;
+  const bd = document.getElementById("ymCalcLoadingBackdrop");
+  if (bd) bd.classList.remove("open");
+}
+
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
+  if (_isAutoPlaceComputing) return;
   const curSlot = getCur();
   if (!skipExcessManualCheck) {
     const prompted = promptAdjustExcessManualShopBlocks(curSlot, {}, () => {
@@ -6454,54 +6534,75 @@ function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
     allowHalfSplit: true
   };
 
-  // 事前シミュレーションで分割や連続荷物への見込みが発生するか確認し、確認ダイアログに明記する
-  const previewSim = JSON.parse(JSON.stringify(simSlot));
-  const previewRes = computeMultiShopPlacementOnSlot(previewSim, avoidOptions);
-  const splitWarningText = previewRes.splitNotices.length > 0
-    ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
-    : "";
-  const bagAssumedLabel = formatGroupSizeSummary(previewRes.bagAssumedSizes);
-  const bagAssumedText = bagAssumedLabel
-    ? `\n※連続した荷物に「${bagAssumedLabel}」が含まれる前提で、残りを純粋な空席へ配置します（荷物の席は上書きしません）\n`
-    : "";
+  _isAutoPlaceComputing = true;
+  showCalcLoadingOverlay(isRecalc ? "別パターンを計算中…" : "配置を計算中…");
 
-  const confirmMsg = isRecalc
-    ? `現在とは別の配置パターンで再度割り振りしますか？${bagAssumedText}${splitWarningText}`
-    : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${bagAssumedText}${splitWarningText}`;
-
- showCustomConfirm(confirmMsg, () => {
-    pushUndo(isRecalc ? "複数枠の別パターン再配置" : `複数枠（${sizesToPlace.length}組）の自動配置`);
-
-    const res = previewRes;
-    if (!res.safetyAborted) {
-      curSlot.boats = previewSim.boats;
-    }
-    if (isRecalc) {
-      _autoPlaceHistory = res.cycledReset ? [] : nextAvoidPatterns;
-    } else {
-      _autoPlaceHistory = [];
+  const runCalcAndConfirm = () => {
+    let previewSim = null;
+    let previewRes = null;
+    try {
+      // 事前シミュレーションで分割や連続荷物への見込みが発生するか確認し、確認ダイアログに明記する
+      previewSim = JSON.parse(JSON.stringify(simSlot));
+      previewRes = computeMultiShopPlacementOnSlot(previewSim, avoidOptions);
+    } finally {
+      _isAutoPlaceComputing = false;
+      hideCalcLoadingOverlay();
     }
 
-    resetShopModeState();
-    save();
-    render();
+    if (!previewRes || !previewSim) return;
 
-    if (res.safetyAborted) {
-      toast("安全チェックにより自動配置を中止しました（既存の座席・荷物は保護されています）", "alert");
-    } else if (!res.ok) {
-      toast(`${res.placedCount}組を配置しました（未配置：${formatGroupSizeSummary(res.unplacedSizes)}）`, "alert");
-    } else if (res.bagAssumedSizes && res.bagAssumedSizes.length > 0) {
-      toast(`連続荷物に「${formatGroupSizeSummary(res.bagAssumedSizes)}」を見込み、残り ${res.placedCount}組を純粋な空席へ配置しました`);
-    } else if (res.splitNotices.length > 0) {
-      toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
-    } else if (isRecalc && res.cycledReset) {
-      toast(`別パターンを一周したため最初の配置に戻しました（${res.placedCount}組）`);
-    } else {
-      toast(isRecalc
-        ? `別パターンに再配置しました（${res.placedCount}組）`
-        : `複数枠 ${res.placedCount}組を自動配置しました`);
-    }
-  });
+    const splitWarningText = previewRes.splitNotices.length > 0
+      ? `\n※片舷に並ばないため半分に分けて最優先で確保します：\n・${previewRes.splitNotices.join("\n・")}\n`
+      : "";
+    const bagAssumedLabel = formatGroupSizeSummary(previewRes.bagAssumedSizes);
+    const bagAssumedText = bagAssumedLabel
+      ? `\n※連続した荷物に「${bagAssumedLabel}」が含まれる前提で、残りを純粋な空席へ配置します（荷物の席は上書きしません）\n`
+      : "";
+
+    const confirmMsg = isRecalc
+      ? `現在とは別の配置パターンで再度割り振りしますか？${bagAssumedText}${splitWarningText}`
+      : `未確保の複数枠（${sizesToPlace.length}組・計${totalMultiSlotsNeeded}席）を自動で配置しますか？${bagAssumedText}${splitWarningText}`;
+
+    showCustomConfirm(confirmMsg, () => {
+      pushUndo(isRecalc ? "複数枠の別パターン再配置" : `複数枠（${sizesToPlace.length}組）の自動配置`);
+
+      const res = previewRes;
+      if (!res.safetyAborted) {
+        curSlot.boats = previewSim.boats;
+      }
+      if (isRecalc) {
+        _autoPlaceHistory = res.cycledReset ? [] : nextAvoidPatterns;
+      } else {
+        _autoPlaceHistory = [];
+      }
+
+      resetShopModeState();
+      save();
+      render();
+
+      if (res.safetyAborted) {
+        toast("安全チェックにより自動配置を中止しました（既存の座席・荷物は保護されています）", "alert");
+      } else if (!res.ok) {
+        toast(`${res.placedCount}組を配置しました（未配置：${formatGroupSizeSummary(res.unplacedSizes)}）`, "alert");
+      } else if (res.bagAssumedSizes && res.bagAssumedSizes.length > 0) {
+        toast(`連続荷物に「${formatGroupSizeSummary(res.bagAssumedSizes)}」を見込み、残り ${res.placedCount}組を純粋な空席へ配置しました`);
+      } else if (res.splitNotices.length > 0) {
+        toast(`分割して自動配置しました（${res.splitNotices.join(" / ")}）`);
+      } else if (isRecalc && res.cycledReset) {
+        toast(`別パターンを一周したため最初の配置に戻しました（${res.placedCount}組）`);
+      } else {
+        toast(isRecalc
+          ? `別パターンに再配置しました（${res.placedCount}組）`
+          : `複数枠 ${res.placedCount}組を自動配置しました`);
+      }
+    });
+  };
+
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => setTimeout(runCalcAndConfirm, 20));
+  } else {
+    setTimeout(runCalcAndConfirm, 20);
+  }
 }
 function clearAutoPlacedShopBlocks() {
   const curSlot = getCur();
