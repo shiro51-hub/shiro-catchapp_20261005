@@ -6425,7 +6425,10 @@ function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
  showCustomConfirm(confirmMsg, () => {
     pushUndo(isRecalc ? "複数枠の別パターン再配置" : `複数枠（${sizesToPlace.length}組）の自動配置`);
 
-    const res = computeMultiShopPlacementOnSlot(curSlot, avoidOptions);
+    const res = previewRes;
+    if (!res.safetyAborted) {
+      curSlot.boats = previewSim.boats;
+    }
     if (isRecalc) {
       _autoPlaceHistory = res.cycledReset ? [] : nextAvoidPatterns;
     } else {
@@ -7820,7 +7823,7 @@ function canPlaceShopBlockAt(bIdx, sk, start, size, ignoreBlockId, ignoreHolderI
 function simulatePlacementWithAutoRebalance(curSlot, applyMutationFn) {
   const hasAutoBlocksBefore = countAutoPlacedShopBlocks(curSlot) > 0;
   if (!hasAutoBlocksBefore) {
-    return { active: false, canRebalance: true, unplacedSizes: [], placedCount: 0 };
+    return { active: false, canRebalance: true, unplacedSizes: [], placedCount: 0, simBoats: null, rebalRes: null };
   }
   const simSlot = JSON.parse(JSON.stringify(curSlot));
   applyMutationFn(simSlot);
@@ -7829,10 +7832,11 @@ function simulatePlacementWithAutoRebalance(curSlot, applyMutationFn) {
     active: true,
     canRebalance: res.ok,
     unplacedSizes: res.unplacedSizes,
-    placedCount: res.placedCount
+    placedCount: res.placedCount,
+    simBoats: simSlot.boats,
+    rebalRes: res
   };
 }
-
 function startSeatPress(bIdx, sk, idx) {
   shopLongPressFired = false;
   clearTimeout(shopLongPressTimer);
@@ -7948,7 +7952,10 @@ function handleSeatClick(bIdx, sk, idx) {
         applyCustomPrivacySeat(curSlot);
         const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
         let rebalRes = null;
-        if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+        if (shouldRebalance && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+          curSlot.boats = simCheck.simBoats;
+          rebalRes = simCheck.rebalRes;
+        } else if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
           rebalRes = computeMultiShopPlacementOnSlot(curSlot);
         }
         if (afterCnt >= Number(g.count)) {
@@ -8063,7 +8070,10 @@ function handleSeatClick(bIdx, sk, idx) {
       applyPrivacyGroupToSlot(curSlot);
       const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
       let rebalRes = null;
-      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+      if (simCheck.active && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+        curSlot.boats = simCheck.simBoats;
+        rebalRes = simCheck.rebalRes;
+      } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
         rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
       selectGuestForSeatAssignment(null);
@@ -8533,12 +8543,15 @@ function handleSeatClick(bIdx, sk, idx) {
       const afterCnt = alreadyCnt + 1;
       const shouldRebalanceOnCustom = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || (afterCnt >= Number(g.count) && hasAnyAutoBefore);
 
-      const execCustomGuestSeat = (shouldRebalance) => {
+      const execCustomGuestSeat = (shouldRebalance, cachedSim) => {
         pushUndo(`${g.name}様の個別1席配置`);
         applyCustomSingleSeat(curSlot);
         const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
         let rebalRes = null;
-        if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+        if (cachedSim && cachedSim.simBoats && cachedSim.rebalRes && !cachedSim.rebalRes.safetyAborted) {
+          curSlot.boats = cachedSim.simBoats;
+          rebalRes = cachedSim.rebalRes;
+        } else if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
           rebalRes = computeMultiShopPlacementOnSlot(curSlot);
         }
         if (afterCnt >= Number(g.count)) {
@@ -8574,7 +8587,7 @@ function handleSeatClick(bIdx, sk, idx) {
         const manualWarnMsg = simManualRes.ok
           ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの席に ${g.name}様 を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
           : `手動で確保していた「${frameNames}」と人数が合いません。\nさらに他に空き席がないため「${simManualRes.unplacedSizes.join("・")}」が再配置できなくなりますが、このまま配置しますか？`;
-        showCustomConfirm(manualWarnMsg, () => execCustomGuestSeat(true));
+        showCustomConfirm(manualWarnMsg, () => execCustomGuestSeat(true, { simBoats: simManual.boats, rebalRes: simManualRes }));
         return;
       }
 
@@ -8584,14 +8597,14 @@ function handleSeatClick(bIdx, sk, idx) {
             applyCustomSingleSeat(sCopy);
             if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sCopy);
             const r = computeMultiShopPlacementOnSlot(sCopy);
-            return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
+            return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes, simBoats: sCopy.boats, rebalRes: r };
           })()
-        : { active: false, canRebalance: true, unplacedSizes: [] };
+        : { active: false, canRebalance: true, unplacedSizes: [], simBoats: null, rebalRes: null };
 
       if (simCheck.active && !simCheck.canRebalance) {
         showCustomConfirm(
           `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
-          () => execCustomGuestSeat(true)
+          () => execCustomGuestSeat(true, simCheck)
         );
         return;
       }
@@ -8599,13 +8612,12 @@ function handleSeatClick(bIdx, sk, idx) {
       if (isMarkSeat(cur) && !cur.autoPlaced) {
         showCustomConfirm(
           `${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatMarkLabel(cur)}」に ${g.name}様（1名分）をそのまま確定しますか？`,
-          () => execCustomGuestSeat(simCheck.active)
+          () => execCustomGuestSeat(simCheck.active, simCheck.active ? simCheck : null)
         );
         return;
       }
-      execCustomGuestSeat(simCheck.active);
+      execCustomGuestSeat(simCheck.active, simCheck.active ? simCheck : null);
       return;
-    }
 
     if (cur && cur.type === "ASSIGNED" && String(cur.guestId) === String(g.id)) {
       selectGuestForSeatAssignment(null);
@@ -8745,9 +8757,9 @@ function handleSeatClick(bIdx, sk, idx) {
           applyGroupPlacementToSlot(sCopy);
           cleanupExcessShopBlocksInSlot(sCopy);
           const r = computeMultiShopPlacementOnSlot(sCopy);
-          return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes };
+          return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes, simBoats: sCopy.boats, rebalRes: r };
         })()
-      : { active: false, canRebalance: true, unplacedSizes: [] };
+      : { active: false, canRebalance: true, unplacedSizes: [], simBoats: null, rebalRes: null };
 
     const execAssignGuestGroup = () => {
       const affectedBagGroups = new Map();
@@ -8771,7 +8783,10 @@ function handleSeatClick(bIdx, sk, idx) {
 
       const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
       let rebalRes = null;
-      if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+      if (simCheck.active && decreasedSummaries.length === 0 && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+        curSlot.boats = simCheck.simBoats;
+        rebalRes = simCheck.rebalRes;
+      } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
         rebalRes = computeMultiShopPlacementOnSlot(curSlot);
       }
       selectGuestForSeatAssignment(null);
