@@ -3265,7 +3265,7 @@ let _pendingScrollTarget = null;
         border: 1px solid #64748b !important;
         font-size: 16px !important;
       }
-      .ym-danger-btn-exec {
+     .ym-danger-btn-exec {
         flex: 1 !important;
         padding: 12px !important;
         border-radius: 10px !important;
@@ -3274,6 +3274,54 @@ let _pendingScrollTarget = null;
         border: 1px solid #f87171 !important;
         font-size: 16px !important;
         font-weight: 700 !important;
+      }
+      .ym-hp-restore-wrap {
+        margin-top: 8px !important;
+        padding-top: 10px !important;
+        border-top: 1px dashed #334155 !important;
+      }
+      .ym-hp-restore-btn {
+        width: 100% !important;
+        padding: 13px 14px !important;
+        font-size: 16.5px !important;
+        font-weight: 400 !important;
+        border-radius: 10px !important;
+        background: linear-gradient(180deg, #059669 0%, #047857 100%) !important;
+        border: 1.5px solid #34d399 !important;
+        color: #ffffff !important;
+        white-space: nowrap !important;
+      }
+      .ym-local-backup-card {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        padding: 10px 12px !important;
+        border-radius: 11px !important;
+        background: rgba(30, 58, 138, 0.35) !important;
+        border: 1.5px solid #facc15 !important;
+        margin-bottom: 10px !important;
+      }
+      .ym-local-backup-title {
+        font-size: 15px !important;
+        color: #fef08a !important;
+      }
+      .ym-local-backup-sub {
+        font-size: 12.5px !important;
+        color: #e2e8f0 !important;
+        margin-top: 2px !important;
+        line-height: 1.4 !important;
+      }
+      .ym-local-backup-btn {
+        flex-shrink: 0 !important;
+        padding: 9px 12px !important;
+        border-radius: 999px !important;
+        background: #d97706 !important;
+        border: 1.5px solid #fde047 !important;
+        color: #ffffff !important;
+        font-size: 14.5px !important;
+        font-weight: 400 !important;
+        white-space: nowrap !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -10726,6 +10774,7 @@ function initHistSearchControls() {
 
 function onOpenHistoryTab() {
   updateHistLastSavedUi();
+  renderLocalBackupRestoreCard();
   initHistSearchControls();
   const inp = document.getElementById("histSearchInput");
   if (inp) inp.value = "";
@@ -10739,7 +10788,6 @@ function onOpenHistoryTab() {
   }
   loadSeatHistoryDateList(false);
 }
-
 function populateHistMonthSelect(items) {
   const sel = document.getElementById("histMonthSelect");
   if (!sel) return;
@@ -10879,12 +10927,14 @@ async function searchSeatHistoryByName() {
   }
 }
 
+let _histPreviewData = null;
+
 function closeSeatHistoryPreview() {
   const bd = document.getElementById("ymHistPreviewBackdrop");
   if (bd) bd.classList.remove("open");
   _histZoomImageUrl = "";
+  _histPreviewData = null;
 }
-
 function openHistZoomImage() {
   if (!_histZoomImageUrl) return;
   let zb = document.getElementById("ymHistImgZoomBackdrop");
@@ -10983,6 +11033,7 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
   }
   if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">座席表・予約票を読み込み中...</div>`;
   _histZoomImageUrl = "";
+  _histPreviewData = null;
   bd.classList.add("open");
 
   try {
@@ -10992,6 +11043,7 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
     const snap = JSON.parse(json.dataJson);
     const imgUrl = String(json.imageDataUrl || "").trim();
     _histZoomImageUrl = imgUrl;
+    _histPreviewData = { dateStr, snap, imgUrl };
 
     const qLower = String(highlightQuery || "").replace(/(?:さん|様)$/, "").trim().toLowerCase();
     const fishList = Array.isArray(snap.fishList) ? snap.fishList : Object.keys(snap.fishData || {});
@@ -11053,11 +11105,14 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
       });
     });
 
-    if (boatsHtml) {
+   if (boatsHtml) {
       html += `<div class="ym-hp-section-label">■ 座席表</div>${boatsHtml}`;
     }
 
     html += `
+      <div class="ym-hp-restore-wrap">
+        <button type="button" id="ymHpRestoreBtn" class="ym-hp-restore-btn" onclick="restoreSeatHistoryFromPreview()">↩ この日のデータを座席表へ復元する</button>
+      </div>
       <div class="ym-hp-del-wrap">
         <button type="button" id="ymHpDeleteBtn" class="ym-hp-del-btn" onclick="deleteSeatHistory('${_escHistHtml(dateStr)}')">🗑 この日の履歴を削除する</button>
       </div>
@@ -11134,16 +11189,33 @@ function showTwoStepResetConfirm(step1Msg, step2Msg, onFinalConfirm) {
   );
 }
 
-// 初期化直前のデータをスマホ本体の別枠へ退避
+function hasRestorableSeatData(stateObj) {
+  if (!stateObj || !stateObj.fishData) return false;
+  const list = Array.isArray(stateObj.fishList) ? stateObj.fishList : Object.keys(stateObj.fishData);
+  return list.some(f => {
+    const slot = stateObj.fishData[f];
+    if (!slot) return false;
+    return (Array.isArray(slot.guests) && slot.guests.length > 0) || (Array.isArray(slot.boats) && slot.boats.length > 0);
+  });
+}
+
+// 初期化直前のデータをスマホ本体の別枠へ退避（空データでは上書きしない）
 function savePreResetLocalBackup(rawStateObj, label = "初期化直前の自動退避") {
   try {
-    if (!rawStateObj) return false;
+    if (!hasRestorableSeatData(rawStateObj)) return false;
+    const cloned = JSON.parse(JSON.stringify(rawStateObj));
     const payload = {
       savedAt: new Date().toLocaleString("ja-JP"),
       label,
-      data: JSON.parse(JSON.stringify(rawStateObj))
+      data: cloned
     };
-    localStorage.setItem(PRE_RESET_BACKUP_KEY, JSON.stringify(payload));
+    try {
+      localStorage.setItem(PRE_RESET_BACKUP_KEY, JSON.stringify(payload));
+    } catch (quotaErr) {
+      // 容量上限時は元画像を除いて文字・座席データだけでも確実に退避
+      cloned.ocrImage = null;
+      localStorage.setItem(PRE_RESET_BACKUP_KEY, JSON.stringify(payload));
+    }
     return true;
   } catch (e) {
     console.warn("端末内バックアップの保存に失敗:", e);
@@ -11154,8 +11226,129 @@ function savePreResetLocalBackup(rawStateObj, label = "初期化直前の自動�
 function loadPreResetLocalBackup() {
   try {
     const raw = localStorage.getItem(PRE_RESET_BACKUP_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || !hasRestorableSeatData(parsed.data)) return null;
+    return parsed;
   } catch (e) {
     return null;
   }
+}
+
+function restoreSeatDataFromSnapshot(snap, imgUrl, toastLabel) {
+  if (!snap || !snap.fishData) {
+    toast("復元できるデータが見つかりませんでした", "alert");
+    return false;
+  }
+  pushUndo("履歴・バックアップからの復元");
+  const restoredFishData = JSON.parse(JSON.stringify(snap.fishData));
+  let restoredFishList = Array.isArray(snap.fishList) && snap.fishList.length > 0
+    ? [...snap.fishList].filter(f => Boolean(restoredFishData[f]))
+    : Object.keys(restoredFishData);
+  if (restoredFishList.length === 0) {
+    restoredFishList = ["不明"];
+    restoredFishData["不明"] = createEmptyFishSlot("不明");
+  }
+
+  state.savedDate = snap.savedDate || getTodayStr();
+  state.fishList = restoredFishList;
+  state.fishData = restoredFishData;
+  state.activeFish = (snap.activeFish && restoredFishData[snap.activeFish])
+    ? snap.activeFish
+    : restoredFishList[0];
+  state.ocrLoaded = hasRestorableSeatData(state);
+
+  const restoredImg = imgUrl || snap.ocrImage || null;
+  lastOcrImageDataUrl = restoredImg;
+  state.ocrImage = restoredImg;
+
+  state.selId = null;
+  state.selShopBlockId = null;
+  state.selBagTarget = null;
+  state.activeShopDraftBlockId = null;
+  state.shopSlotSize = null;
+  state.markMode = null;
+  state.customSplitMode = false;
+  state.seatEditMode = false;
+  state.seatSwapMode = false;
+  state.swapSource = null;
+  state.detailToolsOpen = false;
+  state.guestEditMode = false;
+  pendingBagGroup = null;
+  _autoPlaceHistory = [];
+
+  save();
+  closeSeatHistoryPreview();
+  if (typeof closeModal === "function") {
+    closeModal("setupModal");
+  }
+  render();
+  toast(toastLabel || "データを座席表へ復元しました");
+  return true;
+}
+
+function restoreSeatHistoryFromPreview() {
+  if (!_histPreviewData || !_histPreviewData.snap) {
+    toast("復元する履歴データがありません", "alert");
+    return;
+  }
+  const { dateStr, snap, imgUrl } = _histPreviewData;
+  showCustomConfirm(
+    `${dateStr}（${formatHistDateWithDow(dateStr)}）の座席表と予約データを現在の画面へ復元しますか？\n※現在表示中の作業データは端末内バックアップへ退避してから復元します。`,
+    () => {
+      savePreResetLocalBackup(state, "履歴復元直前の自動退避");
+      restoreSeatDataFromSnapshot(snap, imgUrl, `${dateStr} の座席表を復元しました`);
+    }
+  );
+}
+
+function restoreFromPreResetLocalBackup() {
+  const bk = loadPreResetLocalBackup();
+  if (!bk || !bk.data) {
+    toast("端末内バックアップが見つかりません", "alert");
+    return;
+  }
+  const dateDisp = bk.data.savedDate ? `${bk.data.savedDate}（${formatHistDateWithDow(bk.data.savedDate)}）` : "日付不明";
+  showCustomConfirm(
+    `端末内バックアップを復元しますか？\n・保存日時：${bk.savedAt}\n・対象日：${dateDisp}\n・内容：${bk.label}`,
+    () => {
+      restoreSeatDataFromSnapshot(bk.data, bk.data.ocrImage || null, `端末内バックアップ（${dateDisp}）を復元しました`);
+    }
+  );
+}
+
+function renderLocalBackupRestoreCard() {
+  if (typeof document === "undefined") return;
+  const area = document.getElementById("histResultArea");
+  if (!area || !area.parentNode) return;
+
+  let slotEl = document.getElementById("ymLocalBackupRestoreSlot");
+  const bk = loadPreResetLocalBackup();
+  if (!bk || !bk.data) {
+    if (slotEl) slotEl.remove();
+    return;
+  }
+
+  if (!slotEl) {
+    slotEl = document.createElement("div");
+    slotEl.id = "ymLocalBackupRestoreSlot";
+    area.parentNode.insertBefore(slotEl, area);
+  }
+
+  const list = Array.isArray(bk.data.fishList) ? bk.data.fishList : Object.keys(bk.data.fishData || {});
+  let totalGuests = 0;
+  list.forEach(f => {
+    const s = bk.data.fishData && bk.data.fishData[f];
+    if (s) totalGuests += getActiveGuests(s).reduce((a, g) => a + (getBoardGuestCount(g) || 0), 0);
+  });
+  const dateText = bk.data.savedDate ? `${bk.data.savedDate}（${formatHistDateWithDow(bk.data.savedDate)}）` : "";
+
+  slotEl.innerHTML = `
+    <div class="ym-local-backup-card">
+      <div>
+        <div class="ym-local-backup-title">📱 端末内バックアップ（オフライン復元可）</div>
+        <div class="ym-local-backup-sub">${_escHistHtml(bk.savedAt)} ／ ${_escHistHtml(dateText)} 計${totalGuests}名<br>${_escHistHtml(bk.label || "")}</div>
+      </div>
+      <button type="button" class="ym-local-backup-btn" onclick="restoreFromPreResetLocalBackup()">↩ 復元する</button>
+    </div>
+  `;
 }

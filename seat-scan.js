@@ -175,17 +175,13 @@ function init() {
           })
         : ((parsed.guests && parsed.guests.length > 0) || (parsed.boats && parsed.boats.length > 0 && parsed.step === "seats"));
 
-      let useRestored = true;
+      let pastDateLabelToPrompt = "";
       if (parsed.savedDate && parsed.savedDate < today && hasData) {
         const parts = parsed.savedDate.split("-");
-        const label = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : parsed.savedDate;
-        useRestored = !confirm(`過去日（${label}）のデータが残っています。\nリセットして新しく始めますか？\n\n・OK：すべて消去して新しく始める\n・キャンセル：過去日のデータをそのまま使う`);
+        pastDateLabelToPrompt = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : parsed.savedDate;
       }
 
-      if (!useRestored) {
-        state.savedDate = today;
-        save();
-      } else if (isNewFormat) {
+      if (isNewFormat) {
         state = {
           ...state,
           ...parsed,
@@ -218,6 +214,25 @@ function init() {
           draftBoats = cur.boats.map(b => ({ name: b.name, leftCap: Number(b.leftCap), rightCap: Number(b.rightCap) }));
         }
         save();
+      }
+
+      if (pastDateLabelToPrompt && typeof showDangerConfirm === "function") {
+        setTimeout(() => {
+          showDangerConfirm(
+            `過去日（${pastDateLabelToPrompt}）のデータが残っています。\nリセットして新しく始めますか？\n\n・そのまま使う：過去日のデータを維持\n・初期化する：端末内へバックアップ後に消去`,
+            () => {
+              if (typeof getGasHistoryUrl === "function" && getGasHistoryUrl() && typeof sendSeatHistoryToCloud === "function") {
+                sendSeatHistoryToCloud({ silent: true });
+              }
+              executeResetAllNewDayCore(`過去日（${pastDateLabelToPrompt}）リセット直前の自動退避`);
+            },
+            {
+              title: `⚠ 過去日（${pastDateLabelToPrompt}）のデータ`,
+              cancelLabel: "そのまま使う",
+              execLabel: "初期化する"
+            }
+          );
+        }, 120);
       }
     } catch (e) {}
   }
@@ -736,19 +751,29 @@ function startWithDraft() {
   }
 }
 
+function executeResetAllNewDayCore(backupLabel) {
+  if (typeof savePreResetLocalBackup === "function") {
+    savePreResetLocalBackup(state, backupLabel || "初期化直前の自動退避");
+  }
+  state.savedDate = getTodayStr();
+  if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
+  state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;
+  state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
+  state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
+  state.markMode = null; state.shopSlotSize = null;
+  state.activeFish = "不明"; state.fishList = ["不明"]; state.fishData = { "不明": createEmptyFishSlot("不明") };
+  draftBoats = []; undoStack = []; redoStack = [];
+  try { localStorage.removeItem(SHARED_32); } catch (e) {}
+  closeModal("setupModal"); save(); render();
+  toast("新しい営業日用に初期化しました（直前のデータは端末内バックアップに保存済）");
+}
+
 function resetAllNewDay() {
-  showCustomConfirm("すべての釣り物の予約一覧と座席を消去して、新しい日の画面に戻りますか？", () => {
-    state.savedDate = getTodayStr();
-    if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
-    state.ocrLoaded = false; state.ocrImage = null; lastOcrImageDataUrl = null;    state.menuCollapsed = false; state.parsedSheetOpen = false; state.customSplitMode = false; state.seatEditMode = false; state.guestEditMode = false;
-    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-    state.markMode = null; state.shopSlotSize = null;
-    state.activeFish = "不明"; state.fishList = ["不明"]; state.fishData = { "不明": createEmptyFishSlot("不明") };
-    draftBoats = []; undoStack = []; redoStack = [];
-    try { localStorage.removeItem(SHARED_32); } catch (e) {}
-    closeModal("setupModal"); save(); render();
-    toast("新しい営業日用に初期化しました");
-  });
+  showTwoStepResetConfirm(
+    "すべての釣り物の予約一覧と座席を消去して、新しい日の画面に戻りますか？\n（消去直前のデータはスマホ本体へ自動バックアップされます）",
+    "本当に初期化して初期画面に戻しますか？\nよろしければ下の「完全に初期化する」を押してください。",
+    () => executeResetAllNewDayCore("初期化直前の自動退避")
+  );
 }
 
 function selectGuestFromModal(id) {
