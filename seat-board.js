@@ -4654,7 +4654,7 @@ function getShopFrameSummary(slot) {
   ]);
   const sizes = [...sizeSet].filter(n => n >= 1 && n <= 15).sort((a, b) => b - a);
 
-  // 未確保の複数人予約グループ（2名以上）を抽出し、1人分のまま並んだ連続荷物と自動照合する
+ // 未確保の複数人予約グループ（2名以上）を抽出し、1人分のまま並んだ連続荷物と自動照合する
   const unheldMultiList = [];
   sizes.forEach(sz => {
     if (sz < 2) return;
@@ -4662,7 +4662,7 @@ function getShopFrameSummary(slot) {
     const shopBlocks = placedBlocksBySize.get(sz) || 0;
     const bagBlocks = bagBlocksBySize.get(sz) || 0;
     const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
-    const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
+    const coveredBySmallerBags = sz > 0 ? Math.ceil(coveredPeople / sz) : 0;
     const unheld = Math.max(0, needGroups - (shopBlocks + bagBlocks + coveredBySmallerBags));
     for (let k = 0; k < unheld; k++) unheldMultiList.push(sz);
   });
@@ -4674,7 +4674,7 @@ function getShopFrameSummary(slot) {
     const shopBlocks = placedBlocksBySize.get(sz) || 0;
     const bagBlocks = bagBlocksBySize.get(sz) || 0;
     const coveredPeople = bagCoveredPeopleBySize.get(sz) || 0;
-    const coveredBySmallerBags = sz > 0 ? Math.floor(coveredPeople / sz) : 0;
+    const coveredBySmallerBags = sz > 0 ? Math.ceil(coveredPeople / sz) : 0;
     const heldBlocks = shopBlocks + bagBlocks + coveredBySmallerBags;
     const remGroups = Math.max(0, needGroups - heldBlocks);
     const totalGroups = arrivedGroups + needGroups;
@@ -5330,16 +5330,16 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     const nextBoats = applyPlanToFreshBoats(stage1.plan);
     if (nextBoats && verifyAndCommitBoats(nextBoats, stage1.plan.length)) {
       return {
-        ok: true,
+        ok: overflowBlockedSizes.length === 0,
         placedCount: stage1.plan.length,
-        unplacedSizes: [],
+        unplacedSizes: [...overflowBlockedSizes],
         splitNotices: [],
         bagAssumedSizes: [],
         cycledReset: stage1.cycledReset,
         safetyAborted: false
       };
     }
-    return { ok: false, placedCount: 0, unplacedSizes: sizesToPlace.map(s => `${s}名枠`), splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: true };
+    return { ok: false, placedCount: 0, unplacedSizes: [...sizesToPlace.map(s => `${s}名枠`), ...overflowBlockedSizes], splitNotices: [], bagAssumedSizes: [], cycledReset: false, safetyAborted: true };
   }
 
   // 【第2段階】純粋な空席だけで収まらない場合のみ、連続した1人分荷物に複数組が含まれるとみなして差し引き、残りを純粋な空席へ配置（荷物は絶対に上書きしない）
@@ -5361,9 +5361,9 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
             const nextBoats = applyPlanToFreshBoats(stage2.plan);
             if (nextBoats && verifyAndCommitBoats(nextBoats, stage2.plan.length)) {
               return {
-                ok: true,
+                ok: overflowBlockedSizes.length === 0,
                 placedCount: stage2.plan.length,
-                unplacedSizes: [],
+                unplacedSizes: [...overflowBlockedSizes],
                 splitNotices: [],
                 bagAssumedSizes: assumed.map(s => `${s}名組`),
                 cycledReset: stage2.cycledReset,
@@ -5528,7 +5528,7 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     return {
       ok: false,
       placedCount: 0,
-      unplacedSizes: sizesToPlace.map(s => `${s}名枠`),
+      unplacedSizes: [...sizesToPlace.map(s => `${s}名枠`), ...overflowBlockedSizes],
       splitNotices: [],
       bagAssumedSizes: [],
       cycledReset: false,
@@ -5536,10 +5536,11 @@ function computeMultiShopPlacementOnSlot(targetSlot, options = {}) {
     };
   }
 
+  const allUnplacedSizes = [...unplacedSizes, ...overflowBlockedSizes];
   return {
-    ok: unplacedSizes.length === 0,
+    ok: allUnplacedSizes.length === 0,
     placedCount,
-    unplacedSizes,
+    unplacedSizes: allUnplacedSizes,
     splitNotices,
     bagAssumedSizes: [],
     cycledReset: false,
