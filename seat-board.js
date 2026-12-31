@@ -8857,13 +8857,16 @@ function handleSeatClick(bIdx, sk, idx) {
         toast("すでに荷物が置かれている席です。別の空席を選んでください");
         return;
       }
-      if (cur && isMarkSeat(cur)) {
-        toast("● SEAT が入っている席です。別の空席を選んでください");
+      if (cur && isMarkSeat(cur) && !isAutoPlacedShopSeat(cur)) {
+        toast("手動の ● SEAT が入っている席です。別の空席を選んでください");
         return;
       }
 
       const execPickPendingBagSeat = () => {
         if (!pendingBagGroup) return;
+        const hitAutoForBag = findOverlappingAutoShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
+        hitAutoForBag.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
+
         curSlot.boats[bIdx][sk][seatIdx] = {
           type: "BAG",
           holderId: "",
@@ -8879,6 +8882,7 @@ function handleSeatClick(bIdx, sk, idx) {
         if (picked >= total) {
           const coordsCopy = pendingBagGroup.selectedCoords.map(pt => ({ ...pt }));
           const savedGroupId = pendingBagGroup.groupId;
+          const hadAutoBefore = countAutoPlacedShopBlocks(curSlot) > 0;
           coordsCopy.forEach(pt => {
             curSlot.boats[pt.bIdx][pt.sk][pt.idx] = null;
           });
@@ -8895,11 +8899,21 @@ function handleSeatClick(bIdx, sk, idx) {
           });
           pendingBagGroup = null;
           resetBagCountToDefault();
+
+          let rebalRes = null;
+          if (hadAutoBefore) {
+            rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+          }
+
           save();
           render();
           const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
           if (bagWarn) {
             toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+          } else if (rebalRes && !rebalRes.ok) {
+            toast(`${total}人分の荷物を配置しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`, "alert");
+          } else if (rebalRes && rebalRes.placedCount > 0) {
+            toast(`${total}人分の荷物を配置し、自動枠を再配置しました`);
           } else {
             toast(`${total}人分の荷物を配置しました`);
           }
@@ -8929,18 +8943,31 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
     const execApplyBagMark = () => {
+      const hitAutoBlocks = findOverlappingAutoShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
+      const hadAutoBefore = countAutoPlacedShopBlocks(curSlot) > 0;
       const newMark = { type: "BAG", holderId: "", holderName: "", holderCount: 0, bagGroupId: null, bagGroupSize: 1 };
       pushUndo("■ 荷物の入力");
+      hitAutoBlocks.forEach(blk => removeShopBlockById(curSlot, blk.blockId));
       curSlot.boats[bIdx][sk][seatIdx] = newMark;
+
+      let rebalRes = null;
+      if (hitAutoBlocks.length > 0 || hadAutoBefore) {
+        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      }
+
       save(); render();
       const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
       if (bagWarn) {
         toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+      } else if (rebalRes && !rebalRes.ok) {
+        toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を記録しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`, "alert");
+      } else if (hitAutoBlocks.length > 0 && rebalRes && rebalRes.placedCount > 0) {
+        toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を優先配置し、自動枠を再配置しました`);
       } else {
         toast(`${boat.name} ${sideLabel}${seatIdx + 1}番に「■ 荷物」を記録`);
       }
     };
-    if (cur && isMarkSeat(cur) && cur.type !== "BAG") {
+    if (cur && isMarkSeat(cur) && cur.type !== "BAG" && !isAutoPlacedShopSeat(cur)) {
       const oldDesc = formatMarkLabel(cur);
       showCustomConfirm(`${boat.name} ${sideLabel}${seatIdx + 1}番の「${oldDesc}」を「■ 荷物」に変更しますか？`, execApplyBagMark);
       return;
@@ -10731,21 +10758,49 @@ async function sendSeatHistoryToCloud(options = {}) {
   }
 }
 
+let _autoCloudBackupTimer = null;
+
+function cancelPendingAutoCloudBackup() {
+  if (_autoCloudBackupTimer) {
+    clearTimeout(_autoCloudBackupTimer);
+    _autoCloudBackupTimer = null;
+  }
+}
+
 function triggerAutoCloudBackupOnReady() {
   if (!getGasHistoryUrl()) return;
-  const payload = buildSeatHistoryCloudPayload();
-  if (payload.rows.length === 0 && payload.totalGuests <= 0) return;
-  const sig = JSON.stringify({ d: payload.date, r: payload.rows, t: payload.totalGuests, img: Boolean(payload.ocrImage) });
-  if (sig === _lastAutoBackedUpSig) return;
-  _lastAutoBackedUpSig = sig;
-  sendSeatHistoryToCloud({ silent: true, payloadOverride: payload });
+  const checkPayload = buildSeatHistoryCloudPayload();
+  if (checkPayload.rows.length === 0 && checkPayload.totalGuests <= 0) return;
+  const checkSig = JSON.stringify({ d: checkPayload.date, r: checkPayload.rows, t: checkPayload.totalGuests, img: Boolean(checkPayload.ocrImage) });
+  if (checkSig === _lastAutoBackedUpSig) return;
+
+  cancelPendingAutoCloudBackup();
+  _autoCloudBackupTimer = setTimeout(async () => {
+    _autoCloudBackupTimer = null;
+    if (!getGasHistoryUrl()) return;
+    if (_isCloudBackupRunning) {
+      triggerAutoCloudBackupOnReady();
+      return;
+    }
+    const latestPayload = buildSeatHistoryCloudPayload();
+    if (latestPayload.rows.length === 0 && latestPayload.totalGuests <= 0) return;
+    const latestSig = JSON.stringify({ d: latestPayload.date, r: latestPayload.rows, t: latestPayload.totalGuests, img: Boolean(latestPayload.ocrImage) });
+    if (latestSig === _lastAutoBackedUpSig) return;
+
+    const res = await sendSeatHistoryToCloud({ silent: true, payloadOverride: latestPayload });
+    if (res && res.ok) {
+      _lastAutoBackedUpSig = latestSig;
+    }
+  }, 5000);
 }
 
 function saveSeatHistoryNow() {
+  cancelPendingAutoCloudBackup();
   sendSeatHistoryToCloud({ silent: false });
 }
 
 function backupBeforeResetAllNewDay() {
+  cancelPendingAutoCloudBackup();
   if (getGasHistoryUrl()) {
     const payload = buildSeatHistoryCloudPayload();
     if (payload.rows.length > 0 || payload.totalGuests > 0) {
@@ -11190,7 +11245,12 @@ function showDangerConfirm(message, onConfirm, options = {}) {
   if (execBtn) execBtn.textContent = execLabel;
 
   const close = () => bd.classList.remove("open");
-  if (cancelBtn) cancelBtn.onclick = close;
+  if (cancelBtn) {
+    cancelBtn.onclick = () => {
+      close();
+      if (typeof options.onCancel === "function") options.onCancel();
+    };
+  }
   if (execBtn) {
     execBtn.onclick = () => {
       close();
