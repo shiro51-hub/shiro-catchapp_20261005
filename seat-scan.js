@@ -2232,50 +2232,72 @@ async function runOcr() {
       const fd = state.fishData?.[f];
       return fd && ((fd.guests && fd.guests.length > 0) || (fd.boats && fd.boats.some(b => [...(b.leftSeats || []), ...(b.rightSeats || [])].some(c => c !== null))));
     });
-    if (hasExistingData) {
-      const okOverwrite = confirm("すでに現在の予約・座席表データが入っています。\n新しく読み込んだデータで上書きしてよろしいですか？\n\n・OK：新しいデータで上書きする\n・キャンセル：現在の座席表をそのまま残す");
-      if (!okOverwrite) {
-        toast("現在の座席表を保護しました");
-        return;
+    const applyOcrResult = (needBackup) => {
+      if (needBackup && typeof savePreResetLocalBackup === "function") {
+        savePreResetLocalBackup(state, "予約表の上書き読込直前の自動退避");
       }
-    }
+      const resolvedOcrDate = resolveOcrDateStr(parsed.date);
+      if (resolvedOcrDate) {
+        state.savedDate = resolvedOcrDate;
+      }
+      if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
+      state.fishData = newFishData; state.fishList = newFishList; state.activeFish = newFishList[0];
+      state.ocrLoaded = true; lastOcrImageDataUrl = previewUrl; state.ocrImage = previewUrl;
+      state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
+      draftBoats = []; undoStack = []; redoStack = [];
 
-    const resolvedOcrDate = resolveOcrDateStr(parsed.date);
-    if (resolvedOcrDate) {
-      state.savedDate = resolvedOcrDate;
-    }
-    if (typeof _lastAutoBackedUpSig !== "undefined") _lastAutoBackedUpSig = "";
-    state.fishData = newFishData; state.fishList = newFishList; state.activeFish = newFishList[0];
-    state.ocrLoaded = true; lastOcrImageDataUrl = previewUrl; state.ocrImage = previewUrl;
-    state.selId = null; state.selShopBlockId = null; state.activeShopDraftBlockId = null;
-    draftBoats = []; undoStack = []; redoStack = [];
-
-    save();
-    closeModal("ocrModal");
-    render();
-
-    const totalGroups = newFishList.reduce((s, f) => s + newFishData[f].guests.length, 0);
-    const totalPeople = newFishList.reduce((s, f) => s + newFishData[f].guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0), 0);
-    const mismatchFishList = newFishList.filter(f => {
-      const slot = newFishData[f];
-      if (!slot.ocrWrittenTotal) return false;
-      const calc = slot.guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
-      return calc !== slot.ocrWrittenTotal;
-    });
-
-    if (unconfirmedGuestCount > 0 || mismatchFishList.length > 0) {
-      state.parsedSheetOpen = true;
       save();
+      closeModal("ocrModal");
       render();
+
+      const totalGroups = newFishList.reduce((s, f) => s + newFishData[f].guests.length, 0);
+      const totalPeople = newFishList.reduce((s, f) => s + newFishData[f].guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0), 0);
+      const mismatchFishList = newFishList.filter(f => {
+        const slot = newFishData[f];
+        if (!slot.ocrWrittenTotal) return false;
+        const calc = slot.guests.reduce((a, g) => a + (getGuestCountValue(g) || 0), 0);
+        return calc !== slot.ocrWrittenTotal;
+      });
+
+      if (unconfirmedGuestCount > 0 || mismatchFishList.length > 0) {
+        state.parsedSheetOpen = true;
+        save();
+        render();
+      }
+
+      if (unconfirmedGuestCount > 0) {
+        toast(`読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組）。人数または名前が未確定の行が ${unconfirmedGuestCount}件 あります。赤枠をタップして確認してください`, "alert");
+      } else if (mismatchFishList.length > 0) {
+        toast(`⚠ 読み取り完了（${mismatchFishList.join("・")}の合計人数が紙の記載と一致しません）。内容を確認してください`, "alert");
+      } else {
+        toast(`読み取り完了！（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）`);
+      }
+    };
+
+    if (hasExistingData) {
+      if (typeof showDangerConfirm === "function") {
+        showDangerConfirm(
+          "すでに現在の予約・座席表データが入っています。\n新しく読み込んだデータで上書きしてよろしいですか？\n\n・残す：現在の座席表をそのまま維持\n・上書きする：端末内へ自動バックアップ後に上書き",
+          () => applyOcrResult(true),
+          {
+            title: "⚠ 予約表の上書き確認",
+            cancelLabel: "残す",
+            execLabel: "上書きする",
+            onCancel: () => toast("現在の座席表を保護しました")
+          }
+        );
+      } else {
+        const okOverwrite = confirm("すでに現在の予約・座席表データが入っています。\n新しく読み込んだデータで上書きしてよろしいですか？");
+        if (!okOverwrite) {
+          toast("現在の座席表を保護しました");
+          return;
+        }
+        applyOcrResult(true);
+      }
+      return;
     }
 
-    if (unconfirmedGuestCount > 0) {
-      toast(`読み取り完了（${newFishList.join("・")} ／ 計${totalGroups}組）。人数または名前が未確定の行が ${unconfirmedGuestCount}件 あります。赤枠をタップして確認してください`, "alert");
-    } else if (mismatchFishList.length > 0) {
-      toast(`⚠ 読み取り完了（${mismatchFishList.join("・")}の合計人数が紙の記載と一致しません）。内容を確認してください`, "alert");
-    } else {
-      toast(`読み取り完了！（${newFishList.join("・")} ／ 計${totalGroups}組・${totalPeople}名）`);
-    }
+    applyOcrResult(false);
   } catch (e) {
     if (msg) msg.innerHTML = `<span style="color:#ef4444; font-weight:800;">エラー: ${e.message}</span>`;
   } finally {
