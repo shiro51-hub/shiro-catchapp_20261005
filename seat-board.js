@@ -8403,6 +8403,18 @@ function handleSeatClick(bIdx, sk, idx) {
   const cur = boat[sk][seatIdx], sideLabel = sk === "leftSeats" ? "左舷" : "右舷";
 
   if (state.seatSwapMode) {
+    const isMultiGroupCell = Boolean(
+      cur && (
+        (cur.type === "ASSIGNED" && Number(cur.count) >= 2) ||
+        (isShopSeat(cur) && (Number(cur.holderCount) >= 2 || Number(cur.blockSize) >= 2 || Number(cur.splitTotalSize) >= 2)) ||
+        (cur.type === "BAG" && getBagGroupSize(cur) >= 2)
+      )
+    );
+    if (isMultiGroupCell) {
+      toast("複数人グループの一部は席交換できません（グループごと移動する場合は席交換を終了してタップしてください）", "alert");
+      return;
+    }
+
     if (!state.swapSource) {
       state.swapSource = { bIdx, sk, idx: seatIdx };
       render();
@@ -8457,7 +8469,11 @@ function handleSeatClick(bIdx, sk, idx) {
         selectGuestForSeatAssignment(null); render();
         return;
       }
+      const hitManualBlocks = findOverlappingManualShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
+      const hitAutoBlocks = findOverlappingAutoShopBlocks(curSlot, [{ bIdx, sk, index: seatIdx }]);
       const applyCustomPrivacySeat = (slotObj) => {
+        hitManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
+        hitAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
         slotObj.boats[bIdx][sk][seatIdx] = {
           type: "ASSIGNED",
           guestId: String(g.id),
@@ -8501,10 +8517,11 @@ function handleSeatClick(bIdx, sk, idx) {
           toast(`${g.name}様：${afterCnt}/${g.count}名 配置（あと ${g.count - afterCnt}名 入力して確定してください）`);
         }
       };
-      const simCheck = (afterCnt >= Number(g.count))
+      const shouldRebalanceCustomPrivacy = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || afterCnt >= Number(g.count);
+      const simCheck = shouldRebalanceCustomPrivacy
         ? simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
             applyCustomPrivacySeat(sObj);
-            cleanupExcessShopBlocksInSlot(sObj);
+            if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sObj);
           })
         : { active: false, canRebalance: true, unplacedSizes: [] };
       if (simCheck.active && !simCheck.canRebalance) {
@@ -8571,7 +8588,14 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
+    const privacyTargetCoords = [];
+    for (let i = st; i < st + cnt; i++) privacyTargetCoords.push({ bIdx, sk, index: i });
+    const hitPrivacyManualBlocks = findOverlappingManualShopBlocks(curSlot, privacyTargetCoords);
+    const hitPrivacyAutoBlocks = findOverlappingAutoShopBlocks(curSlot, privacyTargetCoords);
+
     const applyPrivacyGroupToSlot = (slotObj) => {
+      hitPrivacyManualBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
+      hitPrivacyAutoBlocks.forEach(blk => removeShopBlockById(slotObj, blk.blockId));
       removeGuestFromSlot(slotObj, g.id);
       const targetArr = slotObj.boats[bIdx][sk];
       for (let i = st; i < st + cnt; i++) {
@@ -8885,7 +8909,7 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       };
 
-      if (pendingBagGroup.selectedCoords.length === 0 && !pendingBagGroup.confirmedMismatch) {
+      if (!pendingBagGroup.confirmedMismatch) {
         const mismatchMsg = getBagMismatchConfirmMessage(curSlot, pendingBagGroup.targetCount);
         if (mismatchMsg) {
           showCustomConfirm(mismatchMsg, () => {
