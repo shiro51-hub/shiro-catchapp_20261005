@@ -3210,6 +3210,71 @@ let _pendingScrollTarget = null;
         text-align: center !important;
         white-space: nowrap !important;
       }
+
+      /* 初期化など危険操作用の赤色警告ダイアログ */
+      #ymDangerConfirmBackdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(15, 2, 2, 0.82) !important;
+        display: none !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 18px !important;
+        z-index: 100010 !important;
+      }
+      #ymDangerConfirmBackdrop.open {
+        display: flex !important;
+      }
+      .ym-danger-confirm-box {
+        width: 100% !important;
+        max-width: 400px !important;
+        background: #1c0b0e !important;
+        border: 2.5px solid #ef4444 !important;
+        border-radius: 16px !important;
+        padding: 20px !important;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.85) !important;
+        color: #fee2e2 !important;
+      }
+      .ym-danger-confirm-title {
+        font-size: 19px !important;
+        font-weight: 700 !important;
+        color: #fca5a5 !important;
+        margin-bottom: 10px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+      }
+      .ym-danger-confirm-msg {
+        font-size: 16.5px !important;
+        line-height: 1.6 !important;
+        color: #fef2f2 !important;
+        white-space: pre-wrap !important;
+        margin-bottom: 18px !important;
+      }
+      .ym-danger-confirm-actions {
+        display: flex !important;
+        gap: 10px !important;
+        justify-content: flex-end !important;
+      }
+      .ym-danger-btn-cancel {
+        flex: 1 !important;
+        padding: 12px !important;
+        border-radius: 10px !important;
+        background: #334155 !important;
+        color: #f8fafc !important;
+        border: 1px solid #64748b !important;
+        font-size: 16px !important;
+      }
+      .ym-danger-btn-exec {
+        flex: 1 !important;
+        padding: 12px !important;
+        border-radius: 10px !important;
+        background: #dc2626 !important;
+        color: #ffffff !important;
+        border: 1px solid #f87171 !important;
+        font-size: 16px !important;
+        font-weight: 700 !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   };
@@ -11003,5 +11068,94 @@ async function openSeatHistoryDetail(dateStr, highlightQuery) {
     }
   } catch (err) {
     if (bodyEl) bodyEl.innerHTML = `<div class="ym-hist-empty">読み込み失敗：${_escHistHtml(err.message || err)}</div>`;
+  }
+}
+
+// =========================================================
+// 赤色警告ダイアログ（2段階確認対応）＆ 端末内バックアップ退避
+// =========================================================
+const PRE_RESET_BACKUP_KEY = "yamashita_seat_pre_reset_backup_v1";
+
+function showDangerConfirm(message, onConfirm, options = {}) {
+  if (typeof document === "undefined") return;
+  const title = options.title || "⚠ データの初期化（注意）";
+  const execLabel = options.execLabel || "初期化する";
+  const cancelLabel = options.cancelLabel || "キャンセル";
+
+  let bd = document.getElementById("ymDangerConfirmBackdrop");
+  if (!bd) {
+    bd = document.createElement("div");
+    bd.id = "ymDangerConfirmBackdrop";
+    bd.innerHTML = `
+      <div class="ym-danger-confirm-box" role="alertdialog" aria-modal="true">
+        <div id="ymDangerConfirmTitle" class="ym-danger-confirm-title"></div>
+        <div id="ymDangerConfirmMsg" class="ym-danger-confirm-msg"></div>
+        <div class="ym-danger-confirm-actions">
+          <button type="button" id="ymDangerCancelBtn" class="ym-danger-btn-cancel"></button>
+          <button type="button" id="ymDangerExecBtn" class="ym-danger-btn-exec"></button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+  }
+
+  const titleEl = document.getElementById("ymDangerConfirmTitle");
+  const msgEl = document.getElementById("ymDangerConfirmMsg");
+  const cancelBtn = document.getElementById("ymDangerCancelBtn");
+  const execBtn = document.getElementById("ymDangerExecBtn");
+
+  if (titleEl) titleEl.textContent = title;
+  if (msgEl) msgEl.textContent = String(message || "");
+  if (cancelBtn) cancelBtn.textContent = cancelLabel;
+  if (execBtn) execBtn.textContent = execLabel;
+
+  const close = () => bd.classList.remove("open");
+  if (cancelBtn) cancelBtn.onclick = close;
+  if (execBtn) {
+    execBtn.onclick = () => {
+      close();
+      if (typeof onConfirm === "function") onConfirm();
+    };
+  }
+  bd.classList.add("open");
+}
+
+function showTwoStepResetConfirm(step1Msg, step2Msg, onFinalConfirm) {
+  showDangerConfirm(
+    step1Msg || "現在の座席表と予約データをすべて消去しますか？\n（消去直前のデータは端末内に1件バックアップされます）",
+    () => {
+      showDangerConfirm(
+        step2Msg || "本当に初期化して初期画面に戻しますか？\nよろしければ下の「完全に初期化する」を押してください。",
+        onFinalConfirm,
+        { title: "⚠ 最終確認（2 / 2）", execLabel: "完全に初期化する" }
+      );
+    },
+    { title: "⚠ 初期化の確認（1 / 2）", execLabel: "次へ進む" }
+  );
+}
+
+// 初期化直前のデータをスマホ本体の別枠へ退避
+function savePreResetLocalBackup(rawStateObj, label = "初期化直前の自動退避") {
+  try {
+    if (!rawStateObj) return false;
+    const payload = {
+      savedAt: new Date().toLocaleString("ja-JP"),
+      label,
+      data: JSON.parse(JSON.stringify(rawStateObj))
+    };
+    localStorage.setItem(PRE_RESET_BACKUP_KEY, JSON.stringify(payload));
+    return true;
+  } catch (e) {
+    console.warn("端末内バックアップの保存に失敗:", e);
+    return false;
+  }
+}
+
+function loadPreResetLocalBackup() {
+  try {
+    const raw = localStorage.getItem(PRE_RESET_BACKUP_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
   }
 }
