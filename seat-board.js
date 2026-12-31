@@ -8784,6 +8784,7 @@ function handleSeatClick(bIdx, sk, idx) {
 
       execPickPendingBagSeat();
       return;
+    }
 
    if (cur && cur.type === "BAG") {
       toast("移動・解除は上の帯で荷物モードをオフにしてからタップしてください");
