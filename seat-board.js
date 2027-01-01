@@ -10090,29 +10090,35 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
 }
 
 let _privacySavedViewByFish = {};
-let _privacySavedScrollY = null;
-let _skipNextRenderScrollAdjust = false;
+let _privacyAnchorTop = null;
+let _isPrivacyToggling = false;
+
+function getPrivacyScrollAnchor() {
+  return document.querySelector("#seatsArea .single-boat-frame, #seatsArea .ov-card") || document.getElementById("seatsArea");
+}
 
 function capturePrivacySnapshot() {
   const cur = getCur();
   if (!cur) return;
   _privacySavedViewByFish[state.activeFish] = cur.view;
-  _privacySavedScrollY = window.scrollY;
-  _skipNextRenderScrollAdjust = true;
+  const anchor = getPrivacyScrollAnchor();
+  _privacyAnchorTop = anchor ? anchor.getBoundingClientRect().top : null;
+  _isPrivacyToggling = true;
 }
 
 function restorePrivacySnapshotOnReEnable() {
   const cur = getCur();
   if (!cur) return;
+  const anchor = getPrivacyScrollAnchor();
+  _privacyAnchorTop = anchor ? anchor.getBoundingClientRect().top : null;
   const savedView = _privacySavedViewByFish[state.activeFish];
   if (savedView && (savedView === "overview" || (cur.boats || []).some(b => b.name === savedView))) {
     cur.view = savedView;
   }
-  _skipNextRenderScrollAdjust = true;
+  _isPrivacyToggling = true;
 }
 
-function render() {
-  installModeAutoOffHooks();
+function render() {  installModeAutoOffHooks();
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
     resetShopModeState();
   }
@@ -10671,19 +10677,23 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   }
 
   const activeBoatTab = main.querySelector(".seats-integrated-boat-tabs .tab.active");
-  if (activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
+  if (!_isPrivacyToggling && activeBoatTab && typeof activeBoatTab.scrollIntoView === "function") {
     activeBoatTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
   }
 
-   const scrollTarget = _pendingScrollTarget;
+  const scrollTarget = _pendingScrollTarget;
   _pendingScrollTarget = null;
   if (scrollTarget === "staffModeBar") {
+    _isPrivacyToggling = false;
+    _privacyAnchorTop = null;
     const barEl = document.getElementById("staffModeBar");
     if (barEl) {
       const topY = Math.max(0, window.scrollY + barEl.getBoundingClientRect().top - 6);
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
   } else if (scrollTarget === "boatTabs") {
+    _isPrivacyToggling = false;
+    _privacyAnchorTop = null;
     const tabsEl = main.querySelector(".seats-integrated-boat-tabs");
     if (tabsEl) {
       const bannerEl = document.getElementById("bagFixedTopBanner");
@@ -10691,15 +10701,23 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - offsetTop);
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
-  } else if (_skipNextRenderScrollAdjust) {
-    _skipNextRenderScrollAdjust = false;
-    if (typeof _privacySavedScrollY === "number" && _privacySavedScrollY >= 0) {
-      const targetY = _privacySavedScrollY;
-      _privacySavedScrollY = null;
-      requestAnimationFrame(() => {
-        const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-        window.scrollTo({ top: Math.min(targetY, maxY), behavior: "instant" });
-      });
+  } else if (_isPrivacyToggling) {
+    const savedTop = _privacyAnchorTop;
+    _isPrivacyToggling = false;
+    _privacyAnchorTop = null;
+    if (typeof savedTop === "number") {
+      const alignAnchor = () => {
+        const nextAnchor = getPrivacyScrollAnchor();
+        if (!nextAnchor) return;
+        const deltaY = nextAnchor.getBoundingClientRect().top - savedTop;
+        if (Math.abs(deltaY) >= 1) {
+          window.scrollBy(0, deltaY);
+        }
+      };
+      alignAnchor();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(alignAnchor);
+      }
     }
   } else {
     const nextSeatsAnchor = document.getElementById("seatsArea");
