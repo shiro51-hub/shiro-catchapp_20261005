@@ -8608,17 +8608,41 @@ function handleSeatClick(bIdx, sk, idx) {
       return;
     }
 
-    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする（半分分割ペアも一括対応）
+    // 名前なしの店取り枠（blockId あり）をタップした場合はその枠全体を基準にする（分割ペア・通常枠とも一括対応）
     if (cur && isShopSeat(cur) && cur.blockId && !cur.holderId) {
       const blk = findShopBlockById(cur.blockId, curSlot);
-      if (blk && blk.splitGroupId) {
-        const pairBlocks = getSplitPairBlocks(blk.splitGroupId, curSlot);
-        const totalPairSeats = pairBlocks.reduce((acc, b) => acc + b.actualLen, 0);
-        if (totalPairSeats === cnt) {
-          pushUndo(`${g.name}様(${cnt}名)を分割枠へ一括確定`);
-          removeGuestFromSlot(curSlot, g.id);
-          pairBlocks.forEach(pb => {
-            pb.locs.forEach(loc => {
+      if (blk) {
+        if (blk.splitGroupId) {
+          const pairBlocks = getSplitPairBlocks(blk.splitGroupId, curSlot);
+          const totalPairSeats = pairBlocks.reduce((acc, b) => acc + b.actualLen, 0);
+          if (totalPairSeats === cnt) {
+            pushUndo(`${g.name}様(${cnt}名)を分割枠へ一括確定`);
+            removeGuestFromSlot(curSlot, g.id);
+            pairBlocks.forEach(pb => {
+              pb.locs.forEach(loc => {
+                curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
+                  type: "ASSIGNED",
+                  guestId: String(g.id),
+                  name: g.name,
+                  count: cnt,
+                  note: g.note,
+                  autoAssigned: false
+                };
+              });
+            });
+            selectGuestForSeatAssignment(null);
+            save();
+            render();
+            toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
+            promptExcessManualShopBlocksIfAny(curSlot);
+            return;
+          }
+        }
+        if (blk.actualLen === cnt) {
+          const execConfirmExactShopBlockPrivacy = () => {
+            pushUndo(`${g.name}様(${cnt}名)を枠へ一括確定`);
+            removeGuestFromSlot(curSlot, g.id);
+            blk.locs.forEach(loc => {
               curSlot.boats[loc.bIdx][loc.sk][loc.index] = {
                 type: "ASSIGNED",
                 guestId: String(g.id),
@@ -8628,12 +8652,17 @@ function handleSeatClick(bIdx, sk, idx) {
                 autoAssigned: false
               };
             });
-          });
-          selectGuestForSeatAssignment(null);
-          save();
-          render();
-          toast(`${g.name}様(${cnt}名)を分割された全${cnt}席へ一括確定しました`);
-          promptExcessManualShopBlocksIfAny(curSlot);
+            selectGuestForSeatAssignment(null);
+            save();
+            render();
+            toast(`${g.name}様(${cnt}名)を本席確定しました`);
+            promptExcessManualShopBlocksIfAny(curSlot);
+          };
+          if (blk.autoPlaced) {
+            execConfirmExactShopBlockPrivacy();
+          } else {
+            showCustomConfirm(`${blk.boatSummary} の「${blk.size}名枠」に ${g.name}様（${cnt}名）を本席確定しますか？`, execConfirmExactShopBlockPrivacy);
+          }
           return;
         }
       }
