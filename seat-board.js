@@ -8608,11 +8608,8 @@ function handleSeatClick(bIdx, sk, idx) {
           }
         };
 
-        if (simCheck.active && !simCheck.canRebalance) {
-          showCustomConfirm(
-            `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
-            () => execCustomPrivacyWithSim(true)
-          );
+       if (simCheck.active && !simCheck.canRebalance) {
+          showCustomAlert("選択不可です。\n他の座席を選んでください。");
           return;
         }
         execCustomPrivacyWithSim(simCheck.active);
@@ -8773,18 +8770,13 @@ function handleSeatClick(bIdx, sk, idx) {
         promptExcessManualShopBlocksIfAny(curSlot);
       };
 
-      if (simCheck.active && !simCheck.canRebalance) {
-        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
-        showCustomConfirm(
-          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`,
-          execAssignInPrivacyMode
-        );
-        return;
-      }
+     if (simCheck.active && !simCheck.canRebalance) {
+          showCustomAlert("選択不可です。\n他の座席を選んでください。");
+          return;
+        }
 
-     if (!ev.fits) {
-        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
-        showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignInPrivacyMode);
+    if (!ev.fits) {
+        showCustomAlert("選択不可です。\n他の座席を選んでください。");
         return;
       }
 
@@ -9362,11 +9354,8 @@ function handleSeatClick(bIdx, sk, idx) {
           })()
         : { active: false, canRebalance: true, unplacedSizes: [], simBoats: null, rebalRes: null };
 
-      if (simCheck.active && !simCheck.canRebalance) {
-        showCustomConfirm(
-          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
-          () => execCustomGuestSeat(true, simCheck)
-        );
+     if (simCheck.active && !simCheck.canRebalance) {
+        showCustomAlert("選択不可です。\n他の座席を選んでください。");
         return;
       }
 
@@ -9649,17 +9638,12 @@ function handleSeatClick(bIdx, sk, idx) {
       }
 
       if (simCheck.active && !simCheck.canRebalance) {
-        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
-        showCustomConfirm(
-          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？${advice}`,
-          execAssignGuestGroup
-        );
+        showCustomAlert("選択不可です。\n他の座席を選んでください。");
         return;
       }
 
       if (!ev.fits) {
-        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
-        showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignGuestGroup);
+        showCustomAlert("選択不可です。\n他の座席を選んでください。");
         return;
       }
 
