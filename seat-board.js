@@ -10111,14 +10111,14 @@ function findVisibleSeatAnchor() {
     const score = Math.abs(visibleTop - (topGuard + 40));
     if (score < bestScore) {
       bestScore = score;
-      best = { key, top: r.top };
+      best = { key, top: r.top, scrollY: window.scrollY };
     }
   });
 
   if (best) return best;
   const frame = root.querySelector(".single-boat-frame, .ov-card") || root;
   const fr = frame.getBoundingClientRect();
-  return { key: null, top: fr.top };
+  return { key: null, top: fr.top, scrollY: window.scrollY };
 }
 
 function capturePrivacySnapshot() {
@@ -10140,7 +10140,9 @@ function restorePrivacySnapshotOnReEnable() {
   _isPrivacyToggling = true;
 }
 
-function render() {  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
+function render() {
+
+  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
     resetShopModeState();
   }
   
@@ -10722,12 +10724,12 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - offsetTop);
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
-  } else if (_isPrivacyToggling) {
+ } else if (_isPrivacyToggling) {
     const savedInfo = _privacyAnchorInfo;
     _isPrivacyToggling = false;
     _privacyAnchorInfo = null;
     if (savedInfo && typeof savedInfo.top === "number") {
-      const alignSeatAnchor = () => {
+      const applySingleAlign = () => {
         let targetEl = null;
         if (savedInfo.key) {
           targetEl = main.querySelector(`button[data-seat-key="${savedInfo.key}"]`);
@@ -10742,17 +10744,21 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
           targetEl = main.querySelector("#seatsArea .single-boat-frame, #seatsArea .ov-card") || document.getElementById("seatsArea");
         }
         if (!targetEl) return;
-        const deltaY = targetEl.getBoundingClientRect().top - savedInfo.top;
+        const currentTop = targetEl.getBoundingClientRect().top;
+        const deltaY = currentTop - savedInfo.top;
         if (Math.abs(deltaY) >= 1) {
-          window.scrollBy(0, deltaY);
+          const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          const nextScrollY = Math.min(maxScrollY, Math.max(0, window.scrollY + deltaY));
+          window.scrollTo({ top: nextScrollY, behavior: "instant" });
         }
       };
-      alignSeatAnchor();
       if (typeof requestAnimationFrame === "function") {
         requestAnimationFrame(() => {
-          alignSeatAnchor();
-          requestAnimationFrame(alignSeatAnchor);
+          fitOverflowingSeatCells(main);
+          applySingleAlign();
         });
+      } else {
+        applySingleAlign();
       }
     }
   } else {
