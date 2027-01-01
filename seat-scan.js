@@ -794,26 +794,42 @@ function selectGuestFromModal(id) {
   }
 
   const cur = getCur(), targetId = String(id);
+  const gObj = getActiveGuests(cur).find(x => String(x.id) === targetId);
+  const totalCnt = gObj ? (getGuestCountValue(gObj) || 1) : 1;
+  const curAssigned = gObj ? countAssignedSeatsForGuest(gObj.id) : 0;
+  const isAlreadyFull = Boolean(gObj && curAssigned >= totalCnt);
 
-  if (state.menuCollapsed) {
+  const shouldAutoPrivacy = Boolean(
+    cur && cur.step === "seats" && gObj && !isAlreadyFull && state.markMode !== "SHOP"
+  );
+
+  if (state.menuCollapsed || shouldAutoPrivacy) {
+    if (typeof cancelPendingBagGroup === "function" && pendingBagGroup) {
+      cancelPendingBagGroup(false, true);
+    }
     state.markMode = null;
     state.selShopBlockId = null;
+    state.selBagTarget = null;
     state.shopSlotSize = null;
     state.activeShopDraftBlockId = null;
+    state.seatEditMode = false;
+    state.seatSwapMode = false;
+    state.swapSource = null;
 
-    const gObj = getActiveGuests(cur).find(x => String(x.id) === targetId);
-    const curAssigned = gObj ? countAssignedSeatsForGuest(gObj.id) : 0;
-    if (gObj && curAssigned >= Number(gObj.count)) {
-      toast(`${gObj.name}様（${gObj.count}名）はすでに座席確定済みです（変更はメニューを開いて行ってください）`);
+    if (isAlreadyFull && state.menuCollapsed) {
+      toast(`${gObj.name}様（${totalCnt}名）はすでに座席確定済みです（変更はメニューを開いて行ってください）`);
       return;
     }
 
-    if (String(state.selId) === targetId) {
+    if (String(state.selId) === targetId && state.menuCollapsed) {
       state.selId = null;
       state.customSplitMode = false;
     } else {
       state.selId = targetId;
-      state.customSplitMode = !!(gObj && curAssigned > 0 && curAssigned < Number(gObj.count));
+      state.customSplitMode = !!(gObj && curAssigned > 0 && curAssigned < totalCnt);
+      if (shouldAutoPrivacy) {
+        state.menuCollapsed = true;
+      }
     }
     closeModal("guestListModal");
     render();
@@ -831,12 +847,12 @@ function selectGuestFromModal(id) {
   else {
     state.selId = targetId;
     const g = getActiveGuests(cur).find(x => String(x.id) === String(targetId));
-    const curAssigned = g ? countAssignedSeatsForGuest(g.id) : 0;
+    const gAssigned = g ? countAssignedSeatsForGuest(g.id) : 0;
     const curShop = g ? countShopSeatsForGuest(g.id) : 0;
     if (state.markMode === "SHOP") {
       state.customSplitMode = !!(g && curShop > 0 && curShop < Number(g.count));
     } else {
-      state.customSplitMode = !state.markMode && !!(g && curAssigned > 0 && curAssigned < Number(g.count));
+      state.customSplitMode = !state.markMode && !!(g && gAssigned > 0 && gAssigned < Number(g.count));
     }
   }
   closeModal("guestListModal"); render();
