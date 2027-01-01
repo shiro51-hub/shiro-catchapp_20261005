@@ -1121,6 +1121,7 @@ let _pendingScrollTarget = null;
       .priv-fit-10 .seat.priv-open,
       .priv-fit-10 .seat.priv-auto-slot,
       .priv-fit-10 .seat.priv-manual-slot,
+      .priv-fit-10 .seat.priv-bag,
       .priv-fit-10 .seat.priv-closed {
         height: 57px !important;
         min-height: 57px !important;
@@ -1131,6 +1132,7 @@ let _pendingScrollTarget = null;
       .priv-fit-12 .seat.priv-open,
       .priv-fit-12 .seat.priv-auto-slot,
       .priv-fit-12 .seat.priv-manual-slot,
+      .priv-fit-12 .seat.priv-bag,
       .priv-fit-12 .seat.priv-closed {
         height: 47px !important;
         min-height: 47px !important;
@@ -6255,8 +6257,9 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
         if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
       });
 
+      const hadAutoBefore = countAutoPlacedShopBlocks(s) > 0;
       const afterAddRes = typeof onAfterAdd === "function" ? onAfterAdd(s) : null;
-      const rebalRes = computeMultiShopPlacementOnSlot(s);
+      const rebalRes = hadAutoBefore ? computeMultiShopPlacementOnSlot(s) : null;
       closeDialog();
       save();
       render();
@@ -7307,7 +7310,9 @@ function formatFormalBoatNamePlain(boatName) {
 }
 
 function formatShareDateJa() {
-  const d = new Date();
+  const baseStr = state.savedDate || getTodayStr();
+  const m = String(baseStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
   const w = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
   return `${d.getMonth() + 1}/${d.getDate()}(${w})`;
 }
@@ -7493,6 +7498,29 @@ function buildBoatSeatCanvas(slot, boat, privacyMode) {
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
           ctx.fillText(String(idx + 1), colX + 14, y + seatH / 2);
+          return;
+        }
+
+       if (c && c.type === "BAG") {
+          drawRoundedRectPath(ctx, colX, y, colW, seatH, r);
+          ctx.fillStyle = "rgba(12, 53, 86, 0.88)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(125, 211, 252, 0.82)";
+          ctx.stroke();
+
+          ctx.font = `400 26px ${fontFamily}`;
+          ctx.fillStyle = "#cbd5e1";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(idx + 1), colX + 14, y + seatH / 2);
+
+          const bagTxt = formatBagSeatTextLabel(c);
+          const bagSize = fitCanvasFontSize(ctx, bagTxt, colW - 68, 28, 19, fontFamily);
+          ctx.font = `400 ${bagSize}px ${fontFamily}`;
+          ctx.fillStyle = "#bae6fd";
+          ctx.textAlign = "center";
+          ctx.fillText(bagTxt, colX + colW / 2 + 8, y + seatH / 2);
           return;
         }
 
@@ -7725,7 +7753,7 @@ function renderSharePreviewImage() {
     btnPriv.className = `ym-share-mode-btn ${priv ? "is-active is-priv" : ""}`;
   }
 
-  const dateTag = getTodayStr().replace(/-/g, "");
+  const dateTag = (state.savedDate || getTodayStr()).replace(/-/g, "");
   const modeTag = priv ? "privacy" : "staff";
   _sharePreviewCtx.fileName = `yamashitamaru_${boat.name}_${dateTag}_${modeTag}.png`;
 
@@ -8538,39 +8566,6 @@ function handleSeatClick(bIdx, sk, idx) {
         };
       };
       const afterCnt = alreadyCnt + 1;
-      const execCustomPrivacy = (shouldRebalance) => {
-        pushUndo(`${g.name}様の個別1席配置`);
-        applyCustomPrivacySeat(curSlot);
-        const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
-        let rebalRes = null;
-        if (shouldRebalance && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
-          curSlot.boats = simCheck.simBoats;
-          rebalRes = simCheck.rebalRes;
-        } else if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
-          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
-        }
-        if (afterCnt >= Number(g.count)) {
-          selectGuestForSeatAssignment(null);
-          save();
-          render();
-          const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-          if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました${cleanedNote}`);
-          } else {
-            toast(`${g.name}様（全${g.count}名）の座席を確定しました${cleanedNote}`);
-          }
-         const bagWarnAfterCustom = checkBagExceedsUnarrivedGuests(curSlot);
-          if (bagWarnAfterCustom) {
-            toast(`未到着の予約人数（残り${bagWarnAfterCustom.unarrivedGuests}名）より荷物（計${bagWarnAfterCustom.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
-          } else {
-            promptExcessManualShopBlocksIfAny(curSlot);
-          }
-        } else {
-          save();
-          render();
-          toast(`${g.name}様：${afterCnt}/${g.count}名 配置（あと ${g.count - afterCnt}名 入力して確定してください）`);
-        }
-      };
       const shouldRebalanceCustomPrivacy = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || afterCnt >= Number(g.count);
 
       const proceedCustomPrivacy = (simCheck) => {
@@ -10102,10 +10097,8 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
   }
 }
 
-let _privacySavedViewByFish = {};
 let _privacyAnchorInfo = null;
 let _isPrivacyToggling = false;
-
 function findVisibleSeatAnchor() {
   const root = document.getElementById("seatsArea");
   if (!root) return null;
@@ -10711,7 +10704,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
   _pendingScrollTarget = null;
   if (scrollTarget === "staffModeBar") {
     _isPrivacyToggling = false;
-    _privacyAnchorTop = null;
+    _privacyAnchorInfo = null;
     const barEl = document.getElementById("staffModeBar");
     if (barEl) {
       const topY = Math.max(0, window.scrollY + barEl.getBoundingClientRect().top - 6);
@@ -10719,7 +10712,7 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
     }
   } else if (scrollTarget === "boatTabs") {
     _isPrivacyToggling = false;
-    _privacyAnchorTop = null;
+    _privacyAnchorInfo = null;
     const tabsEl = main.querySelector(".seats-integrated-boat-tabs");
     if (tabsEl) {
       const bannerEl = document.getElementById("bagFixedTopBanner");

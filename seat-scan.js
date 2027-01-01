@@ -197,7 +197,8 @@ function init() {
           if (state.fishData[f]) {
             state.fishData[f].guests = normalizeGuests(state.fishData[f].guests);
             state.fishData[f].boats = sortBoatsByStandardOrder(state.fishData[f].boats || []);
-            state.fishData[f].view = "overview";
+            const boats = state.fishData[f].boats;
+            state.fishData[f].view = boats.length === 1 ? boats[0].name : "overview";
           }
         });
         if (state.ocrImage) lastOcrImageDataUrl = state.ocrImage;
@@ -1759,7 +1760,7 @@ function toggleCancelGuest() {
     found.guest.cancelled = false;
 
     let rebalRes = null;
-    if (found.slot.step === "seats") {
+    if (found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0) {
       rebalRes = computeMultiShopPlacementOnSlot(found.slot);
     }
 
