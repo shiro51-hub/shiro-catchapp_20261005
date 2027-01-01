@@ -8708,14 +8708,27 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     }
 
-    let st = seatIdx;
+   let st = seatIdx;
     if (st + cnt > currentLen) st = Math.max(0, currentLen - cnt);
 
-    for (let i = st; i < st + cnt; i++) {
-      if (!isSelectableInPrivacyMode(curSlot.boats[bIdx][sk][i])) {
-        toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由分割配置」にしてください`);
-        return;
+    const hasBlockedInRange = (startPos) => {
+      for (let i = startPos; i < startPos + cnt; i++) {
+        if (!isSelectableInPrivacyMode(curSlot.boats[bIdx][sk][i])) return true;
       }
+      return false;
+    };
+    if (hasBlockedInRange(st)) {
+      for (let trySt = st - 1; trySt >= 0; trySt--) {
+        if (!hasBlockedInRange(trySt)) {
+          st = trySt;
+          break;
+        }
+      }
+    }
+
+    if (hasBlockedInRange(st)) {
+      toast(`ここには ${cnt}名分 の連続した○がありません。別の○をタップするか「自由分割配置」にしてください`);
+      return;
     }
 
     const ev = evalPlace(bIdx, sk, st, g);
