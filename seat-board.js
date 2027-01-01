@@ -9921,7 +9921,7 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   }
   const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
   const isPureEmpty = !c && !h;
-  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span class="${isPureEmpty ? "mini-empty-label" : ""}" style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
+  return `<button type="button" class="${cls}" data-seat-key="ov-${bi}-${sk}-${i}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<span class="mini-seat-num">${i + 1}</span><span class="${isPureEmpty ? "mini-empty-label" : ""}" style="flex:1;text-align:center;word-break:break-word;line-height:1.2;">${txt}</span></button>`;
 }
 
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
@@ -10000,7 +10000,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
     }
   }
   const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
-  return `<button type="button" class="${cls}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div>${body}</button>`;
+  return `<button type="button" class="${cls}" data-seat-key="sg-${bi}-${sk}-${i}" onpointerdown="startSeatPress(${bi},'${sk}',${i})" onpointerup="cancelSeatPress()" onpointerleave="cancelSeatPress()" onpointercancel="cancelSeatPress()" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${pos}</div>${body}</button>`;
 }
 
 // 全体表示・個別表示・中身の種類を問わず、枠からはみ出る1マスだけを自動検出して「①一番左に詰める → ②フォントサイズ自動縮小」を行う
@@ -10090,27 +10090,49 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
 }
 
 let _privacySavedViewByFish = {};
-let _privacyAnchorTop = null;
+let _privacyAnchorInfo = null;
 let _isPrivacyToggling = false;
 
-function getPrivacyScrollAnchor() {
-  return document.querySelector("#seatsArea .single-boat-frame, #seatsArea .ov-card") || document.getElementById("seatsArea");
+function findVisibleSeatAnchor() {
+  const root = document.getElementById("seatsArea");
+  if (!root) return null;
+  const fixedBanner = document.getElementById("bagFixedTopBanner") || document.getElementById("selFixedTopBanner");
+  const topGuard = fixedBanner ? (fixedBanner.getBoundingClientRect().bottom + 8) : 16;
+  const bottomGuard = window.innerHeight - 76;
+  const btns = root.querySelectorAll("button[data-seat-key]");
+  let best = null;
+  let bestScore = Infinity;
+
+  btns.forEach((btn) => {
+    const r = btn.getBoundingClientRect();
+    if (r.height <= 0 || r.bottom <= topGuard || r.top >= bottomGuard) return;
+    const key = btn.dataset.seatKey;
+    const visibleTop = Math.max(r.top, topGuard);
+    const score = Math.abs(visibleTop - (topGuard + 40));
+    if (score < bestScore) {
+      bestScore = score;
+      best = { key, top: r.top };
+    }
+  });
+
+  if (best) return best;
+  const frame = root.querySelector(".single-boat-frame, .ov-card") || root;
+  const fr = frame.getBoundingClientRect();
+  return { key: null, top: fr.top };
 }
 
 function capturePrivacySnapshot() {
   const cur = getCur();
   if (!cur) return;
   _privacySavedViewByFish[state.activeFish] = cur.view;
-  const anchor = getPrivacyScrollAnchor();
-  _privacyAnchorTop = anchor ? anchor.getBoundingClientRect().top : null;
+  _privacyAnchorInfo = findVisibleSeatAnchor();
   _isPrivacyToggling = true;
 }
 
 function restorePrivacySnapshotOnReEnable() {
   const cur = getCur();
   if (!cur) return;
-  const anchor = getPrivacyScrollAnchor();
-  _privacyAnchorTop = anchor ? anchor.getBoundingClientRect().top : null;
+  _privacyAnchorInfo = findVisibleSeatAnchor();
   const savedView = _privacySavedViewByFish[state.activeFish];
   if (savedView && (savedView === "overview" || (cur.boats || []).some(b => b.name === savedView))) {
     cur.view = savedView;
@@ -10118,8 +10140,7 @@ function restorePrivacySnapshotOnReEnable() {
   _isPrivacyToggling = true;
 }
 
-function render() {  installModeAutoOffHooks();
-  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
+function render() {  if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
     resetShopModeState();
   }
   
@@ -10702,21 +10723,36 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       window.scrollTo({ top: topY, behavior: "smooth" });
     }
   } else if (_isPrivacyToggling) {
-    const savedTop = _privacyAnchorTop;
+    const savedInfo = _privacyAnchorInfo;
     _isPrivacyToggling = false;
-    _privacyAnchorTop = null;
-    if (typeof savedTop === "number") {
-      const alignAnchor = () => {
-        const nextAnchor = getPrivacyScrollAnchor();
-        if (!nextAnchor) return;
-        const deltaY = nextAnchor.getBoundingClientRect().top - savedTop;
+    _privacyAnchorInfo = null;
+    if (savedInfo && typeof savedInfo.top === "number") {
+      const alignSeatAnchor = () => {
+        let targetEl = null;
+        if (savedInfo.key) {
+          targetEl = main.querySelector(`button[data-seat-key="${savedInfo.key}"]`);
+          if (!targetEl) {
+            const altKey = savedInfo.key.startsWith("sg-")
+              ? savedInfo.key.replace(/^sg-/, "ov-")
+              : savedInfo.key.replace(/^ov-/, "sg-");
+            targetEl = main.querySelector(`button[data-seat-key="${altKey}"]`);
+          }
+        }
+        if (!targetEl) {
+          targetEl = main.querySelector("#seatsArea .single-boat-frame, #seatsArea .ov-card") || document.getElementById("seatsArea");
+        }
+        if (!targetEl) return;
+        const deltaY = targetEl.getBoundingClientRect().top - savedInfo.top;
         if (Math.abs(deltaY) >= 1) {
           window.scrollBy(0, deltaY);
         }
       };
-      alignAnchor();
+      alignSeatAnchor();
       if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(alignAnchor);
+        requestAnimationFrame(() => {
+          alignSeatAnchor();
+          requestAnimationFrame(alignSeatAnchor);
+        });
       }
     }
   } else {
