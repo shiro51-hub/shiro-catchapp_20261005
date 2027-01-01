@@ -384,22 +384,30 @@ function switchFish(fishName) {
 }
 
 function toggleMenuCollapse() {
-  state.menuCollapsed = !state.menuCollapsed;
-  if (state.menuCollapsed) {
+  const nextCollapsed = !state.menuCollapsed;
+  if (nextCollapsed) {
+    if (typeof restorePrivacySnapshotOnReEnable === "function") {
+      restorePrivacySnapshotOnReEnable();
+    }
+    state.menuCollapsed = true;
     state.selShopBlockId = null;
     state.activeShopDraftBlockId = null;
     state.markMode = null;
     state.shopSlotSize = null;
     state.seatEditMode = false;
     state.guestEditMode = false;
+  } else {
+    if (typeof capturePrivacySnapshot === "function") {
+      capturePrivacySnapshot();
+    }
+    state.menuCollapsed = false;
   }
   save(); render();
   const guestModal = document.getElementById("guestListModal");
   if (guestModal && guestModal.classList.contains("open")) {
     renderGuestListModal();
   }
-}
-function toggleParsedSheetAccordion() {
+}function toggleParsedSheetAccordion() {
   state.parsedSheetOpen = !state.parsedSheetOpen;
   save();
   const modalEl = document.getElementById("guestListModal");

@@ -10089,6 +10089,28 @@ if (typeof window !== "undefined" && !window._seatFitHooksInstalled) {
   }
 }
 
+let _privacySavedViewByFish = {};
+let _privacySavedScrollY = null;
+let _skipNextRenderScrollAdjust = false;
+
+function capturePrivacySnapshot() {
+  const cur = getCur();
+  if (!cur) return;
+  _privacySavedViewByFish[state.activeFish] = cur.view;
+  _privacySavedScrollY = window.scrollY;
+  _skipNextRenderScrollAdjust = true;
+}
+
+function restorePrivacySnapshotOnReEnable() {
+  const cur = getCur();
+  if (!cur) return;
+  const savedView = _privacySavedViewByFish[state.activeFish];
+  if (savedView && (savedView === "overview" || (cur.boats || []).some(b => b.name === savedView))) {
+    cur.view = savedView;
+  }
+  _skipNextRenderScrollAdjust = true;
+}
+
 function render() {
   installModeAutoOffHooks();
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
@@ -10668,6 +10690,16 @@ let tabsHtml = `<button type="button" class="tab ${cur.view === 'overview' ? 'ac
       const offsetTop = bannerEl ? (bannerEl.offsetHeight + 12) : 6;
       const topY = Math.max(0, window.scrollY + tabsEl.getBoundingClientRect().top - offsetTop);
       window.scrollTo({ top: topY, behavior: "smooth" });
+    }
+  } else if (_skipNextRenderScrollAdjust) {
+    _skipNextRenderScrollAdjust = false;
+    if (typeof _privacySavedScrollY === "number" && _privacySavedScrollY >= 0) {
+      const targetY = _privacySavedScrollY;
+      _privacySavedScrollY = null;
+      requestAnimationFrame(() => {
+        const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo({ top: Math.min(targetY, maxY), behavior: "instant" });
+      });
     }
   } else {
     const nextSeatsAnchor = document.getElementById("seatsArea");
