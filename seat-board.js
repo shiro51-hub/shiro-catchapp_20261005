@@ -9857,13 +9857,14 @@ function renderSideSeatsColumn(bi, sk, seatsArr, tot, hl) {
 function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
   if (state.menuCollapsed) {
     const privPos = `${i + 1}`;
+    const seatKeyAttr = `data-seat-key="ov-${bi}-${sk}-${i}"`;
     if (!isSelectableInPrivacyMode(c)) {
-      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
+      return `<button type="button" class="seat priv-closed" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
     }
     if (c && c.type === "BAG") {
       let cls = "seat priv-bag";
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
+      return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
     }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
@@ -9876,13 +9877,12 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
       const sym = isAuto ? "○" : "●";
       let cls = `seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
+      return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
     }
     let cls = `seat priv-open${brkCls}`;
     if (h) cls += " " + h;
-    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
-  }
-  const brk = getGroupBracketInfo(seatsArr, i, sk);
+    return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
+  }  const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "mini-seat", txt = "空";
   if (brk) cls += ` ${brk.cls}`;
   if (isCellCurrentlySelected(bi, sk, i, c)) cls += " ym-is-selected";
@@ -9927,15 +9927,16 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
 function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   const pos = `${i + 1}`;
 
- if (state.menuCollapsed) {
+  if (state.menuCollapsed) {
     const privPos = `${i + 1}`;
+    const seatKeyAttr = `data-seat-key="sg-${bi}-${sk}-${i}"`;
     if (!isSelectableInPrivacyMode(c)) {
-      return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
+      return `<button type="button" class="seat priv-closed" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
     }
     if (c && c.type === "BAG") {
       let cls = "seat priv-bag";
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
+      return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
     }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
@@ -9948,13 +9949,12 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
       const sym = isAuto ? "○" : "●";
       let cls = `seat ${isAuto ? "priv-auto-slot" : "priv-manual-slot"}${brkCls}`;
       if (h) cls += " " + h;
-      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
+      return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-slot-center-wrap"><span class="priv-slot-sym">${sym}</span><span class="priv-slot-cnt">${szLabel}</span></div></button>`;
     }
     let cls = `seat priv-open${brkCls}`;
     if (h) cls += " " + h;
-    return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
+    return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
   }
-
   const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "seat", body = `<div class="s-main-col"><div class="s-name s-empty">空席</div></div>`;
   if (brk) cls += ` ${brk.cls}`;
@@ -10122,24 +10122,14 @@ function findVisibleSeatAnchor() {
 }
 
 function capturePrivacySnapshot() {
-  const cur = getCur();
-  if (!cur) return;
-  _privacySavedViewByFish[state.activeFish] = cur.view;
   _privacyAnchorInfo = findVisibleSeatAnchor();
   _isPrivacyToggling = true;
 }
 
 function restorePrivacySnapshotOnReEnable() {
-  const cur = getCur();
-  if (!cur) return;
   _privacyAnchorInfo = findVisibleSeatAnchor();
-  const savedView = _privacySavedViewByFish[state.activeFish];
-  if (savedView && (savedView === "overview" || (cur.boats || []).some(b => b.name === savedView))) {
-    cur.view = savedView;
-  }
   _isPrivacyToggling = true;
 }
-
 function render() {
 
   if (state.menuCollapsed && (state.markMode === "SHOP" || state.shopSlotSize || state.selShopBlockId || state.activeShopDraftBlockId)) {
