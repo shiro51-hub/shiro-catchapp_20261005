@@ -6634,6 +6634,36 @@ function hideCalcLoadingOverlay() {
   if (bd) bd.classList.remove("open");
 }
 
+// 0.3秒以上かかる計算のときだけオーバーレイを表示するラッパー
+function runWithDelayedLoading(message, heavyFn, onDone, delayMs = 300) {
+  let finished = false;
+  let timerId = null;
+
+  timerId = setTimeout(() => {
+    if (!finished) {
+      showCalcLoadingOverlay(message || "配置を計算中…");
+    }
+  }, delayMs);
+
+  const exec = () => {
+    let result = null;
+    try {
+      result = heavyFn();
+    } finally {
+      finished = true;
+      if (timerId) clearTimeout(timerId);
+      hideCalcLoadingOverlay();
+    }
+    if (typeof onDone === "function") onDone(result);
+  };
+
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => setTimeout(exec, 16));
+  } else {
+    setTimeout(exec, 16);
+  }
+}
+
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
   if (_isAutoPlaceComputing) return;
@@ -9406,125 +9436,135 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    const simCheck = shouldRebalanceOnGroup
-      ? (() => {
+    const proceedAfterSimCheck = (simCheck) => {
+      const execAssignGuestGroup = () => {
+        const affectedBagGroups = new Map();
+        for (let i = st; i < st + cnt; i++) {
+          const prevCell = curSlot.boats[bIdx][sk][i];
+          if (prevCell && prevCell.type === "BAG" && prevCell.bagGroupId) {
+            affectedBagGroups.set(prevCell.bagGroupId, getBagGroupSize(prevCell));
+          }
+        }
+
+        pushUndo(`${g.name}様の配置`);
+        applyGroupPlacementToSlot(curSlot);
+
+        const decreasedSummaries = [];
+        affectedBagGroups.forEach((oldSize, grpId) => {
+          if (oldSize > 1) {
+            const newSize = recalculateBagGroupCount(curSlot, grpId);
+            decreasedSummaries.push({ oldSize, newSize });
+          }
+        });
+
+        const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+        let rebalRes = null;
+        if (simCheck.active && decreasedSummaries.length === 0 && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+          curSlot.boats = simCheck.simBoats;
+          rebalRes = simCheck.rebalRes;
+        } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
+        selectGuestForSeatAssignment(null);
+        save();
+        render();
+        const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
+        const sameSurnameNote = sameSurnameHit
+          ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
+          : "";
+        const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+        if (rebalRes && !rebalRes.ok) {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
+        } else if (rebalRes && rebalRes.placedCount > 0) {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
+        } else if (decreasedSummaries.length > 0) {
+          const s = decreasedSummaries[0];
+          toast(s.newSize > 0
+            ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
+            : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
+        } else {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
+        }
+        decreasedSummaries.forEach(s => {
+          checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
+        });
+        const bagWarnAfterGroup = checkBagExceedsUnarrivedGuests(curSlot);
+        if (bagWarnAfterGroup) {
+          const bd = document.getElementById("ymConfirmBackdrop");
+          if (!bd || !bd.classList.contains("open")) {
+            toast(`未到着の予約人数（残り${bagWarnAfterGroup.unarrivedGuests}名）より荷物（計${bagWarnAfterGroup.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
+          }
+        } else {
+          promptExcessManualShopBlocksIfAny(curSlot);
+        }
+      };
+
+      if (hitManualBlocks.length > 0) {
+        const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
+        const manualWarnMsg = simCheck.canRebalance
+          ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの場所に ${g.name}様(${cnt}名) を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
+          : `手動で確保していた「${frameNames}」と人数が合いません。\nさらに他に空き席がないため「${simCheck.unplacedSizes.join("・")}」が再配置できなくなりますが、このまま配置しますか？`;
+        showCustomConfirm(manualWarnMsg, execAssignGuestGroup);
+        return;
+      }
+
+      let bagCount = 0;
+      let manualShopCount = 0;
+      for (let i = st; i < st + cnt; i++) {
+        const cell = curSlot.boats[bIdx][sk][i];
+        if (!isMarkSeat(cell)) continue;
+        if (cell.type === "BAG") bagCount++;
+        else if (!cell.autoPlaced) manualShopCount++;
+      }
+
+      if (simCheck.active && !simCheck.canRebalance) {
+        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
+        showCustomConfirm(
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？${advice}`,
+          execAssignGuestGroup
+        );
+        return;
+      }
+
+      if (!ev.fits) {
+        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
+        showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignGuestGroup);
+        return;
+      }
+
+      if (bagCount > 0 && manualShopCount === 0) {
+        const bagLabel = cnt === 1
+          ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
+          : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
+        showCustomConfirm(bagLabel, execAssignGuestGroup);
+        return;
+      }
+
+      if (bagCount + manualShopCount > 0) {
+        showCustomConfirm(`この場所には「■ 荷物」または「● SEAT」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
+        return;
+      }
+
+      execAssignGuestGroup();
+    };
+
+    if (shouldRebalanceOnGroup) {
+      runWithDelayedLoading(
+        "配置を計算中…",
+        () => {
           const sCopy = JSON.parse(JSON.stringify(curSlot));
           applyGroupPlacementToSlot(sCopy);
           cleanupExcessShopBlocksInSlot(sCopy);
           const r = computeMultiShopPlacementOnSlot(sCopy);
           return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes, simBoats: sCopy.boats, rebalRes: r };
-        })()
-      : { active: false, canRebalance: true, unplacedSizes: [], simBoats: null, rebalRes: null };
-
-    const execAssignGuestGroup = () => {
-      const affectedBagGroups = new Map();
-      for (let i = st; i < st + cnt; i++) {
-        const prevCell = curSlot.boats[bIdx][sk][i];
-        if (prevCell && prevCell.type === "BAG" && prevCell.bagGroupId) {
-          affectedBagGroups.set(prevCell.bagGroupId, getBagGroupSize(prevCell));
-        }
-      }
-
-      pushUndo(`${g.name}様の配置`);
-      applyGroupPlacementToSlot(curSlot);
-
-      const decreasedSummaries = [];
-      affectedBagGroups.forEach((oldSize, grpId) => {
-        if (oldSize > 1) {
-          const newSize = recalculateBagGroupCount(curSlot, grpId);
-          decreasedSummaries.push({ oldSize, newSize });
-        }
-      });
-
-      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-      let rebalRes = null;
-      if (simCheck.active && decreasedSummaries.length === 0 && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
-        curSlot.boats = simCheck.simBoats;
-        rebalRes = simCheck.rebalRes;
-      } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
-        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
-      }
-      selectGuestForSeatAssignment(null);
-      save();
-      render();
-      const sameSurnameHit = findSameSurnameOnBoat(curSlot, bIdx, g);
-      const sameSurnameNote = sameSurnameHit
-        ? `（※注意：${sameSurnameHit.boatName}に同姓の「${sameSurnameHit.names.join("・")}様」がいます）`
-        : "";
-      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-      if (rebalRes && !rebalRes.ok) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}（未配置：${rebalRes.unplacedSizes.join("・")}）${sameSurnameNote}`, "alert");
-      } else if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}${sameSurnameNote}`);
-      } else if (decreasedSummaries.length > 0) {
-        const s = decreasedSummaries[0];
-        toast(s.newSize > 0
-          ? `${g.name}様(${cnt}名)を確定し、残りの荷物を「${s.newSize}人分」に更新しました${cleanedNote}${sameSurnameNote}`
-          : `${g.name}様(${cnt}名)を確定しました${cleanedNote}${sameSurnameNote}`);
-      } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定${cleanedNote}${sameSurnameNote}`);
-      }
-      decreasedSummaries.forEach(s => {
-        checkAndPromptReassignAfterBagDecrease(curSlot, s.oldSize, s.newSize);
-      });
-      const bagWarnAfterGroup = checkBagExceedsUnarrivedGuests(curSlot);
-      if (bagWarnAfterGroup) {
-        const bd = document.getElementById("ymConfirmBackdrop");
-        if (!bd || !bd.classList.contains("open")) {
-          toast(`未到着の予約人数（残り${bagWarnAfterGroup.unarrivedGuests}名）より荷物（計${bagWarnAfterGroup.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
-        }
-      } else {
-        promptExcessManualShopBlocksIfAny(curSlot);
-      }
-    };
-
-  if (hitManualBlocks.length > 0) {
-      const frameNames = hitManualBlocks.map(b => `${b.size}名枠`).join("・");
-      const manualWarnMsg = simCheck.canRebalance
-        ? `手動で確保していた「${frameNames}」と人数が合いません。\nこの場所に ${g.name}様(${cnt}名) を配置し、元の「${frameNames}」は他の空き席へ自動再配置してよろしいですか？`
-        : `手動で確保していた「${frameNames}」と人数が合いません。\nさらに他に空き席がないため「${simCheck.unplacedSizes.join("・")}」が再配置できなくなりますが、このまま配置しますか？`;
-      showCustomConfirm(manualWarnMsg, execAssignGuestGroup);
-      return;
-    }
-
-    let bagCount = 0;
-    let manualShopCount = 0;
-    for (let i = st; i < st + cnt; i++) {
-      const cell = curSlot.boats[bIdx][sk][i];
-      if (!isMarkSeat(cell)) continue;
-      if (cell.type === "BAG") bagCount++;
-      else if (!cell.autoPlaced) manualShopCount++;
-    }
-
-    if (simCheck.active && !simCheck.canRebalance) {
-      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
-      showCustomConfirm(
-        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を配置しますか？${advice}`,
-        execAssignGuestGroup
+        },
+        proceedAfterSimCheck,
+        300
       );
       return;
     }
 
-    if (!ev.fits) {
-      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
-      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignGuestGroup);
-      return;
-    }
-
-    if (bagCount > 0 && manualShopCount === 0) {
-      const bagLabel = cnt === 1
-        ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
-        : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
-      showCustomConfirm(bagLabel, execAssignGuestGroup);
-      return;
-    }
-
-    if (bagCount + manualShopCount > 0) {
-      showCustomConfirm(`この場所には「■ 荷物」または「● SEAT」が${bagCount + manualShopCount}席含まれています。上書きして ${g.name}様(${cnt}名) を配置しますか？`, execAssignGuestGroup);
-      return;
-    }
-
-    execAssignGuestGroup();
+    proceedAfterSimCheck({ active: false, canRebalance: true, unplacedSizes: [], simBoats: null, rebalRes: null });
     return;
   }
 
