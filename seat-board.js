@@ -8540,20 +8540,65 @@ function handleSeatClick(bIdx, sk, idx) {
         }
       };
       const shouldRebalanceCustomPrivacy = hitManualBlocks.length > 0 || hitAutoBlocks.length > 0 || afterCnt >= Number(g.count);
-      const simCheck = shouldRebalanceCustomPrivacy
-        ? simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
+
+      const proceedCustomPrivacy = (simCheck) => {
+        const execCustomPrivacyWithSim = (shouldRebalance) => {
+          pushUndo(`${g.name}様の個別1席配置`);
+          applyCustomPrivacySeat(curSlot);
+          const autoCleaned = (afterCnt >= Number(g.count)) ? cleanupExcessShopBlocksInSlot(curSlot) : [];
+          let rebalRes = null;
+          if (shouldRebalance && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+            curSlot.boats = simCheck.simBoats;
+            rebalRes = simCheck.rebalRes;
+          } else if (shouldRebalance || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+            rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+          }
+          if (afterCnt >= Number(g.count)) {
+            selectGuestForSeatAssignment(null);
+            save();
+            render();
+            const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+            if (rebalRes && rebalRes.placedCount > 0) {
+              toast(`${g.name}様（全${g.count}名）を確定し、残りの複数枠を再配置しました${cleanedNote}`);
+            } else {
+              toast(`${g.name}様（全${g.count}名）の座席を確定しました${cleanedNote}`);
+            }
+            const bagWarnAfterCustom = checkBagExceedsUnarrivedGuests(curSlot);
+            if (bagWarnAfterCustom) {
+              toast(`未到着の予約人数（残り${bagWarnAfterCustom.unarrivedGuests}名）より荷物（計${bagWarnAfterCustom.bagSeats}席）が多くなっています。\n不要になった荷物が残っていないか確認してください。`, "alert");
+            } else {
+              promptExcessManualShopBlocksIfAny(curSlot);
+            }
+          } else {
+            save();
+            render();
+            toast(`${g.name}様：${afterCnt}/${g.count}名 配置（あと ${g.count - afterCnt}名 入力して確定してください）`);
+          }
+        };
+
+        if (simCheck.active && !simCheck.canRebalance) {
+          showCustomConfirm(
+            `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
+            () => execCustomPrivacyWithSim(true)
+          );
+          return;
+        }
+        execCustomPrivacyWithSim(simCheck.active);
+      };
+
+      if (shouldRebalanceCustomPrivacy) {
+        runWithCalcLoading(
+          "配置を計算中…",
+          () => simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
             applyCustomPrivacySeat(sObj);
             if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sObj);
-          })
-        : { active: false, canRebalance: true, unplacedSizes: [] };
-      if (simCheck.active && !simCheck.canRebalance) {
-        showCustomConfirm(
-          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様 を配置しますか？`,
-          () => execCustomPrivacy(true)
+          }),
+          proceedCustomPrivacy
         );
         return;
       }
-      execCustomPrivacy(simCheck.active);
+
+      proceedCustomPrivacy({ active: false, canRebalance: true, unplacedSizes: [] });
       return;
     }
 
@@ -8632,50 +8677,56 @@ function handleSeatClick(bIdx, sk, idx) {
       }
     };
 
-    const simCheck = simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
-      applyPrivacyGroupToSlot(sObj);
-      cleanupExcessShopBlocksInSlot(sObj);
-    });
+    const proceedAssignInPrivacyMode = (simCheck) => {
+      const execAssignInPrivacyMode = () => {
+        pushUndo(`${g.name}様の配置`);
+        applyPrivacyGroupToSlot(curSlot);
+        const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
+        let rebalRes = null;
+        if (simCheck.active && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
+          curSlot.boats = simCheck.simBoats;
+          rebalRes = simCheck.rebalRes;
+        } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
+          rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+        }
+        selectGuestForSeatAssignment(null);
+        save();
+        render();
+        const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
+        if (rebalRes && rebalRes.placedCount > 0) {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}`);
+        } else {
+          toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}`);
+        }
+        promptExcessManualShopBlocksIfAny(curSlot);
+      };
 
-    const execAssignInPrivacyMode = () => {
-      pushUndo(`${g.name}様の配置`);
-      applyPrivacyGroupToSlot(curSlot);
-      const autoCleaned = cleanupExcessShopBlocksInSlot(curSlot);
-      let rebalRes = null;
-      if (simCheck.active && simCheck.simBoats && simCheck.rebalRes && !simCheck.rebalRes.safetyAborted) {
-        curSlot.boats = simCheck.simBoats;
-        rebalRes = simCheck.rebalRes;
-      } else if (simCheck.active || (autoCleaned.length > 0 && countAutoPlacedShopBlocks(curSlot) > 0)) {
-        rebalRes = computeMultiShopPlacementOnSlot(curSlot);
+      if (simCheck.active && !simCheck.canRebalance) {
+        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
+        showCustomConfirm(
+          `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`,
+          execAssignInPrivacyMode
+        );
+        return;
       }
-      selectGuestForSeatAssignment(null);
-      save();
-      render();
-      const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
-      if (rebalRes && rebalRes.placedCount > 0) {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定し、残りの複数枠を再配置しました${cleanedNote}`);
-      } else {
-        toast(`${g.name}様(${cnt}名)を ${boat.name} ${sideLabel}${st + 1}番〜 に確定しました${cleanedNote}`);
+
+      if (!ev.fits) {
+        const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
+        showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignInPrivacyMode);
+        return;
       }
-      promptExcessManualShopBlocksIfAny(curSlot);
+
+      execAssignInPrivacyMode();
     };
 
-    if (simCheck.active && !simCheck.canRebalance) {
-      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "rebalance");
-      showCustomConfirm(
-        `ここに入れると、残りの複数枠（${simCheck.unplacedSizes.join("・")}）が並んで自動配置できなくなります。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`,
-        execAssignInPrivacyMode
-      );
-      return;
-    }
-
-    if (!ev.fits) {
-      const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
-      showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignInPrivacyMode);
-      return;
-    }
-
-   execAssignInPrivacyMode();
+    runWithCalcLoading(
+      "配置を計算中…",
+      () => simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
+        applyPrivacyGroupToSlot(sObj);
+        cleanupExcessShopBlocksInSlot(sObj);
+      }),
+      proceedAssignInPrivacyMode
+    );
     return;
   }
 
