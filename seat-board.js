@@ -1007,12 +1007,36 @@ let _pendingScrollTarget = null;
         background: rgba(15, 45, 58, 0.78) !important;
         border: 1.5px dashed rgba(52, 211, 153, 0.85) !important;
       }
-      .seat.priv-manual-slot,
+     .seat.priv-manual-slot,
       .mini-seat.priv-manual-slot {
         position: relative !important;
         overflow: visible !important;
         background: linear-gradient(180deg, #172554 0%, #0f172a 100%) !important;
         border: 1.5px solid rgba(250, 204, 21, 0.85) !important;
+      }
+      .seat.priv-bag,
+      .mini-seat.priv-bag {
+        position: relative !important;
+        overflow: visible !important;
+        background: rgba(12, 53, 86, 0.86) !important;
+        border: 1.5px solid rgba(125, 211, 252, 0.78) !important;
+        color: #bae6fd !important;
+      }
+      .seat.priv-bag .bag-seat-line,
+      .mini-seat.priv-bag .bag-seat-line {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        font-size: 19px !important;
+        font-weight: 400 !important;
+        color: #bae6fd !important;
+        white-space: nowrap !important;
+        pointer-events: none !important;
+      }
+      .seat.priv-bag .bag-dot-mark,
+      .mini-seat.priv-bag .bag-dot-mark {
+        color: #7dd3fc !important;
       }
       .seat.priv-closed,
       .mini-seat.priv-closed {
@@ -4162,12 +4186,13 @@ function isAutoPlacedShopSeat(c) {
   return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced);
 }
 
-// プライバシーモード（メニュー折りたたみ中）で「お客さんが選べる席（○）」かどうか判定
-// ・確定済みの席、名前付きの店取り枠、■ 荷物 ＝ ×（選択不可・名前非表示）
-// ・それ以外の空いている席（空席 null、名前なし店取り枠）＝ ○（選択可）
+// プライバシーモード（メニュー折りたたみ中）で「お客さんが選べる席」かどうか判定
+// ・空席(null)、自動配置枠(autoPlaced)、■ 荷物(BAG) ＝ 選択可
+// ・確定済みの席、名前付きの店取り枠、手動の名前なし●枠 ＝ ×（選択不可・非表示）
 function isSelectableInPrivacyMode(c) {
   if (c === null || c === undefined) return true;
-  if (isShopSeat(c) && !c.holderId) return true;
+  if (c.type === "BAG") return true;
+  if (isAutoPlacedShopSeat(c)) return true;
   return false;
 }
 
@@ -4202,7 +4227,7 @@ function deactivateBagMode() {
   }
 }
 
-// お客様が選択されたときの共通処理（荷物モードを自動OFFにする）
+// お客様が選択されたときの共通処理（荷物モードを自動OFFにし、未配置のお客様を選んだら自動でPrivacy ON）
 function selectGuestForSeatAssignment(guestId, options = {}) {
   const nextId = guestId ? String(guestId) : null;
   const hadBagMode = state.markMode === "BAG";
@@ -4214,6 +4239,14 @@ function selectGuestForSeatAssignment(guestId, options = {}) {
     state.selShopBlockId = null;
     state.activeShopDraftBlockId = null;
     state.shopSlotSize = null;
+    if (!options.keepNormalMode && state.markMode !== "SHOP") {
+      const curSlot = getCur();
+      const targetG = getActiveGuests(curSlot).find(x => String(x.id) === nextId);
+      const totalCnt = targetG ? (getBoardGuestCount(targetG) || 1) : 1;
+      if (targetG && countAssignedSeatsForGuestInSlot(curSlot, nextId) < totalCnt) {
+        state.menuCollapsed = true;
+      }
+    }
   }
   if (typeof options.customSplitMode === "boolean") {
     state.customSplitMode = options.customSplitMode;
@@ -4221,8 +4254,7 @@ function selectGuestForSeatAssignment(guestId, options = {}) {
     state.customSplitMode = false;
   }
   return hadBagMode;
-}
-window.selectGuestForSeatAssignment = selectGuestForSeatAssignment;
+}window.selectGuestForSeatAssignment = selectGuestForSeatAssignment;
 
 function resetShopModeState() {
   if (state.markMode === "SHOP") state.markMode = null;
@@ -8586,19 +8618,30 @@ function handleSeatClick(bIdx, sk, idx) {
         execCustomPrivacyWithSim(simCheck.active);
       };
 
-      if (shouldRebalanceCustomPrivacy) {
-        runWithCalcLoading(
-          "配置を計算中…",
-          () => simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
-            applyCustomPrivacySeat(sObj);
-            if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sObj);
-          }),
-          proceedCustomPrivacy
+     const startCustomPrivacy = () => {
+        if (shouldRebalanceCustomPrivacy) {
+          runWithCalcLoading(
+            "配置を計算中…",
+            () => simulatePlacementWithAutoRebalance(curSlot, (sObj) => {
+              applyCustomPrivacySeat(sObj);
+              if (afterCnt >= Number(g.count)) cleanupExcessShopBlocksInSlot(sObj);
+            }),
+            proceedCustomPrivacy
+          );
+          return;
+        }
+        proceedCustomPrivacy({ active: false, canRebalance: true, unplacedSizes: [] });
+      };
+
+      if (cur && cur.type === "BAG") {
+        showCustomConfirm(
+          `${boat.name} ${sideLabel}${seatIdx + 1}番の「${formatBagSeatTextLabel(cur)}」に ${g.name}様（1名分）を確定しますか？`,
+          startCustomPrivacy
         );
         return;
       }
 
-      proceedCustomPrivacy({ active: false, canRebalance: true, unplacedSizes: [] });
+      startCustomPrivacy();
       return;
     }
 
@@ -8739,9 +8782,22 @@ function handleSeatClick(bIdx, sk, idx) {
         return;
       }
 
-      if (!ev.fits) {
+     if (!ev.fits) {
         const advice = buildSeatAdviceText(curSlot, bIdx, sk, st, g, "fit");
         showCustomConfirm(`この配置だと後続グループが並んで座れません。\nこのまま ${g.name}様(${cnt}名) を案内しますか？${advice}`, execAssignInPrivacyMode);
+        return;
+      }
+
+      let privBagCount = 0;
+      for (let i = st; i < st + cnt; i++) {
+        const cell = curSlot.boats[bIdx][sk][i];
+        if (cell && cell.type === "BAG") privBagCount++;
+      }
+      if (privBagCount > 0) {
+        const bagLabel = cnt === 1
+          ? `${boat.name} ${sideLabel}${st + 1}番の「■ 荷物」に ${g.name}様 をそのまま確定しますか？`
+          : `${boat.name} ${sideLabel}${st + 1}番〜の「■ 荷物」を含む席に ${g.name}様(${cnt}名) をそのまま確定しますか？`;
+        showCustomConfirm(bagLabel, execAssignInPrivacyMode);
         return;
       }
 
@@ -9820,6 +9876,11 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     if (!isSelectableInPrivacyMode(c)) {
       return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
     }
+    if (c && c.type === "BAG") {
+      let cls = "seat priv-bag";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
+    }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
     const brkHtml = brk ? `<span class="grp-corner-line" aria-hidden="true"></span>` : "";
@@ -9886,6 +9947,11 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
     const privPos = `${i + 1}`;
     if (!isSelectableInPrivacyMode(c)) {
       return `<button type="button" class="seat priv-closed" onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${privacyFullCrossSvgHtml()}<div class="s-pos" style="position:relative;z-index:2;">${privPos}</div></button>`;
+    }
+    if (c && c.type === "BAG") {
+      let cls = "seat priv-bag";
+      if (h) cls += " " + h;
+      return `<button type="button" class="${cls}" onclick="onSeatClickWrapper(${bi},'${sk}',${i})"><div class="s-pos">${privPos}</div>${formatBagSeatLabel(c)}</button>`;
     }
     const brk = getGroupBracketInfo(seatsArr, i, sk);
     const brkCls = brk ? ` ${brk.cls}` : "";
