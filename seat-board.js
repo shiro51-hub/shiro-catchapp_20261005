@@ -6634,36 +6634,28 @@ function hideCalcLoadingOverlay() {
   if (bd) bd.classList.remove("open");
 }
 
-// 0.3秒以上かかる計算のときだけオーバーレイを表示するラッパー
-function runWithDelayedLoading(message, heavyFn, onDone, delayMs = 300) {
-  let finished = false;
-  let timerId = null;
-
-  timerId = setTimeout(() => {
-    if (!finished) {
-      showCalcLoadingOverlay(message || "配置を計算中…");
-    }
-  }, delayMs);
+// 確実にオーバーレイを描画（2フレーム待機）してから重い計算を実行するラッパー
+function runWithCalcLoading(message, heavyFn, onDone) {
+  showCalcLoadingOverlay(message || "配置を計算中…");
 
   const exec = () => {
     let result = null;
     try {
       result = heavyFn();
     } finally {
-      finished = true;
-      if (timerId) clearTimeout(timerId);
       hideCalcLoadingOverlay();
     }
     if (typeof onDone === "function") onDone(result);
   };
 
   if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => setTimeout(exec, 16));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => setTimeout(exec, 16));
+    });
   } else {
-    setTimeout(exec, 16);
+    setTimeout(exec, 30);
   }
 }
-
 // 複数枠（2名以上）の自動配置（手動ボタン押下時）
 function runAutoPlaceMultiShopBlocks(isRecalc, skipExcessManualCheck = false) {
   if (_isAutoPlaceComputing) return;
@@ -8930,22 +8922,25 @@ function handleSeatClick(bIdx, sk, idx) {
           pendingBagGroup = null;
           resetBagCountToDefault();
 
-          let rebalRes = null;
-          if (hadAutoBefore) {
-            rebalRes = computeMultiShopPlacementOnSlot(curSlot);
-          }
+          const finishPendingBag = (rebalRes) => {
+            save();
+            render();
+            const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
+            if (bagWarn) {
+              toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+            } else if (rebalRes && !rebalRes.ok) {
+              toast(`${total}人分の荷物を配置しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`, "alert");
+            } else if (rebalRes && rebalRes.placedCount > 0) {
+              toast(`${total}人分の荷物を配置し、自動枠を再配置しました`);
+            } else {
+              toast(`${total}人分の荷物を配置しました`);
+            }
+          };
 
-          save();
-          render();
-          const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
-          if (bagWarn) {
-            toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
-          } else if (rebalRes && !rebalRes.ok) {
-            toast(`${total}人分の荷物を配置しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`, "alert");
-          } else if (rebalRes && rebalRes.placedCount > 0) {
-            toast(`${total}人分の荷物を配置し、自動枠を再配置しました`);
+          if (hadAutoBefore) {
+            runWithCalcLoading("自動枠を再配置中…", () => computeMultiShopPlacementOnSlot(curSlot), finishPendingBag);
           } else {
-            toast(`${total}人分の荷物を配置しました`);
+            finishPendingBag(null);
           }
         } else {
           render();
@@ -9549,7 +9544,7 @@ function handleSeatClick(bIdx, sk, idx) {
     };
 
     if (shouldRebalanceOnGroup) {
-      runWithDelayedLoading(
+      runWithCalcLoading(
         "配置を計算中…",
         () => {
           const sCopy = JSON.parse(JSON.stringify(curSlot));
@@ -9558,8 +9553,7 @@ function handleSeatClick(bIdx, sk, idx) {
           const r = computeMultiShopPlacementOnSlot(sCopy);
           return { active: true, canRebalance: r.ok, unplacedSizes: r.unplacedSizes, simBoats: sCopy.boats, rebalRes: r };
         },
-        proceedAfterSimCheck,
-        300
+        proceedAfterSimCheck
       );
       return;
     }
