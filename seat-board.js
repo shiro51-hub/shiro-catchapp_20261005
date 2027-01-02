@@ -494,15 +494,26 @@ let _pendingScrollTarget = null;
       .sel-fixed-btn {
         flex: 1 1 0 !important;
         min-width: 0 !important;
-        padding: 8px 6px !important;
+        display: inline-flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 6px 6px !important;
         border-radius: 9px !important;
         font-size: 14.5px !important;
         font-weight: 400 !important;
+        line-height: 1.2 !important;
         white-space: nowrap !important;
         text-align: center !important;
         background: rgba(15, 23, 42, 0.72) !important;
         color: #ffffff !important;
         border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+      }
+      .sel-fixed-btn-sub {
+        font-size: 12px !important;
+        line-height: 1.15 !important;
+        margin-top: 1px !important;
+        opacity: 0.92 !important;
       }
       .sel-fixed-btn.is-danger {
         background: rgba(153, 27, 27, 0.85) !important;
@@ -8404,7 +8415,7 @@ function syncSelectionFixedTopBanner() {
       ? `外したい席をタップで切替（移動先の空席をタップで移動）`
       : "移動先の空席をタップ（同じ席を再タップで解除）";
     btnsHtml = isMulti
-      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(true)">1席外す(${bagSeatLabel})</button><button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">すべて外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`
+      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(true)"><span>1席外す</span><span class="sel-fixed-btn-sub">（${bagSeatLabel}）</span></button><button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">すべて外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`
       : `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">荷物を外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
   } else if (selBlk) {
     cls = "is-shop";
