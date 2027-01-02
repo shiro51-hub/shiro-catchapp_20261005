@@ -5696,22 +5696,19 @@ function cleanupBoatSideOverridesIfWithinCap(slot) {
 }
 
 function formatSideHeaderWithOverride(slot, boat, sideKey, baseText) {
-  if (!boat) return baseText;
-  const cap = getBoatSideReserveCap(boat.name);
-  const currentCount = (boat[sideKey] || []).length;
-  const isOver = currentCount > cap && isBoatSideOverrideAllowed(slot, boat.name, sideKey);
-  if (!isOver) return baseText;
-  return `${baseText} <span style="font-size:12.5px;color:#fef08a;background:rgba(127,29,29,0.55);border:1px solid #facc15;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle;">上限超過・船長了解</span>`;
+  return baseText;
 }
-
 function showSeatNoticeDialog(opts) {
   const {
     title = "確認",
     message = "",
     primaryLabel = "OK",
     secondaryLabel = "",
+    tertiaryLabel = "",
+    secondaryPrimaryStyle = false,
     onPrimary = null,
-    onSecondary = null
+    onSecondary = null,
+    onTertiary = null
   } = opts || {};
 
   let backdrop = document.getElementById("ymSeatNoticeBackdrop");
@@ -5729,6 +5726,7 @@ function showSeatNoticeDialog(opts) {
         <div class="ym-autoseat-actions">
           <button type="button" id="ymSeatNoticePrimary" class="ym-autoseat-btn primary"></button>
           <button type="button" id="ymSeatNoticeSecondary" class="ym-autoseat-btn manual"></button>
+          <button type="button" id="ymSeatNoticeTertiary" class="ym-autoseat-btn manual" style="display:none;"></button>
         </div>
       </div>
     `;
@@ -5739,6 +5737,7 @@ function showSeatNoticeDialog(opts) {
   const bodyEl = document.getElementById("ymSeatNoticeBody");
   const priBtn = document.getElementById("ymSeatNoticePrimary");
   const secBtn = document.getElementById("ymSeatNoticeSecondary");
+  const terBtn = document.getElementById("ymSeatNoticeTertiary");
 
   titleEl.textContent = title;
   bodyEl.textContent = message;
@@ -5755,6 +5754,7 @@ function showSeatNoticeDialog(opts) {
 
   if (secondaryLabel) {
     secBtn.style.display = "";
+    secBtn.className = secondaryPrimaryStyle ? "ym-autoseat-btn primary" : "ym-autoseat-btn manual";
     secBtn.textContent = secondaryLabel;
     secBtn.onclick = () => {
       closeDlg();
@@ -5764,8 +5764,21 @@ function showSeatNoticeDialog(opts) {
     secBtn.style.display = "none";
     secBtn.onclick = null;
   }
-}
 
+  if (terBtn) {
+    if (tertiaryLabel) {
+      terBtn.style.display = "";
+      terBtn.textContent = tertiaryLabel;
+      terBtn.onclick = () => {
+        closeDlg();
+        if (typeof onTertiary === "function") onTertiary();
+      };
+    } else {
+      terBtn.style.display = "none";
+      terBtn.onclick = null;
+    }
+  }
+}
 function isMovableAutoSeatCell(c) {
   return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced && !c.restoredBag);
 }
@@ -5883,14 +5896,19 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
 
   const span = findContiguousExpandSpan(slot, first.boat, first.sk, targetId, newCount, origStart, origEnd);
   if (!span) {
+    const shiftPlans = buildNeighborShiftExpandPlans(first.boat[first.sk], targetId, newCount, origStart, origEnd);
     return {
       expanded: false,
       reason: "blocked",
+      bIdx: first.bIdx,
+      sk: first.sk,
+      guestId: targetId,
       boatName: first.boat.name,
       sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
       guestName: guest.name,
       assignedCount: indices.length,
-      newCount
+      newCount,
+      shiftPlans
     };
   }
 
@@ -5921,7 +5939,7 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
     rebalRes = computeMultiShopPlacementOnSlot(slot);
   }
 
- return {
+  return {
     expanded: true,
     boatName: first.boat.name,
     sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
@@ -5932,6 +5950,181 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
   };
 }
 
+function summarizeShiftedSeatCells(cells) {
+  const seen = new Set();
+  const labels = [];
+  (cells || []).forEach(c => {
+    if (!c) return;
+    let key = "";
+    let label = "";
+    if (c.type === "ASSIGNED") {
+      key = `g:${c.guestId}`;
+      const nm = String(c.name || "").replace(/\(分\)$/, "").trim();
+      label = `${nm}様(${c.count || 1}名)`;
+    } else if (c.type === "BAG") {
+      key = c.bagGroupId ? `b:${c.bagGroupId}` : `b1:${labels.length}`;
+      label = formatBagSeatTextLabel(c);
+    } else if (isShopSeat(c)) {
+      if (c.holderId) {
+        key = `sh:${c.holderId}`;
+        label = `● ${c.holderName}様(${c.holderCount || 1}名)`;
+      } else {
+        key = `sb:${c.blockId || labels.length}`;
+        label = `● ${c.blockSize || 1}名枠`;
+      }
+    }
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      labels.push(label);
+    }
+  });
+  return labels;
+}
+
+function buildNeighborShiftExpandPlans(seatsArr, targetId, newCount, origStart, origEnd) {
+  const arr = seatsArr || [];
+  const len = arr.length;
+  const origLen = origEnd - origStart + 1;
+  const need = newCount - origLen;
+  if (need <= 0 || newCount > len) return { bow: null, stern: null };
+
+  const isFreeOrAuto = (c) => !c || isMovableAutoSeatCell(c);
+
+  // 前（ミヨシ側）へずらす案
+  let bow = null;
+  const freeBefore = [];
+  for (let i = origStart - 1; i >= 0; i--) {
+    if (isFreeOrAuto(arr[i])) {
+      freeBefore.push(i);
+      if (freeBefore.length === need) break;
+    }
+  }
+  if (freeBefore.length === need) {
+    const boundary = freeBefore[freeBefore.length - 1];
+    const movedCells = [];
+    for (let i = boundary; i < origStart; i++) {
+      if (!isFreeOrAuto(arr[i])) movedCells.push(arr[i]);
+    }
+    const newStart = origStart - need;
+    bow = {
+      dir: "bow",
+      boundary,
+      origStart,
+      origEnd,
+      newStart,
+      newEnd: origEnd,
+      need,
+      movedLabels: summarizeShiftedSeatCells(movedCells)
+    };
+  }
+
+  // 後ろ（オオドモ側）へずらす案
+  let stern = null;
+  const freeAfter = [];
+  for (let i = origEnd + 1; i < len; i++) {
+    if (isFreeOrAuto(arr[i])) {
+      freeAfter.push(i);
+      if (freeAfter.length === need) break;
+    }
+  }
+  if (freeAfter.length === need) {
+    const boundary = freeAfter[freeAfter.length - 1];
+    const movedCells = [];
+    for (let i = origEnd + 1; i <= boundary; i++) {
+      if (!isFreeOrAuto(arr[i])) movedCells.push(arr[i]);
+    }
+    const newEnd = origEnd + need;
+    stern = {
+      dir: "stern",
+      boundary,
+      origStart,
+      origEnd,
+      newStart: origStart,
+      newEnd,
+      need,
+      movedLabels: summarizeShiftedSeatCells(movedCells)
+    };
+  }
+
+  return { bow, stern };
+}
+
+function applyNeighborShiftExpandPlan(slot, expandRes, plan) {
+  if (!slot || !expandRes || !plan) return;
+  const boat = (slot.boats || [])[expandRes.bIdx];
+  const arr = boat && boat[expandRes.sk];
+  const targetId = String(expandRes.guestId || "");
+  const guest = (slot.guests || []).find(g => String(g.id) === targetId);
+  if (!boat || !arr || !guest) return;
+
+  const newCount = Number(expandRes.newCount) || 1;
+  const hadAutoBlocks = countAutoPlacedShopBlocks(slot) > 0;
+  const dirLabel = plan.dir === "bow" ? "前（ミヨシ側）" : "後ろ（オオドモ側）";
+
+  pushUndo(`${guest.name}様（${newCount}名）を${dirLabel}へずらして並び配置`);
+
+  if (hadAutoBlocks) {
+    clearAutoPlacedShopBlocksInSlot(slot);
+  }
+
+  if (plan.dir === "bow") {
+    const packed = [];
+    for (let i = plan.boundary; i < plan.origStart; i++) {
+      if (arr[i] !== null) packed.push(arr[i]);
+    }
+    for (let i = plan.boundary; i <= plan.origEnd; i++) {
+      arr[i] = null;
+    }
+    packed.forEach((cell, idx) => {
+      arr[plan.boundary + idx] = cell;
+    });
+  } else {
+    const packed = [];
+    for (let i = plan.origEnd + 1; i <= plan.boundary; i++) {
+      if (arr[i] !== null) packed.push(arr[i]);
+    }
+    for (let i = plan.origStart; i <= plan.boundary; i++) {
+      arr[i] = null;
+    }
+    const startPack = plan.boundary - packed.length + 1;
+    packed.forEach((cell, idx) => {
+      arr[startPack + idx] = cell;
+    });
+  }
+
+  for (let i = plan.newStart; i <= plan.newEnd; i++) {
+    arr[i] = {
+      type: "ASSIGNED",
+      guestId: targetId,
+      name: guest.name,
+      count: newCount,
+      note: guest.note,
+      autoAssigned: false
+    };
+  }
+
+  let rebalRes = null;
+  if (hadAutoBlocks) {
+    rebalRes = computeMultiShopPlacementOnSlot(slot);
+  }
+
+  save();
+  render();
+  const guestModal = document.getElementById("guestListModal");
+  if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+    renderGuestListModal();
+  }
+
+  const rangeStr = `${expandRes.boatName} ${expandRes.sideLabel}${plan.newStart + 1}番〜${plan.newEnd + 1}番`;
+  if (rebalRes && !rebalRes.ok) {
+    toast(`${guest.name}様（${newCount}名）を ${rangeStr} に並べて配置しました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+  } else if (rebalRes && rebalRes.placedCount > 0) {
+    toast(`${guest.name}様（${newCount}名）を ${rangeStr} に並べて配置し、○枠を再配置しました`);
+  } else {
+    toast(`${guest.name}様（${newCount}名）を ${rangeStr} に並べて配置しました`);
+  }
+}
+
 function showExpandBlockedNoticeDialog(slot, expandRes) {
   if (!slot || !expandRes || expandRes.reason !== "blocked") return;
   const guestName = expandRes.guestName || "お客様";
@@ -5940,6 +6133,40 @@ function showExpandBlockedNoticeDialog(slot, expandRes) {
   const remainCount = Math.max(0, newCount - assignedCount);
   const boatName = expandRes.boatName || "";
   const sideLabel = expandRes.sideLabel || "";
+  const bowPlan = expandRes.shiftPlans && expandRes.shiftPlans.bow;
+  const sternPlan = expandRes.shiftPlans && expandRes.shiftPlans.stern;
+
+  // 前・後ろの両方にずらせる場合：どちらへずらすか確認
+  if (bowPlan && sternPlan) {
+    const bowMoved = bowPlan.movedLabels.length > 0 ? bowPlan.movedLabels.join("・") : "隣の席";
+    const sternMoved = sternPlan.movedLabels.length > 0 ? sternPlan.movedLabels.join("・") : "隣の席";
+    showSeatNoticeDialog({
+      title: "隣をずらして並べられます",
+      message: `${guestName}様（${newCount}名）は、${boatName} ${sideLabel}で前・後ろのどちらへもずらして並べられます。どちらにずらしますか？\n\n・前へずらす：${bowMoved} を前へ → ${bowPlan.newStart + 1}番〜${bowPlan.newEnd + 1}番\n・後ろへずらす：${sternMoved} を後ろへ → ${sternPlan.newStart + 1}番〜${sternPlan.newEnd + 1}番`,
+      primaryLabel: `前（ミヨシ側）へずらす（${bowPlan.newStart + 1}〜${bowPlan.newEnd + 1}番）`,
+      secondaryLabel: `後ろ（オオドモ側）へずらす（${sternPlan.newStart + 1}〜${sternPlan.newEnd + 1}番）`,
+      tertiaryLabel: "そのままにする",
+      secondaryPrimaryStyle: true,
+      onPrimary: () => applyNeighborShiftExpandPlan(slot, expandRes, bowPlan),
+      onSecondary: () => applyNeighborShiftExpandPlan(slot, expandRes, sternPlan)
+    });
+    return;
+  }
+
+  // 片方だけ（前側のみ、または後ろ側のみ）ずらせる場合
+  const singlePlan = bowPlan || sternPlan;
+  if (singlePlan) {
+    const dirName = singlePlan.dir === "bow" ? "前（ミヨシ側）" : "後ろ（オオドモ側）";
+    const movedText = singlePlan.movedLabels.length > 0 ? singlePlan.movedLabels.join("・") : "隣の席";
+    showSeatNoticeDialog({
+      title: "隣をずらして並べますか？",
+      message: `${boatName} ${sideLabel}の「${movedText}」を${dirName}へずらして、${guestName}様（${newCount}名）を ${singlePlan.newStart + 1}番〜${singlePlan.newEnd + 1}番 の並びで配置しますか？`,
+      primaryLabel: `${dirName}へずらして並べる`,
+      secondaryLabel: "そのままにする",
+      onPrimary: () => applyNeighborShiftExpandPlan(slot, expandRes, singlePlan)
+    });
+    return;
+  }
 
   showSeatNoticeDialog({
     title: "この場所には並べられません",
