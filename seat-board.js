@@ -2070,6 +2070,22 @@ let _pendingScrollTarget = null;
         border-color: #38bdf8;
         background: rgba(23, 37, 84, 0.86);
       }
+      .ym-autoseat-row.is-current-boat {
+        border: 2px solid #facc15;
+        box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+      }
+      .ym-autoseat-cur-badge {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 400;
+        background: rgba(250, 204, 21, 0.22);
+        border: 1px solid #facc15;
+        color: #fef08a;
+        vertical-align: middle;
+      }
       .ym-autoseat-left {
         display: flex;
         align-items: center;
@@ -5989,8 +6005,7 @@ function findContiguousExpandSpan(slot, boat, sideKey, guestId, targetCount, ori
 }
 
 function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = {}) {
-  const { runRebalance = true } = options;
-  if (!slot || !Array.isArray(slot.boats)) return { expanded: false, reason: "no_slot" };
+  const { runRebalance = true, expandDir = null } = options;  if (!slot || !Array.isArray(slot.boats)) return { expanded: false, reason: "no_slot" };
   const targetId = String(guestId);
   const guest = (slot.guests || []).find(g => String(g.id) === targetId);
   if (!guest) return { expanded: false, reason: "no_guest" };
@@ -6019,7 +6034,51 @@ function expandAssignedGuestInSlot(slot, guestId, oldCount, newCount, options = 
   const isContiguous = (origEnd - origStart + 1) === indices.length;
   if (!isContiguous) return { expanded: false, reason: "non_contiguous" };
 
-  const span = findContiguousExpandSpan(slot, first.boat, first.sk, targetId, newCount, origStart, origEnd);
+  const arrCheck = first.boat[first.sk] || [];
+  const need = newCount - indices.length;
+  const canDirectRange = (stPos, edPos) => {
+    if (stPos < 0 || edPos >= arrCheck.length) return false;
+    for (let i = stPos; i <= edPos; i++) {
+      const c = arrCheck[i];
+      if (!c) continue;
+      if (c.type === "ASSIGNED" && String(c.guestId) === targetId) continue;
+      if (!isMovableAutoSeatCell(c)) return false;
+    }
+    return true;
+  };
+  const bowStart = origStart - need;
+  const sternEnd = origEnd + need;
+  const canDirectBow = need > 0 && canDirectRange(bowStart, origEnd);
+  const canDirectStern = need > 0 && canDirectRange(origStart, sternEnd);
+
+  if (!expandDir && canDirectBow && canDirectStern) {
+    return {
+      expanded: false,
+      reason: "blocked",
+      bIdx: first.bIdx,
+      sk: first.sk,
+      guestId: targetId,
+      boatName: first.boat.name,
+      sideLabel: first.sk === "leftSeats" ? "左舷" : "右舷",
+      guestName: guest.name,
+      assignedCount: indices.length,
+      newCount,
+      directExpandPlans: {
+        bow: { start: bowStart, end: origEnd },
+        stern: { start: origStart, end: sternEnd }
+      }
+    };
+  }
+
+  let span = null;
+  if (expandDir === "bow" && canDirectBow) {
+    span = { start: bowStart, shiftedAutoCount: 0 };
+  } else if (expandDir === "stern" && canDirectStern) {
+    span = { start: origStart, shiftedAutoCount: 0 };
+  } else {
+    span = findContiguousExpandSpan(slot, first.boat, first.sk, targetId, newCount, origStart, origEnd);
+  }
+
   if (!span) {
     const shiftPlans = buildNeighborShiftExpandPlans(first.boat[first.sk], targetId, newCount, origStart, origEnd);
     return {
@@ -6258,6 +6317,36 @@ function showExpandBlockedNoticeDialog(slot, expandRes) {
   const remainCount = Math.max(0, newCount - assignedCount);
   const boatName = expandRes.boatName || "";
   const sideLabel = expandRes.sideLabel || "";
+  // 前・後ろの両方にそのまま空きがある場合：どちら側へ伸ばすか確認
+  if (expandRes.directExpandPlans && expandRes.directExpandPlans.bow && expandRes.directExpandPlans.stern) {
+    const bowP = expandRes.directExpandPlans.bow;
+    const sternP = expandRes.directExpandPlans.stern;
+    const applyDirectDir = (dir) => {
+      pushUndo(`${guestName}様（${newCount}名）を${dir === "bow" ? "前（ミヨシ側）" : "後ろ（オオドモ側）"}へ伸ばして配置`);
+      const res = expandAssignedGuestInSlot(slot, expandRes.guestId, assignedCount, newCount, { expandDir: dir });
+      save();
+      render();
+      const guestModal = document.getElementById("guestListModal");
+      if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+        renderGuestListModal();
+      }
+      if (res && res.expanded) {
+        toast(`${guestName}様（${newCount}名）を ${boatName} ${sideLabel}${res.startSeat}番〜${res.endSeat}番 に配置しました`);
+      }
+    };
+    showSeatNoticeDialog({
+      title: "どちら側へ席を伸ばしますか？",
+      message: `${guestName}様（${boatName} ${sideLabel}）の人数が ${assignedCount}名 → ${newCount}名 に増えます。\n前後どちらにも空きがあるため、伸ばす側を選んでください。`,
+      primaryLabel: `前（ミヨシ側）へ伸ばす（${bowP.start + 1}〜${bowP.end + 1}番）`,
+      secondaryLabel: `後ろ（オオドモ側）へ伸ばす（${sternP.start + 1}〜${sternP.end + 1}番）`,
+      tertiaryLabel: "そのままにする",
+      secondaryPrimaryStyle: true,
+      onPrimary: () => applyDirectDir("bow"),
+      onSecondary: () => applyDirectDir("stern")
+    });
+    return;
+  }
+
   const bowPlan = expandRes.shiftPlans && expandRes.shiftPlans.bow;
   const sternPlan = expandRes.shiftPlans && expandRes.shiftPlans.stern;
 
@@ -6604,11 +6693,13 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd, options = {}) {
   const manualBtn = document.getElementById("ymAutoSeatManualBtn");
 
   const selectedIndices = new Set(s.boats.map((_, idx) => idx));
+  const currentBoatName = preferredBoatName || (s.view && s.view !== "overview" ? s.view : null);
   msgEl.textContent = `【${s.fish}】の座席数が ${res.shortSeats}席 足りません\n（設定 ${res.totalSeats}席 ／ 予約 ${res.totalGuests}名）`;
 
   const renderPlanUi = () => {
     const plan = computeAutoSeatDistribution(s, selectedIndices, res.shortSeats);
     listEl.innerHTML = plan.items.map(it => {
+      const isCurrent = Boolean(currentBoatName && it.name === currentBoatName);
       const isOver = it.curCap > it.stdMax && it.addCount > 0;
       let planText = "";
       let planCls = "ym-autoseat-plan";
@@ -6625,11 +6716,11 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd, options = {}) {
         planText = `＋${it.addCount}席 → 計${it.curCap}名`;
       }
       return `
-        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""}">
+        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""} ${isCurrent ? "is-current-boat" : ""}">
           <span class="ym-autoseat-left">
             <input type="checkbox" data-boat-idx="${it.idx}" ${it.selected ? "checked" : ""} />
             <span>
-              <div class="ym-autoseat-name">${it.name}</div>
+              <div class="ym-autoseat-name">${it.name}${isCurrent ? `<span class="ym-autoseat-cur-badge">操作中</span>` : ""}</div>
               <div class="ym-autoseat-cap">現在 ${it.baseCap}席 ／ 基準上限 ${it.stdMax}名</div>
             </span>
           </span>
@@ -6958,11 +7049,15 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore, option
   }
 
   const selectedIndices = new Set(initialIndices);
+  const currentBoatNameSet = prefNames.size > 0
+    ? prefNames
+    : new Set(s.view && s.view !== "overview" ? [s.view] : []);
   msgEl.textContent = `【${s.fish}】の予約が ${reqReduce}名 減りました${extraAdjCount > 0 ? `（調整用含め計 ${targetReduce}席 余剰）` : ""}\n（設定 ${deficit.totalSeats}席 ／ 予約 ${deficit.totalGuests}名）`;
 
   const renderPlanUi = () => {
     const plan = computeAutoSeatReduction(s, selectedIndices, targetReduce);
     listEl.innerHTML = plan.items.map(it => {
+      const isCurrent = currentBoatNameSet.has(it.name);
       let planText = "";
       let planCls = "ym-autoseat-plan";
       if (!it.selected) {
@@ -6975,11 +7070,11 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore, option
         planText = `−${it.reduceCount}席 → 計${it.curCap}名`;
       }
       return `
-        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""}">
+        <label class="ym-autoseat-row ${it.selected ? "is-checked" : ""} ${isCurrent ? "is-current-boat" : ""}">
           <span class="ym-autoseat-left">
             <input type="checkbox" data-boat-idx="${it.idx}" ${it.selected ? "checked" : ""} />
             <span>
-              <div class="ym-autoseat-name">${it.name}</div>
+              <div class="ym-autoseat-name">${it.name}${isCurrent ? `<span class="ym-autoseat-cur-badge">操作中</span>` : ""}</div>
               <div class="ym-autoseat-cap">現在 ${it.baseCap}席 ／ 基準上限 ${it.stdMax}名</div>
             </span>
           </span>
