@@ -7658,9 +7658,9 @@ let _sharePreviewCtx = {
   privacyMode: false,
   blob: null,
   objectUrl: null,
-  fileName: "yamashitamaru_seat.png"
+  fileName: "yamashitamaru_seat.png",
+  renderSeq: 0
 };
-
 function formatFormalBoatNamePlain(boatName) {
   const name = String(boatName || "").trim();
   if (name === "31号船") return "第31 山下丸";
@@ -8083,8 +8083,11 @@ function buildBoatSeatCanvas(slot, boat, privacyMode) {
 }
 
 function closeShareImageModal() {
+  _sharePreviewCtx.renderSeq += 1;
   const bd = document.getElementById("ymShareImgBackdrop");
   if (bd) bd.classList.remove("open");
+  const imgEl = document.getElementById("ymSharePreviewImg");
+  if (imgEl) imgEl.removeAttribute("src");
   if (_sharePreviewCtx.objectUrl) {
     URL.revokeObjectURL(_sharePreviewCtx.objectUrl);
     _sharePreviewCtx.objectUrl = null;
@@ -8100,12 +8103,22 @@ function renderSharePreviewImage() {
     return;
   }
 
+  const seq = ++_sharePreviewCtx.renderSeq;
   const priv = Boolean(_sharePreviewCtx.privacyMode);
-  const canvas = buildBoatSeatCanvas(cur, boat, priv);
   const imgEl = document.getElementById("ymSharePreviewImg");
   const titleEl = document.getElementById("ymShareTitle");
   const btnNormal = document.getElementById("ymShareModeNormal");
   const btnPriv = document.getElementById("ymShareModePriv");
+  const execBtn = document.getElementById("ymShareExecBtn");
+  const saveBtn = document.getElementById("ymShareSaveBtn");
+
+  if (_sharePreviewCtx.objectUrl) {
+    URL.revokeObjectURL(_sharePreviewCtx.objectUrl);
+    _sharePreviewCtx.objectUrl = null;
+  }
+  _sharePreviewCtx.blob = null;
+  if (execBtn) execBtn.disabled = true;
+  if (saveBtn) saveBtn.disabled = true;
 
   if (titleEl) {
     titleEl.textContent = `${formatFormalBoatNamePlain(boat.name)} 画像共有`;
@@ -8119,19 +8132,21 @@ function renderSharePreviewImage() {
   const modeTag = priv ? "privacy" : "staff";
   _sharePreviewCtx.fileName = `yamashitamaru_${boat.name}_${dateTag}_${modeTag}.png`;
 
+  const canvas = buildBoatSeatCanvas(cur, boat, priv);
+  if (imgEl) {
+    imgEl.src = canvas.toDataURL("image/png");
+  }
+
   canvas.toBlob((blob) => {
+    if (seq !== _sharePreviewCtx.renderSeq) return;
     if (!blob) {
       toast("画像の生成に失敗しました", "alert");
       return;
     }
-    if (_sharePreviewCtx.objectUrl) {
-      URL.revokeObjectURL(_sharePreviewCtx.objectUrl);
-    }
     _sharePreviewCtx.blob = blob;
     _sharePreviewCtx.objectUrl = URL.createObjectURL(blob);
-    if (imgEl) {
-      imgEl.src = _sharePreviewCtx.objectUrl;
-    }
+    if (execBtn) execBtn.disabled = false;
+    if (saveBtn) saveBtn.disabled = false;
   }, "image/png");
 }
 
@@ -8221,8 +8236,8 @@ function shareBoatSeatImage(bIdx) {
 
   _sharePreviewCtx.bIdx = bIdx;
   _sharePreviewCtx.privacyMode = Boolean(state.menuCollapsed);
-  bd.classList.add("open");
   renderSharePreviewImage();
+  bd.classList.add("open");
 }
 function isCellCurrentlySelected(bi, sk, i, c) {
   if (!c) return false;
