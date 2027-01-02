@@ -1793,7 +1793,7 @@ function stepEdit(d) {
   inp.value = Math.min(15, Math.max(1, base + d));
 }
 
-function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
+function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrinkSideChoice = null) {
   const id = document.getElementById("editId").value, nextFish = normalizeFishLabel(document.getElementById("editFish").value);
   const name = normalizeParsedName(document.getElementById("editName").value.trim());
   const rawCnt = parseInt(document.getElementById("editCount").value, 10);
@@ -1856,10 +1856,53 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
     }
   }
 
+  const targetId = String(id);
+  let preferBoatName = null;
+  let preferSideKey = null;
+
+  // 確定済みのお客さんの人数を減らすとき、同じ船・同じ舷に並んでいれば「前／後ろどちらを空けるか」確認する
+  if (!shrinkSideChoice && found.fish === nextFish && found.slot.step === "seats" && wasActive) {
+    const checkLocs = [];
+    sortBoatsByStandardOrder(found.slot.boats || []).forEach(b => ["leftSeats", "rightSeats"].forEach(sk => {
+      (b[sk] || []).forEach((c, idx) => {
+        if (c && c.type === "ASSIGNED" && String(c.guestId) === targetId) {
+          checkLocs.push({ boatName: b.name, sk, idx });
+        }
+      });
+    }));
+    if (checkLocs.length > count && checkLocs.length >= 2) {
+      const firstLoc = checkLocs[0];
+      const sameBoatSide = checkLocs.every(x => x.boatName === firstLoc.boatName && x.sk === firstLoc.sk);
+      if (sameBoatSide) {
+        const sortedIdx = checkLocs.map(x => x.idx).sort((a, b) => a - b);
+        const cutCnt = sortedIdx.length - count;
+        const sideLabel = firstLoc.sk === "leftSeats" ? "左舷" : "右舷";
+        const bowDropText = cutCnt === 1
+          ? `${sortedIdx[0] + 1}番を空席`
+          : `${sortedIdx[0] + 1}〜${sortedIdx[cutCnt - 1] + 1}番を空席`;
+        const sternDropText = cutCnt === 1
+          ? `${sortedIdx[sortedIdx.length - 1] + 1}番を空席`
+          : `${sortedIdx[sortedIdx.length - cutCnt] + 1}〜${sortedIdx[sortedIdx.length - 1] + 1}番を空席`;
+
+        showSeatNoticeDialog({
+          title: "どちら側の席を空けますか？",
+          message: `${name}様（${firstLoc.boatName} ${sideLabel}）の人数が ${sortedIdx.length}名 → ${count}名 に減ります。\n空席にする側を選んでください。`,
+          primaryLabel: `前（ミヨシ側）を空ける（${bowDropText}）`,
+          secondaryLabel: `後ろ（オオドモ側）を空ける（${sternDropText}）`,
+          tertiaryLabel: "キャンセル",
+          secondaryPrimaryStyle: true,
+          onPrimary: () => saveEdit(skipSideCapConfirm, grantOverrideTarget, "bow"),
+          onSecondary: () => saveEdit(skipSideCapConfirm, grantOverrideTarget, "stern")
+        });
+        return;
+      }
+    }
+  }
+
   pushUndo(`${name}様の予約修正`);
   if (grantOverrideTarget && grantOverrideTarget.boatName && grantOverrideTarget.sideKey) {
     setBoatSideOverrideAllowed(found.slot, grantOverrideTarget.boatName, grantOverrideTarget.sideKey, true);
-  }  const targetId = String(id);
+  }
 
   if (found.fish === nextFish) {
     found.guest.name = name;
@@ -1876,19 +1919,30 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
       (b[sk] || []).forEach((c, idx) => {
         if (!c) return;
         if (c.type === "ASSIGNED" && String(c.guestId) === targetId) {
-          assignedLocs.push({ seats: b[sk], idx, cell: c });
+          assignedLocs.push({ boatName: b.name, sk, seats: b[sk], idx, cell: c });
         } else if (isShopSeat(c) && String(c.holderId) === targetId) {
           shopLocs.push({ seats: b[sk], idx, cell: c });
         }
       });
     }));
 
-    // 人数を減らした場合は後ろ側（オオドモ側）の余分な席だけを空席に戻し、残りの席は維持する
-    if (assignedLocs.length > count) {
-      const toRemove = assignedLocs.slice(count);
-      toRemove.forEach(loc => { loc.seats[loc.idx] = null; });
+    if (assignedLocs.length > 0) {
+      preferBoatName = assignedLocs[0].boatName;
+      preferSideKey = assignedLocs[0].sk;
     }
-    const keptAssigned = assignedLocs.slice(0, count);
+
+    // 人数を減らした場合は選んだ側（前＝bow / 後ろ＝stern）の余分な席を空席に戻し、残りの席は維持する
+    let keptAssigned = assignedLocs;
+    if (assignedLocs.length > count) {
+      const cutCnt = assignedLocs.length - count;
+      if (shrinkSideChoice === "bow") {
+        assignedLocs.slice(0, cutCnt).forEach(loc => { loc.seats[loc.idx] = null; });
+        keptAssigned = assignedLocs.slice(cutCnt);
+      } else {
+        assignedLocs.slice(count).forEach(loc => { loc.seats[loc.idx] = null; });
+        keptAssigned = assignedLocs.slice(0, count);
+      }
+    }
     keptAssigned.forEach(loc => {
       const hadSplitSuffix = /\(分\)$/.test(String(loc.cell.name || ""));
       loc.cell.name = hadSplitSuffix ? `${name}(分)` : name;
@@ -1963,7 +2017,10 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null) {
   const onAfterAutoAdd = expandGuestInfo
     ? (sAfter) => expandAssignedGuestInSlot(sAfter, expandGuestInfo.guestId, expandGuestInfo.oldCount, expandGuestInfo.newCount, { runRebalance: false })
     : null;
-  const deficitOpened = promptAutoAddSeatsIfDeficit(checkSlot, onAfterAutoAdd);
+  const deficitOpened = promptAutoAddSeatsIfDeficit(checkSlot, onAfterAutoAdd, {
+    preferredBoatName: preferBoatName,
+    preferredSideKey: preferSideKey
+  });
   if (!deficitOpened) {
     if (expandGuestInfo) {
       const expandRes = expandAssignedGuestInSlot(expandGuestInfo.slot, expandGuestInfo.guestId, expandGuestInfo.oldCount, expandGuestInfo.newCount, { runRebalance: true });
