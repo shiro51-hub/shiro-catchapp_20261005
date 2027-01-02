@@ -5795,6 +5795,115 @@ function showSeatNoticeDialog(opts) {
     }
   }
 }
+
+function showSeatPickShrinkDialog(opts) {
+  const {
+    title = "空席にする席を選んでください",
+    message = "",
+    items = [],
+    needCount = 1,
+    onConfirm = null
+  } = opts || {};
+
+  const old = document.getElementById("ymSeatPickShrinkBackdrop");
+  if (old) old.remove();
+
+  const backdrop = document.createElement("div");
+  backdrop.id = "ymSeatPickShrinkBackdrop";
+  backdrop.style.cssText = [
+    "position:fixed;inset:0;background:rgba(2,6,23,0.82);",
+    "display:flex;align-items:center;justify-content:center;padding:16px;z-index:99999;"
+  ].join("");
+  backdrop.innerHTML = `
+    <div class="ym-autoseat-box" role="dialog" aria-modal="true">
+      <div id="ymSeatPickTitle" class="ym-autoseat-msg"></div>
+      <div id="ymSeatPickBody" class="ym-autoseat-sub" style="white-space:pre-line;"></div>
+      <div id="ymSeatPickList" class="ym-autoseat-list"></div>
+      <div id="ymSeatPickHint" class="ym-autoseat-warn" style="display:none;"></div>
+      <div class="ym-autoseat-actions">
+        <button type="button" id="ymSeatPickExecBtn" class="ym-autoseat-btn primary" disabled></button>
+        <button type="button" id="ymSeatPickCancelBtn" class="ym-autoseat-btn manual">キャンセル</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(backdrop);
+
+  const titleEl = document.getElementById("ymSeatPickTitle");
+  const bodyEl = document.getElementById("ymSeatPickBody");
+  const listEl = document.getElementById("ymSeatPickList");
+  const hintEl = document.getElementById("ymSeatPickHint");
+  const execBtn = document.getElementById("ymSeatPickExecBtn");
+  const cancelBtn = document.getElementById("ymSeatPickCancelBtn");
+
+  titleEl.textContent = title;
+  bodyEl.textContent = message;
+
+  const selectedKeys = new Set();
+
+  const closeDlg = () => {
+    backdrop.remove();
+  };
+
+  const renderPickList = () => {
+    listEl.innerHTML = items.map((it, idx) => {
+      const checked = selectedKeys.has(it.key);
+      return `
+        <label class="ym-autoseat-row ${checked ? "is-checked" : ""}">
+          <span class="ym-autoseat-left">
+            <input type="checkbox" data-pick-idx="${idx}" ${checked ? "checked" : ""} />
+            <span class="ym-autoseat-name">${it.label}</span>
+          </span>
+          <span class="ym-autoseat-plan ${checked ? "is-over" : "is-zero"}">${checked ? "空席にする" : "残す"}</span>
+        </label>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.onchange = () => {
+        const it = items[Number(cb.dataset.pickIdx)];
+        if (!it) return;
+        if (cb.checked) {
+          if (needCount === 1) {
+            selectedKeys.clear();
+            selectedKeys.add(it.key);
+          } else if (selectedKeys.size < needCount) {
+            selectedKeys.add(it.key);
+          } else {
+            cb.checked = false;
+            toast(`空席にする席は ${needCount}席 まで選べます`);
+            return;
+          }
+        } else {
+          selectedKeys.delete(it.key);
+        }
+        renderPickList();
+      };
+    });
+
+    const rem = needCount - selectedKeys.size;
+    if (rem > 0) {
+      hintEl.style.display = "block";
+      hintEl.textContent = `空席にする席をあと ${rem}席 選んでください（${selectedKeys.size}/${needCount}席 選択中）`;
+      execBtn.disabled = true;
+      execBtn.textContent = `選択した ${needCount}席 を空席にする`;
+    } else {
+      hintEl.style.display = "none";
+      hintEl.textContent = "";
+      execBtn.disabled = false;
+      execBtn.textContent = `選択した ${needCount}席 を空席にする`;
+    }
+  };
+
+  execBtn.onclick = () => {
+    if (selectedKeys.size !== needCount) return;
+    const picked = [...selectedKeys];
+    closeDlg();
+    if (typeof onConfirm === "function") onConfirm(picked);
+  };
+  cancelBtn.onclick = closeDlg;
+
+  renderPickList();
+}
 function isMovableAutoSeatCell(c) {
   return Boolean(c && isShopSeat(c) && !c.holderId && c.autoPlaced && !c.restoredBag);
 }

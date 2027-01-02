@@ -1888,9 +1888,11 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
     if (checkLocs.length > count && checkLocs.length >= 2) {
       const firstLoc = checkLocs[0];
       const sameBoatSide = checkLocs.every(x => x.boatName === firstLoc.boatName && x.sk === firstLoc.sk);
-      if (sameBoatSide) {
-        const sortedIdx = checkLocs.map(x => x.idx).sort((a, b) => a - b);
-        const cutCnt = sortedIdx.length - count;
+      const sortedIdx = checkLocs.map(x => x.idx).sort((a, b) => a - b);
+      const isContiguous = sameBoatSide && (sortedIdx[sortedIdx.length - 1] - sortedIdx[0] + 1 === sortedIdx.length);
+      const cutCnt = checkLocs.length - count;
+
+      if (isContiguous) {
         const sideLabel = firstLoc.sk === "leftSeats" ? "左舷" : "右舷";
         const bowDropText = cutCnt === 1
           ? `${sortedIdx[0] + 1}番を空席`
@@ -1911,6 +1913,27 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
         });
         return;
       }
+
+      const uniqueBoats = new Set(checkLocs.map(x => x.boatName));
+      const pickItems = checkLocs.map(loc => {
+        const sideLbl = loc.sk === "leftSeats" ? "左舷" : "右舷";
+        const label = uniqueBoats.size > 1
+          ? `${loc.boatName} ${sideLbl} ${loc.idx + 1}番`
+          : `${sideLbl} ${loc.idx + 1}番`;
+        return {
+          key: `${loc.boatName}::${loc.sk}::${loc.idx}`,
+          label
+        };
+      });
+
+      showSeatPickShrinkDialog({
+        title: "空席にする席を選んでください",
+        message: `${name}様の人数が ${checkLocs.length}名 → ${count}名 に減ります。\n空席にする席を ${cutCnt}席 選んでください。`,
+        items: pickItems,
+        needCount: cutCnt,
+        onConfirm: (pickedKeys) => saveEdit(skipSideCapConfirm, grantOverrideTarget, pickedKeys)
+      });
+      return;
     }
   }
 
@@ -1954,11 +1977,26 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
       reducedBoatNames = [...new Set(assignedLocs.map(x => x.boatName))];
     }
 
-    // 人数を減らした場合は選んだ側（前＝bow / 後ろ＝stern）の余分な席を空席に戻し、残りの席は維持する
+    // 人数を減らした場合は選んだ席（ピンポイント配列 / 前＝bow / 後ろ＝stern）だけを空席に戻し、残りの席は維持する
     let keptAssigned = assignedLocs;
     if (assignedLocs.length > count) {
       const cutCnt = assignedLocs.length - count;
-      if (shrinkSideChoice === "bow") {
+      if (Array.isArray(shrinkSideChoice)) {
+        const dropSet = new Set(shrinkSideChoice);
+        keptAssigned = [];
+        assignedLocs.forEach(loc => {
+          const k = `${loc.boatName}::${loc.sk}::${loc.idx}`;
+          if (dropSet.has(k)) {
+            loc.seats[loc.idx] = null;
+          } else {
+            keptAssigned.push(loc);
+          }
+        });
+        if (keptAssigned.length > count) {
+          keptAssigned.slice(count).forEach(loc => { loc.seats[loc.idx] = null; });
+          keptAssigned = keptAssigned.slice(0, count);
+        }
+      } else if (shrinkSideChoice === "bow") {
         assignedLocs.slice(0, cutCnt).forEach(loc => { loc.seats[loc.idx] = null; });
         keptAssigned = assignedLocs.slice(cutCnt);
       } else {
