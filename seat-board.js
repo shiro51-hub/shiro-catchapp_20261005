@@ -9288,15 +9288,39 @@ function handleSeatClick(bIdx, sk, idx) {
           const finishPendingBag = (rebalRes) => {
             save();
             render();
+            const openAfterBagDialog = () => {
+              const rebalNote = (rebalRes && rebalRes.ok && rebalRes.placedCount > 0)
+                ? "\n（※自動枠もあわせて再配置しました）"
+                : "";
+              showSeatNoticeDialog({
+                title: `${total}人分の荷物を配置しました`,
+                message: `引き続き荷物を入力しますか？${rebalNote}\n※次も複数人分の場合は、画面一番上の「＋」で人数を変更してください。`,
+                primaryLabel: "続けて荷物を置く（1人分）",
+                secondaryLabel: "荷物モードを終了する",
+                onPrimary: () => {
+                  toast("続けて1人分の荷物を配置できます");
+                },
+                onSecondary: () => {
+                  deactivateBagMode();
+                  render();
+                  toast("荷物モードを終了しました");
+                }
+              });
+            };
+
             const bagWarn = checkBagExceedsUnarrivedGuests(curSlot);
             if (bagWarn) {
-              toast(`未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`, "alert");
+              showCustomAlert(
+                `未到着の予約人数（残り${bagWarn.unarrivedGuests}名）より荷物（計${bagWarn.bagSeats}席）が多くなっています。\n予約リストの記載漏れ・追加はありませんか？`,
+                openAfterBagDialog
+              );
             } else if (rebalRes && !rebalRes.ok) {
-              toast(`${total}人分の荷物を配置しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`, "alert");
-            } else if (rebalRes && rebalRes.placedCount > 0) {
-              toast(`${total}人分の荷物を配置し、自動枠を再配置しました`);
+              showCustomAlert(
+                `${total}人分の荷物を配置しました（自動枠の再配置で未配置：${formatGroupSizeSummary(rebalRes.unplacedSizes)}）`,
+                openAfterBagDialog
+              );
             } else {
-              toast(`${total}人分の荷物を配置しました`);
+              openAfterBagDialog();
             }
           };
 
