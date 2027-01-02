@@ -429,6 +429,11 @@ let _pendingScrollTarget = null;
         box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.72) !important;
         z-index: 5 !important;
       }
+      .seat.ym-is-bag-peer,
+      .mini-seat.ym-is-bag-peer {
+        border: 2px dashed rgba(250, 204, 21, 0.65) !important;
+        box-shadow: none !important;
+      }
       #selFixedTopBanner {
         position: fixed !important;
         top: 6px !important;
@@ -8096,10 +8101,16 @@ function isCellCurrentlySelected(bi, sk, i, c) {
   if (state.selShopBlockId && isShopCellInSelectedBlock(c, state.selShopBlockId)) return true;
   if (state.selBagTarget && c.type === "BAG") {
     const t = state.selBagTarget;
-    if (t.groupId && c.bagGroupId) return String(c.bagGroupId) === String(t.groupId);
     return t.bIdx === bi && t.sk === sk && t.idx === i;
   }
   return false;
+}
+
+function isBagPeerSelected(bi, sk, i, c) {
+  if (!c || c.type !== "BAG" || !state.selBagTarget) return false;
+  const t = state.selBagTarget;
+  if (t.bIdx === bi && t.sk === sk && t.idx === i) return false;
+  return Boolean(t.groupId && c.bagGroupId && String(c.bagGroupId) === String(t.groupId));
 }
 
 function removeSelectedGuestSeats() {
@@ -8241,10 +8252,14 @@ function syncSelectionFixedTopBanner() {
   if (selBag) {
     cls = "is-bag";
     const isMulti = (Number(selBag.size) || 1) >= 2;
+    const bagSideLabel = selBag.sk === "leftSeats" ? "左舷" : "右舷";
+    const bagSeatLabel = `${bagSideLabel}${selBag.idx + 1}番`;
     title = isMulti ? `■ 荷物 (${selBag.size}人分) 選択中` : "■ 荷物 選択中";
-    sub = "移動先の空席をタップ（同じ席を再タップで解除）";
+    sub = isMulti
+      ? `外したい席をタップで切替（移動先の空席をタップで移動）`
+      : "移動先の空席をタップ（同じ席を再タップで解除）";
     btnsHtml = isMulti
-      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(true)">1席外す</button><button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">すべて外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`
+      ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(true)">1席外す(${bagSeatLabel})</button><button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">すべて外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`
       : `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedBagSeats(false)">荷物を外す</button><button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
   } else if (selBlk) {
     cls = "is-shop";
@@ -9397,12 +9412,13 @@ function handleSeatClick(bIdx, sk, idx) {
       render();
       return;
     }
-    const isSameBag = cur && cur.type === "BAG" && (
-      (t.groupId && cur.bagGroupId && String(cur.bagGroupId) === String(t.groupId))
-      || (t.bIdx === bIdx && t.sk === sk && t.idx === seatIdx)
-    );
-    if (isSameBag) {
+    if (t.bIdx === bIdx && t.sk === sk && t.idx === seatIdx) {
       state.selBagTarget = null;
+      render();
+      return;
+    }
+    if (cur && cur.type === "BAG" && t.groupId && cur.bagGroupId && String(cur.bagGroupId) === String(t.groupId)) {
+      state.selBagTarget = { ...t, bIdx, sk, idx: seatIdx };
       render();
       return;
     }
@@ -10141,10 +10157,12 @@ function miniBtnHtml(bi, sk, seatsArr, c, i, h) {
     let cls = `seat priv-open${brkCls}`;
     if (h) cls += " " + h;
     return `<button type="button" class="${cls}" ${seatKeyAttr} onclick="onSeatClickWrapper(${bi},'${sk}',${i})">${brkHtml}<div class="s-pos">${privPos}</div><div class="priv-open-circle">○</div></button>`;
-  }  const brk = getGroupBracketInfo(seatsArr, i, sk);
+  }  
+ const brk = getGroupBracketInfo(seatsArr, i, sk);
   let cls = "mini-seat", txt = "空";
   if (brk) cls += ` ${brk.cls}`;
   if (isCellCurrentlySelected(bi, sk, i, c)) cls += " ym-is-selected";
+  else if (isBagPeerSelected(bi, sk, i, c)) cls += " ym-is-bag-peer";
   if (c) {
     if (c.type === "BAG") {
       cls += " bag";
@@ -10218,6 +10236,7 @@ function seatBtnHtml(bi, sk, seatsArr, c, i, tot, h) {
   let cls = "seat", body = `<div class="s-main-col"><div class="s-name s-empty">空席</div></div>`;
   if (brk) cls += ` ${brk.cls}`;
   if (isCellCurrentlySelected(bi, sk, i, c)) cls += " ym-is-selected";
+  else if (isBagPeerSelected(bi, sk, i, c)) cls += " ym-is-bag-peer";
   if (state.seatSwapMode && state.swapSource && state.swapSource.bIdx === bi && state.swapSource.sk === sk && state.swapSource.idx === i) {
     cls += " swap-selected";
   }
