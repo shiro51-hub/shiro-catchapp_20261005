@@ -6173,25 +6173,123 @@ function showExpandBlockedNoticeDialog(slot, expandRes) {
     return;
   }
 
+  const goManualAdjust = () => {
+    if (slot.fish && state.activeFish !== slot.fish && state.fishData[slot.fish]) {
+      state.activeFish = slot.fish;
+    }
+    if (boatName) {
+      slot.view = boatName;
+    }
+    selectGuestForSeatAssignment(null);
+    if (typeof closeModal === "function") {
+      closeModal("guestListModal");
+    }
+    save();
+    render();
+  };
+
+  const boatObj = (slot.boats || [])[expandRes.bIdx];
+  const sideArr = boatObj && boatObj[expandRes.sk];
+  const otherSk = expandRes.sk === "leftSeats" ? "rightSeats" : "leftSeats";
+  const otherArr = boatObj && boatObj[otherSk];
+  const otherSideLabel = otherSk === "leftSeats" ? "左舷" : "右舷";
+
+  if (boatObj && sideArr && remainCount > 0 && (sideArr.length + remainCount) <= 15) {
+    const otherFreeCount = (otherArr || []).filter(c => !c || isMovableAutoSeatCell(c)).length;
+    const canTransferFromOther = otherArr && otherArr.length > remainCount && otherFreeCount >= remainCount;
+
+    const executeAddAndArrange = (moveFromOtherSide) => {
+      const hadAutoBlocks = countAutoPlacedShopBlocks(slot) > 0;
+      pushUndo(moveFromOtherSide
+        ? `${boatName} ${otherSideLabel}の空席${remainCount}席を${sideLabel}へ移して${guestName}様を並び配置`
+        : `${boatName} ${sideLabel}に${remainCount}席追加して${guestName}様を並び配置`
+      );
+
+      if (hadAutoBlocks) {
+        clearAutoPlacedShopBlocksInSlot(slot);
+      }
+
+      if (moveFromOtherSide) {
+        for (let k = 0; k < remainCount; k++) {
+          const rmIdx = findBestRemoveIndexPreservingEnds(boatObj[otherSk]);
+          if (rmIdx >= 0) boatObj[otherSk].splice(rmIdx, 1);
+        }
+      }
+      for (let k = 0; k < remainCount; k++) {
+        addOneSeatToBoatSmart(boatObj, expandRes.sk);
+      }
+      boatObj.leftCap = boatObj.leftSeats.length;
+      boatObj.rightCap = boatObj.rightSeats.length;
+
+      const cap = getBoatSideReserveCap(boatObj.name);
+      if (boatObj[expandRes.sk].length > cap) {
+        setBoatSideOverrideAllowed(slot, boatObj.name, expandRes.sk, true);
+      }
+
+      const expRes = expandAssignedGuestInSlot(slot, expandRes.guestId, assignedCount, newCount, { runRebalance: false });
+      if (!expRes.expanded && expRes.shiftPlans) {
+        const chosenPlan = expRes.shiftPlans.bow || expRes.shiftPlans.stern;
+        if (chosenPlan) {
+          applyNeighborShiftExpandPlan(slot, expRes, chosenPlan);
+          return;
+        }
+      }
+
+      let rebalRes = null;
+      if (hadAutoBlocks) {
+        rebalRes = computeMultiShopPlacementOnSlot(slot);
+      }
+      save();
+      render();
+      const guestModal = document.getElementById("guestListModal");
+      if (guestModal && guestModal.classList.contains("open") && typeof renderGuestListModal === "function") {
+        renderGuestListModal();
+      }
+
+      if (expRes.expanded) {
+        const actionDesc = moveFromOtherSide ? `${otherSideLabel}の空席${remainCount}席を移し、` : `${sideLabel}に${remainCount}席追加し、`;
+        if (rebalRes && !rebalRes.ok) {
+          toast(`${actionDesc}${guestName}様（${newCount}名）を ${expRes.startSeat}番〜${expRes.endSeat}番 に並べました（未配置：${rebalRes.unplacedSizes.join("・")}）`, "alert");
+        } else {
+          toast(`${actionDesc}${guestName}様（${newCount}名）を ${expRes.startSeat}番〜${expRes.endSeat}番 に並べました`);
+        }
+      } else {
+        toast(`席数を調整しましたが自動で並べられませんでした。手動で調整してください`, "alert");
+      }
+    };
+
+    if (canTransferFromOther) {
+      showSeatNoticeDialog({
+        title: `${sideLabel}の席数が足りません`,
+        message: `${boatName} ${sideLabel}は満席ですが、${otherSideLabel}に空席があります。\n${guestName}様（${newCount}名）を並べるために、どのように調整しますか？`,
+        primaryLabel: `${otherSideLabel}の空席を${remainCount}席移して並べる（定員維持）`,
+        secondaryLabel: `${sideLabel}に${remainCount}席追加して並べる`,
+        tertiaryLabel: "座席表へ戻って手動で調整する",
+        secondaryPrimaryStyle: true,
+        onPrimary: () => executeAddAndArrange(true),
+        onSecondary: () => executeAddAndArrange(false),
+        onTertiary: goManualAdjust
+      });
+      return;
+    }
+
+    showSeatNoticeDialog({
+      title: `${sideLabel}の席数が足りません`,
+      message: `${boatName} ${sideLabel}に空きがないため、${guestName}様（${newCount}名）を並べられません。\n${sideLabel}に ${remainCount}席 追加して並べて配置しますか？`,
+      primaryLabel: `${sideLabel}に${remainCount}席追加して並べる`,
+      secondaryLabel: "座席表へ戻って手動で調整する",
+      onPrimary: () => executeAddAndArrange(false),
+      onSecondary: goManualAdjust
+    });
+    return;
+  }
+
   showSeatNoticeDialog({
     title: "この場所には並べられません",
     message: `${guestName}様（${newCount}名）は、${boatName} ${sideLabel}に他の確定客・手動SEAT・荷物があるため、自動で並べて伸ばせませんでした。\n（現在 ${assignedCount}/${newCount}席 確定 ／ 残り ${remainCount}名分が未配置）\n\n座席表へ戻って手動で調整してください。`,
     primaryLabel: "座席表へ戻って調整する",
     secondaryLabel: "あとで調整する（閉じる）",
-    onPrimary: () => {
-      if (slot.fish && state.activeFish !== slot.fish && state.fishData[slot.fish]) {
-        state.activeFish = slot.fish;
-      }
-      if (boatName) {
-        slot.view = boatName;
-      }
-      selectGuestForSeatAssignment(null);
-      if (typeof closeModal === "function") {
-        closeModal("guestListModal");
-      }
-      save();
-      render();
-    }
+    onPrimary: goManualAdjust
   });
 }
 
@@ -6315,12 +6413,16 @@ function findBestInsertIndexPreservingEnds(arr) {
   return bestPos;
 }
 
-function addOneSeatToBoatSmart(boat) {
+function addOneSeatToBoatSmart(boat, preferredSk = null) {
   const lc = boat.leftSeats.length;
   const rc = boat.rightSeats.length;
   let targetSk = null;
 
-  if (lc === 0 && rc > 0) {
+  if (preferredSk === "leftSeats" && lc < 15) {
+    targetSk = "leftSeats";
+  } else if (preferredSk === "rightSeats" && rc < 15) {
+    targetSk = "rightSeats";
+  } else if (lc === 0 && rc > 0) {
     if (rc < 15) targetSk = "rightSeats";
   } else if (rc === 0 && lc > 0) {
     if (lc < 15) targetSk = "leftSeats";
@@ -6345,8 +6447,9 @@ function addOneSeatToBoatSmart(boat) {
   boat.rightCap = boat.rightSeats.length;
   return true;
 }
-
-function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
+function promptAutoAddSeatsIfDeficit(slot, onAfterAdd, options = {}) {
+  const preferredBoatName = options && options.preferredBoatName ? options.preferredBoatName : null;
+  const preferredSideKey = options && options.preferredSideKey ? options.preferredSideKey : null;
   const s = slot || getCur();
   const res = checkSlotSeatDeficit(s);
   if (!res.isShort) return false;
@@ -6455,8 +6558,9 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
       if (it.addCount <= 0) return;
       const boat = s.boats[it.idx];
       const simBoat = JSON.parse(JSON.stringify(boat));
+      const prefSk = (preferredBoatName && boat.name === preferredBoatName) ? preferredSideKey : null;
       for (let k = 0; k < it.addCount; k++) {
-        addOneSeatToBoatSmart(simBoat);
+        addOneSeatToBoatSmart(simBoat, prefSk);
       }
       const cap = getBoatSideReserveCap(boat.name);
       ["leftSeats", "rightSeats"].forEach(sk => {
@@ -6483,8 +6587,9 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd) {
         if (it.addCount <= 0) return;
         const boat = s.boats[it.idx];
         let added = 0;
+        const prefSk = (preferredBoatName && boat.name === preferredBoatName) ? preferredSideKey : null;
         for (let k = 0; k < it.addCount; k++) {
-          if (addOneSeatToBoatSmart(boat)) added += 1;
+          if (addOneSeatToBoatSmart(boat, prefSk)) added += 1;
         }
         if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
       });
@@ -8294,12 +8399,15 @@ function syncSelectionFixedTopBanner() {
     const confirmBtn = (!state.menuCollapsed && isShopMode && shopNow > 0)
       ? `<button type="button" class="sel-fixed-btn is-confirm" onclick="confirmSelectedHolderShopSeats()">本席確定</button>`
       : "";
+    const editBtn = (!state.menuCollapsed && !isShopMode && assignedNow > 0)
+      ? `<button type="button" class="sel-fixed-btn" onclick="openEdit('${selG.id}')">✎ 編集</button>`
+      : "";
     const dangerBtn = (!state.menuCollapsed && isShopMode && shopNow > 0)
       ? `<button type="button" class="sel-fixed-btn is-danger" onclick="clearSelectedHolderShopMarks()">SEATを外す</button>`
       : ((!state.menuCollapsed && !isShopMode && assignedNow > 0)
           ? `<button type="button" class="sel-fixed-btn is-danger" onclick="removeSelectedGuestSeats()">席から外す</button>`
           : "");
-    btnsHtml = `${confirmBtn}${dangerBtn}<button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
+    btnsHtml = `${confirmBtn}${editBtn}${dangerBtn}<button type="button" class="sel-fixed-btn" onclick="clearSel()">閉じる</button>`;
     if (Number(selG.count) >= 2 && state.markMode !== "BAG") {
       extraHtml = buildSplitSwitchHtml();
     }
