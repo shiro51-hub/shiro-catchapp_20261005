@@ -551,6 +551,13 @@ function removeVerifyGuest(id) {
   const wasActive = !isGuestCancelled(found.guest);
   const oldCnt = wasActive ? (getGuestCountValue(found.guest) || 0) : 0;
   const hadAutoBefore = found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0;
+  const affectedBoatNames = [];
+  (found.slot.boats || []).forEach(b => {
+    const hasGuest = [...(b.leftSeats || []), ...(b.rightSeats || [])].some(
+      c => c && c.type === "ASSIGNED" && String(c.guestId) === String(id)
+    );
+    if (hasGuest) affectedBoatNames.push(b.name);
+  });
   pushUndo(`${formatGuestNameLabel(found.guest)}様を削除`);
   removeGuestFromSlot(found.slot, id);
   clearMarksForGuestInSlot(found.slot, id);
@@ -571,7 +578,7 @@ function removeVerifyGuest(id) {
     }
     if (tabClosed) {
       toast(`リストから削除し、空になった「${found.fish}」のタブと配船を閉じました`);
-    } else if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
+    } else if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore, { preferredBoatNames: affectedBoatNames })) {
       toast("リストから削除しました");
     }
   };
@@ -1719,6 +1726,13 @@ function toggleCancelGuest() {
     showCustomConfirm(`${displayName} 様（${cntLabel}）をキャンセル扱いにして「×」をつけますか？\n（※確保していた座席・●SEAT マークは解除され、合計人数から除外されます）`, () => {
       const oldCnt = getGuestCountValue(found.guest) || 0;
       const hadAutoBefore = found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0;
+      const affectedBoatNames = [];
+      (found.slot.boats || []).forEach(b => {
+        const hasGuest = [...(b.leftSeats || []), ...(b.rightSeats || [])].some(
+          c => c && c.type === "ASSIGNED" && String(c.guestId) === String(id)
+        );
+        if (hasGuest) affectedBoatNames.push(b.name);
+      });
       pushUndo(`${displayName}様をキャンセル（×）`);
       found.guest.cancelled = true;
       removeGuestFromSlot(found.slot, id);
@@ -1742,7 +1756,7 @@ function toggleCancelGuest() {
           save(); render();
           if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
         }
-        if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore)) {
+        if (!promptAutoReduceSeatsIfExcess(found.slot, oldCnt, hadAutoBefore, { preferredBoatNames: affectedBoatNames })) {
           const cleanedNote = autoCleaned.length > 0 ? `（不要になった${autoCleaned.join("・")}を自動解除）` : "";
           if (rebalRes && rebalRes.placedCount > 0) {
             toast(`${displayName} 様に「×」をつけ、残りの複数枠を再配置しました${cleanedNote}`);
@@ -1816,6 +1830,7 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
   const hadAutoBefore = found.slot.step === "seats" && countAutoPlacedShopBlocks(found.slot) > 0;
   let reducedSlotToPrompt = null;
   let reducedCountToPrompt = 0;
+  let reducedBoatNames = [];
   let expandGuestInfo = null;
 
   // 座席確定済みのお客さんの人数を増やした際、その舷の固定予定人数が片舷上限を超える場合は船長了解を確認
@@ -1929,6 +1944,7 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
     if (assignedLocs.length > 0) {
       preferBoatName = assignedLocs[0].boatName;
       preferSideKey = assignedLocs[0].sk;
+      reducedBoatNames = [...new Set(assignedLocs.map(x => x.boatName))];
     }
 
     // 人数を減らした場合は選んだ側（前＝bow / 後ろ＝stern）の余分な席を空席に戻し、残りの席は維持する
@@ -1975,6 +1991,12 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
   } else {
     const srcFish = found.fish;
     const srcSlot = found.slot;
+    (srcSlot.boats || []).forEach(b => {
+      const hasGuest = [...(b.leftSeats || []), ...(b.rightSeats || [])].some(
+        c => c && c.type === "ASSIGNED" && String(c.guestId) === targetId
+      );
+      if (hasGuest) reducedBoatNames.push(b.name);
+    });
     removeGuestFromSlot(srcSlot, id);
     clearMarksForGuestInSlot(srcSlot, id);
     srcSlot.guests = srcSlot.guests.filter(x => String(x.id) !== targetId);
@@ -2050,7 +2072,9 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
           save(); render();
           if (document.getElementById("guestListModal").classList.contains("open")) renderGuestListModal();
         }
-        const reduceOpened = promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore);
+        const reduceOpened = promptAutoReduceSeatsIfExcess(reducedSlotToPrompt, reducedCountToPrompt, hadAutoBefore, {
+          preferredBoatNames: reducedBoatNames
+        });
         if (!reduceOpened && found.fish === nextFish) {
           toast("変更を保存しました");
         }

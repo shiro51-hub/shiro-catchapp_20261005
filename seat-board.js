@@ -6770,7 +6770,7 @@ function removeOneSeatFromBoatSmart(boat) {
   return true;
 }
 
-function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
+function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore, options = {}) {
   const s = slot || getCur();
   if (!s || s.step !== "seats" || !s.boats || s.boats.length === 0) return false;
 
@@ -6812,7 +6812,32 @@ function promptAutoReduceSeatsIfExcess(slot, reducedCount, hadAutoBefore) {
   const keepBtn = document.getElementById("ymAutoReduceKeepBtn");
   const manualBtn = document.getElementById("ymAutoReduceManualBtn");
 
-  const selectedIndices = new Set(s.boats.map((_, idx) => idx));
+  const overStdIndices = [];
+  s.boats.forEach((b, idx) => {
+    const curCap = (b.leftSeats ? b.leftSeats.length : 0) + (b.rightSeats ? b.rightSeats.length : 0);
+    if (curCap > getBoatStdMax(b.name)) overStdIndices.push(idx);
+  });
+
+  const prefNames = new Set(
+    Array.isArray(options && options.preferredBoatNames)
+      ? options.preferredBoatNames.filter(Boolean)
+      : []
+  );
+  const prefIndices = [];
+  s.boats.forEach((b, idx) => {
+    if (prefNames.has(b.name)) prefIndices.push(idx);
+  });
+
+  let initialIndices;
+  if (overStdIndices.length > 0) {
+    initialIndices = overStdIndices;
+  } else if (prefIndices.length > 0) {
+    initialIndices = prefIndices;
+  } else {
+    initialIndices = s.boats.map((_, idx) => idx);
+  }
+
+  const selectedIndices = new Set(initialIndices);
   msgEl.textContent = `【${s.fish}】の予約が ${reqReduce}名 減りました${extraAdjCount > 0 ? `（調整用含め計 ${targetReduce}席 余剰）` : ""}\n（設定 ${deficit.totalSeats}席 ／ 予約 ${deficit.totalGuests}名）`;
 
   const renderPlanUi = () => {
