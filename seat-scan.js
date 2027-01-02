@@ -1918,6 +1918,13 @@ function saveEdit(skipSideCapConfirm = false, grantOverrideTarget = null, shrink
   if (grantOverrideTarget && grantOverrideTarget.boatName && grantOverrideTarget.sideKey) {
     setBoatSideOverrideAllowed(found.slot, grantOverrideTarget.boatName, grantOverrideTarget.sideKey, true);
   }
+  if (state && String(state.selId || "") === targetId) {
+    if (typeof selectGuestForSeatAssignment === "function") {
+      selectGuestForSeatAssignment(null);
+    } else {
+      state.selId = null;
+    }
+  }
 
   if (found.fish === nextFish) {
     found.guest.name = name;
