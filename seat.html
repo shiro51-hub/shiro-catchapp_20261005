@@ -14,15 +14,21 @@
 <body>
   <header>
     <div class="h-top">
-      <div class="h-brand">
-        <div class="h-emblem" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24">
-            <path d="M2 20c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
-            <path d="M4 15h16l-2-5H6l-2 5z" />
-            <path d="M12 10V4l4 3-4 3" />
-          </svg>
-        </div>
-        <span class="h-title-gold" style="font-size:24px; font-weight:400; letter-spacing:0.03em;">山下丸 座席管理</span>
+      <div class="h-brand" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;">
+        <img
+          src="./text_logo.png"
+          alt="山下丸"
+          style="height:28px; width:auto; max-width:190px; object-fit:contain; display:block; filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45));"
+          onerror="this.style.display='none'; var fb=document.getElementById('seatHeaderFallback'); if(fb) fb.style.display='block';"
+        />
+        <span
+          id="seatHeaderFallback"
+          class="h-title-gold"
+          style="display:none; font-size:22px; font-weight:700; letter-spacing:0.12em; line-height:1.1;"
+        >山下丸</span>
+        <span style="font-family:sans-serif; font-size:10.5px; font-weight:800; letter-spacing:0.06em; color:#7dd3fc; line-height:1.15; text-transform:uppercase; text-shadow:0 1px 2px rgba(0,0,0,0.35);">
+          SEAT MANAGEMENT
+        </span>
       </div>
       <div id="headerDateSlot"></div>
     </div>
