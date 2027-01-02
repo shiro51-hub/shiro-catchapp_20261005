@@ -1625,7 +1625,11 @@ function buildParsedSheetAccordionHtml() {
 }
 
 function openOrigImage() {
-  const src = lastOcrImageDataUrl || state.ocrImage;
+  const ocrModalEl = document.getElementById("ocrModal");
+  const isOcrOpen = Boolean(ocrModalEl && ocrModalEl.classList.contains("open"));
+  const src = (isOcrOpen && _pendingOcrPreviewUrl)
+    ? _pendingOcrPreviewUrl
+    : (lastOcrImageDataUrl || state.ocrImage);
   if (!src) { toast("元の予約表画像がまだ読み込まれていません"); return; }
   document.getElementById("origImgContainer").innerHTML = `<img src="${src}" alt="元の予約表画像" style="width:100%; height:auto; border-radius:8px; border:1px solid var(--bd);" />`;
   openModal("origImgModal");
@@ -2040,6 +2044,8 @@ function createCompressedDataUrl(file) {
   });
 }
 
+let _pendingOcrPreviewUrl = null;
+
 function renderOcrDropZonePreview(previewUrl) {
   const previewBox = document.getElementById("ocrPreviewBox");
   const previewImg = document.getElementById("ocrPreviewImg");
@@ -2049,7 +2055,7 @@ function renderOcrDropZonePreview(previewUrl) {
   if (!dz) return;
 
   if (previewUrl) {
-    lastOcrImageDataUrl = previewUrl;
+    _pendingOcrPreviewUrl = previewUrl;
     if (previewImg) previewImg.src = previewUrl;
     if (previewBox) previewBox.style.display = "flex";
     dz.style.minHeight = "54px";
@@ -2057,7 +2063,7 @@ function renderOcrDropZonePreview(previewUrl) {
     if (pickTitle) pickTitle.textContent = "🔄 別の写真を選び直す";
     if (pickSub) pickSub.style.display = "none";
   } else {
-    lastOcrImageDataUrl = null;
+    _pendingOcrPreviewUrl = null;
     if (previewImg) previewImg.src = "";
     if (previewBox) previewBox.style.display = "none";
     dz.style.minHeight = "110px";
@@ -2066,7 +2072,6 @@ function renderOcrDropZonePreview(previewUrl) {
     if (pickSub) pickSub.style.display = "block";
   }
 }
-
 async function onOcrFileSelected(inputEl) {
   const f = inputEl && inputEl.files && inputEl.files[0];
   const btn = document.getElementById("ocrBtn");
@@ -2395,6 +2400,9 @@ function openModal(id) {
 function closeModal(id) {
   const modalEl = document.getElementById(id);
   if (modalEl) modalEl.classList.remove("open");
+  if (id === "ocrModal") {
+    _pendingOcrPreviewUrl = null;
+  }
   if (id === "guestListModal") {
     state.guestEditMode = false;
     if (state.markMode === "SHOP" && !state.selId && !state.shopSlotSize && !state.selShopBlockId && !state.activeShopDraftBlockId) {
