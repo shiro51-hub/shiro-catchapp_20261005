@@ -6763,15 +6763,23 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd, options = {}) {
     const plan = computeAutoSeatDistribution(s, selectedIndices, res.shortSeats);
     if (selectedIndices.size === 0 || plan.unallocated > 0) return;
 
+    // 対象の舷に増員分の空き（空席または動かせる○枠）がすでに足りていれば、通常の左右均等ルールで増席する
+    const getNeedCountOnPreferredSide = (boat, addCount) => {
+      if (!preferredBoatName || !preferredSideKey || boat.name !== preferredBoatName) return 0;
+      const sideArr = boat[preferredSideKey] || [];
+      const freeCount = sideArr.filter(c => !c || isMovableAutoSeatCell(c)).length;
+      return Math.max(0, addCount - freeCount);
+    };
+
     // 増席後に片舷の予約上限を超える舷がないか事前シミュレーション
     const overSides = [];
     plan.items.forEach(it => {
       if (it.addCount <= 0) return;
       const boat = s.boats[it.idx];
       const simBoat = JSON.parse(JSON.stringify(boat));
-      const prefSk = (preferredBoatName && boat.name === preferredBoatName) ? preferredSideKey : null;
+      const needOnPref = getNeedCountOnPreferredSide(boat, it.addCount);
       for (let k = 0; k < it.addCount; k++) {
-        addOneSeatToBoatSmart(simBoat, prefSk);
+        addOneSeatToBoatSmart(simBoat, k < needOnPref ? preferredSideKey : null);
       }
       const cap = getBoatSideReserveCap(boat.name);
       ["leftSeats", "rightSeats"].forEach(sk => {
@@ -6798,9 +6806,9 @@ function promptAutoAddSeatsIfDeficit(slot, onAfterAdd, options = {}) {
         if (it.addCount <= 0) return;
         const boat = s.boats[it.idx];
         let added = 0;
-        const prefSk = (preferredBoatName && boat.name === preferredBoatName) ? preferredSideKey : null;
+        const needOnPref = getNeedCountOnPreferredSide(boat, it.addCount);
         for (let k = 0; k < it.addCount; k++) {
-          if (addOneSeatToBoatSmart(boat, prefSk)) added += 1;
+          if (addOneSeatToBoatSmart(boat, k < needOnPref ? preferredSideKey : null)) added += 1;
         }
         if (added > 0) addedSummaries.push(`${boat.name} +${added}席`);
       });
